@@ -1,0 +1,126 @@
+import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { config } from './config/index.js';
+import { createUsersStore } from './auth/users-store.js';
+import { createSessionStore } from './auth/sessions.js';
+import { createLoginGuard } from './auth/login-guard.js';
+import { createAuthMiddleware } from './auth/middleware.js';
+import { bootstrapFirstDev } from './auth/bootstrap.js';
+import { createAuthRoutes } from './api/auth-routes.js';
+import { createAdminRoutes } from './api/admin-routes.js';
+
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+export async function createApp(options = {}) {
+  const authConfig = {
+    ...config.auth,
+    ...(options.auth || {}),
+    dataDir: options.dataDir || options.auth?.dataDir || config.auth.dataDir,
+  };
+
+  const users = createUsersStore(authConfig.dataDir);
+  const sessions = createSessionStore(authConfig.dataDir, {
+    ttlMs: authConfig.sessionTtlHours * 3600 * 1000,
+    now: options.now,
+  });
+  const guard = createLoginGuard({
+    maxFailures: authConfig.maxFailures,
+    lockMinutes: authConfig.lockMinutes,
+    now: options.now,
+  });
+  const { requireLogin, requireRole } = createAuthMiddleware({
+    sessions,
+    users,
+    authConfig,
+  });
+
+  await bootstrapFirstDev({
+    users,
+    login: options.devLogin !== undefined ? options.devLogin : process.env.DEV_LOGIN,
+    password: options.devPassword !== undefined ? options.devPassword : process.env.DEV_PASSWORD,
+    authConfig,
+    log: options.log || console.log,
+  });
+
+  if (options.clearDevPassword !== false && process.env.DEV_PASSWORD) {
+    process.env.DEV_PASSWORD = '';
+  }
+
+  const app = express();
+  const healthPath = options.healthPath || process.env.HEALTH_PATH || '/api/health';
+  const clientDist = path.resolve(projectRoot, process.env.CLIENT_DIST || 'client/dist');
+  const indexFile = path.join(clientDist, 'index.html');
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+  app.use(express.json({ limit: authConfig.jsonLimit }));
+
+  app.get(healthPath, (_req, res) => {
+    res.json({ ok: true });
+  });
+
+  app.use((req, res, next) => {
+    if (!req.path.startsWith('/api/') && req.path !== '/api') return next();
+    if (req.method === 'GET' && req.path === healthPath) return next();
+    if (req.method === 'POST' && req.path === '/api/auth/login') return next();
+    return requireLogin(req, res, next);
+  });
+
+  app.use(
+    '/api/auth',
+    createAuthRoutes({
+      users,
+      sessions,
+      guard,
+      authConfig,
+      requireLogin,
+    }),
+  );
+
+  app.use(
+    '/api/admin',
+    createAdminRoutes({
+      users,
+      sessions,
+      authConfig,
+      requireRole,
+    }),
+  );
+
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/api/') || req.path === '/api') {
+      res.status(404).json({ error: 'Не найдено' });
+      return;
+    }
+    next();
+  });
+
+  if (options.serveStatic !== false) {
+    app.use(express.static(clientDist, { index: 'index.html' }));
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+      if (req.path === healthPath || req.path.startsWith('/api/')) return next();
+      if (path.extname(req.path)) return next();
+      if (!fs.existsSync(indexFile)) return next();
+      res.sendFile(indexFile);
+    });
+  }
+
+  app.use((err, _req, res, _next) => {
+    if (err?.type === 'entity.too.large') {
+      res.status(413).json({ error: 'Слишком большой запрос' });
+      return;
+    }
+    if (err?.type === 'entity.parse.failed' || err instanceof SyntaxError) {
+      res.status(400).json({ error: 'Некорректный JSON' });
+      return;
+    }
+    console.error(err?.message || 'error');
+    res.status(500).json({ error: 'Внутренняя ошибка' });
+  });
+
+  app.locals.auth = { users, sessions, guard, authConfig };
+  return app;
+}
