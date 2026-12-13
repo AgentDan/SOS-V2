@@ -40,7 +40,7 @@ const port = Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort < 6553
 const host = process.env.HOST || '0.0.0.0';
 
 function onListen() {
-  console.log(`deskly listening on http://localhost:${port}`);
+  console.log(`sos listening on http://localhost:${port}`);
 }
 
 const server = !host || host === '0.0.0.0'

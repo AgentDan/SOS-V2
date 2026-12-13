@@ -1,6 +1,6 @@
 # Architecture
 
-Working name: deskly. Each line is a stub except the Three.js room (`client/src/scene`) and `backend/server.js`.
+Working name: sos. Each line is a stub except the Three.js room (`client/src/scene`) and `backend/server.js`.
 
 - Block 1 entry — `backend/api/entry.js` (stub)
 - Block 2 synonyms — `backend/understanding/synonyms.js` (stub)

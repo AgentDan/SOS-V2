@@ -1,4 +1,4 @@
-# deskly
+# sos
 
 ```bash
 npm install
