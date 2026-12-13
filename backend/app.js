@@ -10,7 +10,7 @@ import { createLoginGuard } from './auth/login-guard.js';
 import { createAuthMiddleware } from './auth/middleware.js';
 import { bootstrapFirstDev } from './auth/bootstrap.js';
 import { createAuthRoutes } from './api/auth-routes.js';
-import { createAdminRoutes } from './api/admin-routes.js';
+import { createAdminRoutes } from './admin/index.js';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

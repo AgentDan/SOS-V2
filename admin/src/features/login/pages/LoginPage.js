@@ -1,4 +1,8 @@
+import { useLogin } from '../hooks.js';
+
 export function renderLogin(container, { onSuccess, message } = {}) {
+  const loginAction = useLogin();
+
   container.innerHTML = `
     <div class="login-page">
       <section class="login-brand" aria-label="SOS">
@@ -58,7 +62,8 @@ export function renderLogin(container, { onSuccess, message } = {}) {
     }
     submit.disabled = true;
     try {
-      await onSuccess({ login, password });
+      const user = await loginAction.submit({ login, password });
+      await onSuccess(user);
     } catch (err) {
       showError(err.message || 'Wrong login or password. After 5 mistakes, login locks for 10 minutes.');
       passwordInput.focus();

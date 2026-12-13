@@ -1,14 +1,6 @@
-import { api } from './api.js';
-import { getUser } from './session.js';
-
-function escapeHtml(value) {
-  return String(value)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
+import { getUser } from '../../../shared/lib/session.js';
+import { escapeHtml } from '../../../shared/lib/escapeHtml.js';
+import { useUsers } from '../hooks.js';
 
 function formatDate(value) {
   const date = new Date(value);
@@ -33,6 +25,7 @@ function roleOptions(selected) {
 }
 
 export async function renderAdmin(container, { onBack, onLogout }) {
+  const usersApi = useUsers();
   const actor = getUser();
   container.innerHTML = `
     <div class="admin-screen">
@@ -112,7 +105,7 @@ export async function renderAdmin(container, { onBack, onLogout }) {
   }
 
   async function loadUsers() {
-    const data = await api('/api/admin/users');
+    const data = await usersApi.list();
     const users = data?.users || [];
     if (!users.length) {
       usersBody.innerHTML = '<tr><td colspan="5">Пользователей пока нет</td></tr>';
@@ -155,7 +148,7 @@ export async function renderAdmin(container, { onBack, onLogout }) {
     const button = registerForm.querySelector('button[type="submit"]');
     button.disabled = true;
     try {
-      await api('/api/admin/users', { method: 'POST', body: payload });
+      await usersApi.create(payload);
       registerForm.reset();
       registerForm.role.value = 'client';
       setStatus(registerStatus, 'Пользователь зарегистрирован', 'ok');
@@ -181,10 +174,7 @@ export async function renderAdmin(container, { onBack, onLogout }) {
       const row = button.closest('tr');
       const currentlyDisabled = row?.querySelector('[data-label="Статус"]')?.textContent.trim() === 'отключён';
       try {
-        await api(`/api/admin/users/${encodeURIComponent(id)}`, {
-          method: 'PATCH',
-          body: { disabled: !currentlyDisabled },
-        });
+        await usersApi.update(id, { disabled: !currentlyDisabled });
         setStatus(usersStatus, currentlyDisabled ? 'Пользователь включён' : 'Пользователь отключён', 'ok');
         await loadUsers();
       } catch (err) {
@@ -228,22 +218,16 @@ export async function renderAdmin(container, { onBack, onLogout }) {
     try {
       if (save.dataset.save === 'role') {
         const role = wrap.querySelector('[data-role-select]').value;
-        await api(`/api/admin/users/${encodeURIComponent(id)}`, {
-          method: 'PATCH',
-          body: { role },
-        });
+        await usersApi.update(id, { role });
         setStatus(usersStatus, 'Тип пользователя изменён', 'ok');
       }
       if (save.dataset.save === 'password') {
         const password = wrap.querySelector('[data-password-input]').value;
-        await api(`/api/admin/users/${encodeURIComponent(id)}`, {
-          method: 'PATCH',
-          body: { password },
-        });
+        await usersApi.update(id, { password });
         setStatus(usersStatus, 'Пароль изменён', 'ok');
       }
       if (save.dataset.save === 'delete') {
-        await api(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        await usersApi.remove(id);
         setStatus(usersStatus, 'Пользователь удалён', 'ok');
       }
       await loadUsers();

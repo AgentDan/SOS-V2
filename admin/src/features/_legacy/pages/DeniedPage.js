@@ -1,4 +1,4 @@
-import { CLIENT_DENIED_MESSAGE } from './access.js';
+export const CLIENT_DENIED_MESSAGE = 'This account has no access to the admin';
 
 export function renderDenied(container, { onLogout }) {
   container.innerHTML = `

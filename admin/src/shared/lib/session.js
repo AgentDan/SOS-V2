@@ -1,5 +1,3 @@
-import { canOpenAdmin as roleCanOpenAdmin } from './access.js';
-
 let currentUser = null;
 
 export function getUser() {
@@ -16,5 +14,5 @@ export function clearUser() {
 }
 
 export function canOpenAdmin(user = currentUser) {
-  return roleCanOpenAdmin(user);
+  return Boolean(user && (user.role === 'dev' || user.role === 'admin'));
 }

@@ -1,16 +1,16 @@
 import { Router } from 'express';
-import { hashPassword } from '../auth/passwords.js';
-import { hashToken } from '../auth/sessions.js';
-import { publicUser } from '../auth/users-store.js';
+import { hashPassword } from '../../auth/passwords.js';
+import { hashToken } from '../../auth/sessions.js';
+import { publicUser } from '../../auth/users-store.js';
 import {
   ROLE_RANK,
   canManageRole,
   validateLogin,
   validatePassword,
   validateRole,
-} from '../auth/validate.js';
+} from '../../auth/validate.js';
 
-export function createAdminRoutes({ users, sessions, authConfig, requireRole }) {
+export function createUsersRoutes({ users, sessions, authConfig, requireRole }) {
   const router = Router();
   router.use(requireRole('dev'));
 

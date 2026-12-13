@@ -1,0 +1,11 @@
+:root {
+  --white: #ffffff;
+  --text: #1e1f22;
+  --muted-on-dark: #c4beb2;
+  --sidebar-hover: #2a2b2f;
+  --sidebar-active: #323338;
+  --focus: #c8481e;
+  --control-height: 44px;
+  --sidebar-width: 264px;
+  --shadow-card: 0 1px 0 rgba(30, 31, 34, 0.02);
+}

@@ -1,14 +1,5 @@
-import { SAMPLE_HOME } from './sample-home.js';
-import { renderShell } from './shell.js';
-
-function escapeHtml(value) {
-  return String(value)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
+import { escapeHtml } from '../../../shared/lib/escapeHtml.js';
+import { SAMPLE_HOME } from '../model.js';
 
 function rowsHtml(rows) {
   return rows
@@ -23,7 +14,7 @@ function rowsHtml(rows) {
     .join('');
 }
 
-export function renderHome(container, { user, onLogout }) {
+export function renderHome() {
   const tiles = SAMPLE_HOME.tiles
     .map(
       (tile) => `
@@ -35,7 +26,7 @@ export function renderHome(container, { user, onLogout }) {
     )
     .join('');
 
-  const content = `
+  return `
     <h1>Home</h1>
     <p class="page-lead">${escapeHtml(SAMPLE_HOME.explanation)}</p>
     <section class="stat-row" aria-label="Catalog totals">
@@ -56,12 +47,4 @@ export function renderHome(container, { user, onLogout }) {
       </article>
     </section>
   `;
-
-  return renderShell(container, {
-    user,
-    page: 'home',
-    breadcrumb: 'Home',
-    content,
-    onLogout,
-  });
 }

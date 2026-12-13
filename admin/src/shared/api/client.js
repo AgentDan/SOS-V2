@@ -1,4 +1,4 @@
-import { englishAuthMessage } from './messages.js';
+import { englishAuthMessage } from './errors.js';
 
 let unauthorizedHandler = null;
 
