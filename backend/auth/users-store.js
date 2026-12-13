@@ -24,6 +24,7 @@ export function publicUser(user) {
     createdAt: user.createdAt || null,
     createdBy: user.createdBy || null,
     lastLoginAt: user.lastLoginAt || null,
+    projectId: user.projectId || null,
   };
 }
 
@@ -40,6 +41,7 @@ function toUser(doc) {
     createdAt: doc.createdAt || null,
     createdBy: doc.createdBy || null,
     lastLoginAt: doc.lastLoginAt || null,
+    projectId: doc.projectId || null,
   };
 }
 
@@ -89,6 +91,7 @@ export function createUsersStore(collection) {
       active,
       createdBy = null,
       lastLoginAt = null,
+      projectId = null,
     }) {
       await ready();
       const isActive = typeof active === 'boolean' ? active : !disabled;
@@ -102,6 +105,7 @@ export function createUsersStore(collection) {
         createdAt: new Date().toISOString(),
         createdBy: createdBy || null,
         lastLoginAt: lastLoginAt || null,
+        projectId: projectId || null,
       };
       try {
         await collection.insertOne({ ...user, loginKey: normalizeLogin(login) });
@@ -138,6 +142,7 @@ export function createUsersStore(collection) {
       if (patch.login !== undefined) next.login = patch.login;
       if (patch.lastLoginAt !== undefined) next.lastLoginAt = patch.lastLoginAt;
       if (patch.createdBy !== undefined) next.createdBy = patch.createdBy;
+      if (patch.projectId !== undefined) next.projectId = patch.projectId || null;
       try {
         await collection.updateOne(
           { id },
@@ -151,6 +156,7 @@ export function createUsersStore(collection) {
               createdAt: next.createdAt,
               createdBy: next.createdBy,
               lastLoginAt: next.lastLoginAt,
+              projectId: next.projectId || null,
               loginKey: normalizeLogin(next.login),
             },
           },
@@ -160,6 +166,11 @@ export function createUsersStore(collection) {
         throw err;
       }
       return next;
+    },
+
+    async clearProject(projectId) {
+      await ready();
+      await collection.updateMany({ projectId }, { $set: { projectId: null } });
     },
   };
 }

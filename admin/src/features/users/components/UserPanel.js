@@ -19,6 +19,31 @@ function invalidClass(errors, name) {
   return errors?.[name] ? ' is-invalid' : '';
 }
 
+function projectOptions(projects, selectedId) {
+  const options = [`<option value="">No project</option>`];
+  for (const project of projects || []) {
+    const selected = project.id === selectedId ? ' selected' : '';
+    options.push(`<option value="${escapeHtml(project.id)}"${selected}>${escapeHtml(project.name)}</option>`);
+  }
+  return options.join('');
+}
+
+function projectField({ id, projects, selectedId, type, disabled }) {
+  if (type !== 'client') return '';
+  const emptyHint = (projects || []).length
+    ? ''
+    : '<p class="users-hint">No projects yet. Create one in Projects, or leave this client without a project.</p>';
+  return `
+    <label class="field" for="${id}">
+      <span>Client project</span>
+      <select id="${id}" name="projectId"${disabled ? ' disabled' : ''}>
+        ${projectOptions(projects, selectedId)}
+      </select>
+    </label>
+    ${emptyHint}
+  `;
+}
+
 function typeRadios(actor, selected) {
   const allowed = new Set(creatableTypes(actor));
   return ['dev', 'admin', 'client']
@@ -49,7 +74,7 @@ function typeOptions(actor, selected) {
     .join('');
 }
 
-export function renderNewUserPanel({ actor, draft, errors, created }) {
+export function renderNewUserPanel({ actor, draft, errors, created, projects }) {
   if (created) {
     return `
       <aside class="users-panel" aria-labelledby="users-panel-title">
@@ -96,12 +121,8 @@ export function renderNewUserPanel({ actor, draft, errors, created }) {
           </div>
         </fieldset>
         ${fieldError(errors, 'type')}
-        <label class="field" for="new-project">
-          <span>Client project</span>
-          <select id="new-project" disabled>
-            <option>Coming soon</option>
-          </select>
-        </label>
+        ${projectField({ id: 'new-project', projects, selectedId: draft?.projectId || '', type, disabled: false })}
+        ${fieldError(errors, 'projectId')}
         ${errors?.form ? `<p class="users-field-error">${escapeHtml(errors.form)}</p>` : ''}
         <div class="users-panel-actions">
           <button type="submit" class="users-primary">Create user</button>
@@ -112,7 +133,7 @@ export function renderNewUserPanel({ actor, draft, errors, created }) {
   `;
 }
 
-export function renderEditPanel({ actor, user, users, draft, errors }) {
+export function renderEditPanel({ actor, user, users, draft, errors, projects }) {
   const type = draft?.type || userType(user);
   const active = isUserActive(user);
   const disable = disableBlock(actor, user, users);
@@ -145,6 +166,14 @@ export function renderEditPanel({ actor, user, users, draft, errors }) {
         </label>
         ${typeLock.blocked ? `<p class="users-hint">${escapeHtml(typeLock.reason)}</p>` : ''}
         ${fieldError(errors, 'type')}
+        ${projectField({
+          id: 'edit-project',
+          projects,
+          selectedId: draft?.projectId ?? user.projectId ?? '',
+          type,
+          disabled: typeLock.blocked,
+        })}
+        ${fieldError(errors, 'projectId')}
         <div class="users-active-row">
           <div>
             <p class="users-active-label">${active ? 'Active' : 'Disabled'}</p>

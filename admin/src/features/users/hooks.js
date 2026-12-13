@@ -2,6 +2,7 @@ import {
   createUser,
   deleteUser,
   fetchCurrentUser,
+  listProjects,
   listUsers,
   setUserPassword,
   updateUser,
@@ -15,5 +16,6 @@ export function useUsers() {
     setPassword: setUserPassword,
     remove: deleteUser,
     current: fetchCurrentUser,
+    projects: listProjects,
   };
 }

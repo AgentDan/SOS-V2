@@ -15,7 +15,14 @@ function pill(type) {
   return `<span class="role-pill role-${escapeHtml(value)}">${escapeHtml(typeLabel(value))}</span>`;
 }
 
-export function renderUsersList({ users, query, filter, selectedId, actor, loading }) {
+function projectLabel(user, projects) {
+  if (userType(user) !== 'client') return '—';
+  if (!user.projectId) return 'No project';
+  const project = (projects || []).find((item) => item.id === user.projectId);
+  return project ? project.name : 'No project';
+}
+
+export function renderUsersList({ users, query, filter, selectedId, actor, loading, projects }) {
   if (loading) {
     return `
       <div class="users-card" aria-busy="true" aria-live="polite">
@@ -57,6 +64,7 @@ export function renderUsersList({ users, query, filter, selectedId, actor, loadi
             </button>
           </td>
           <td>${pill(userType(user))}</td>
+          <td>${escapeHtml(projectLabel(user, projects))}</td>
           <td><span class="users-status ${statusClass}"><span class="users-status-dot" aria-hidden="true"></span>${status}</span></td>
           <td>${escapeHtml(formatLastLogin(user.lastLoginAt))}</td>
           <td>${escapeHtml(formatCreated(user.createdAt))}</td>
@@ -91,6 +99,7 @@ export function renderUsersList({ users, query, filter, selectedId, actor, loadi
                   <tr>
                     <th scope="col">Login</th>
                     <th scope="col">Type</th>
+                    <th scope="col">Project</th>
                     <th scope="col">Status</th>
                     <th scope="col">Last login</th>
                     <th scope="col">Created</th>

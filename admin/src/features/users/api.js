@@ -29,3 +29,7 @@ export function deleteUser(id) {
 export function fetchCurrentUser() {
   return api('/api/auth/me');
 }
+
+export function listProjects() {
+  return api('/api/admin/projects');
+}

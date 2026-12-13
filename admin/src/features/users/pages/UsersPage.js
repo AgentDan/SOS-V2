@@ -25,7 +25,8 @@ export function mountUsers(container) {
     mode: 'none',
     errors: {},
     created: null,
-    draft: { login: '', password: '', type: 'client', savedPassword: '' },
+    projects: [],
+    draft: { login: '', password: '', type: 'client', projectId: '', savedPassword: '' },
     dialog: null,
     confirmText: '',
     dialogError: '',
@@ -48,6 +49,7 @@ export function mountUsers(container) {
             draft: state.draft,
             errors: state.errors,
             created: state.created,
+            projects: state.projects,
           })
         : state.mode === 'edit' && selectedUser()
           ? renderEditPanel({
@@ -56,6 +58,7 @@ export function mountUsers(container) {
               users: state.users,
               draft: state.draft,
               errors: state.errors,
+              projects: state.projects,
             })
           : renderEmptyPanel();
 
@@ -97,6 +100,7 @@ export function mountUsers(container) {
               selectedId: state.selectedId,
               actor,
               loading: state.loading,
+              projects: state.projects,
             })}
           </div>
           <div data-users-panel>${state.loading ? '' : panel}</div>
@@ -139,6 +143,7 @@ export function mountUsers(container) {
       selectedId: state.selectedId,
       actor,
       loading: state.loading,
+      projects: state.projects,
     });
     bindList(host);
   }
@@ -148,8 +153,9 @@ export function mountUsers(container) {
     state.error = null;
     render();
     try {
-      const data = await usersApi.list();
+      const [data, projectData] = await Promise.all([usersApi.list(), usersApi.projects()]);
       state.users = data?.users || [];
+      state.projects = projectData?.projects || [];
       state.loading = false;
       if (state.selectedId && !state.users.some((user) => user.id === state.selectedId)) {
         state.selectedId = null;
@@ -170,7 +176,13 @@ export function mountUsers(container) {
     state.mode = 'edit';
     state.created = null;
     state.errors = {};
-    state.draft = { login: user.login, password: '', type: userType(user), savedPassword: '' };
+    state.draft = {
+      login: user.login,
+      password: '',
+      type: userType(user),
+      projectId: user.projectId || '',
+      savedPassword: '',
+    };
     state.notice = '';
     render();
   }
@@ -180,7 +192,7 @@ export function mountUsers(container) {
     state.selectedId = null;
     state.created = null;
     state.errors = {};
-    state.draft = { login: '', password: '', type: 'client', savedPassword: '' };
+    state.draft = { login: '', password: '', type: 'client', projectId: '', savedPassword: '' };
     render();
   }
 
@@ -196,10 +208,11 @@ export function mountUsers(container) {
     const login = form.login.value;
     const password = form.password.value;
     const type = form.querySelector('input[name="new-type"]:checked')?.value || 'client';
-    state.draft = { ...state.draft, login, password, type };
+    const projectId = type === 'client' ? form.querySelector('#new-project')?.value || '' : '';
+    state.draft = { ...state.draft, login, password, type, projectId };
     state.errors = {};
     try {
-      await usersApi.create({ login, password, type });
+      await usersApi.create({ login, password, type, projectId: projectId || null });
       state.created = { login: login.trim(), password };
       state.notice = 'User created';
       const data = await usersApi.list();
@@ -218,18 +231,19 @@ export function mountUsers(container) {
     if (!user) return;
     const type = container.querySelector('#edit-type')?.value || userType(user);
     const password = container.querySelector('#edit-password')?.value || '';
-    state.draft = { ...state.draft, type, password, savedPassword: '' };
+    const projectId = type === 'client' ? container.querySelector('#edit-project')?.value || '' : '';
+    state.draft = { ...state.draft, type, password, projectId, savedPassword: '' };
     state.errors = {};
     try {
-      if (type !== userType(user)) {
-        await usersApi.update(user.id, { type });
-      }
+      const body = {};
+      if (type !== userType(user)) body.type = type;
+      if ((user.projectId || '') !== projectId || type !== 'client') body.projectId = projectId || null;
+      if (Object.keys(body).length) await usersApi.update(user.id, body);
+      else if (!password) await usersApi.update(user.id, { type });
       if (password) {
         await usersApi.setPassword(user.id, password);
         state.draft.savedPassword = password;
         state.draft.password = '';
-      } else if (type === userType(user)) {
-        await usersApi.update(user.id, { type });
       }
       state.notice = 'Changes saved';
       const data = await usersApi.list();
@@ -342,7 +356,7 @@ export function mountUsers(container) {
       state.selectedId = null;
       state.created = null;
       state.errors = {};
-      state.draft = { login: '', password: '', type: 'client', savedPassword: '' };
+      state.draft = { login: '', password: '', type: 'client', projectId: '', savedPassword: '' };
       state.notice = '';
       render();
       container.querySelector('#new-login')?.focus();
@@ -366,6 +380,7 @@ export function mountUsers(container) {
         state.draft.type = input.value;
         state.draft.login = container.querySelector('#new-login')?.value || '';
         state.draft.password = container.querySelector('#new-password')?.value || '';
+        state.draft.projectId = container.querySelector('#new-project')?.value || state.draft.projectId || '';
         render();
       });
     });
@@ -378,9 +393,11 @@ export function mountUsers(container) {
           state.draft.password = password;
           state.draft.type =
             container.querySelector('input[name="new-type"]:checked')?.value || state.draft.type;
+          state.draft.projectId = container.querySelector('#new-project')?.value || state.draft.projectId || '';
         } else {
           state.draft.password = password;
           state.draft.type = container.querySelector('#edit-type')?.value || state.draft.type;
+          state.draft.projectId = container.querySelector('#edit-project')?.value || state.draft.projectId || '';
         }
         render();
         const field = container.querySelector(
@@ -388,6 +405,13 @@ export function mountUsers(container) {
         );
         field?.focus();
       });
+    });
+
+    container.querySelector('#edit-type')?.addEventListener('change', (event) => {
+      state.draft.type = event.target.value;
+      state.draft.password = container.querySelector('#edit-password')?.value || '';
+      state.draft.projectId = container.querySelector('#edit-project')?.value || state.draft.projectId || '';
+      render();
     });
 
     container.querySelector('[data-save-user]')?.addEventListener('click', () => saveUser());

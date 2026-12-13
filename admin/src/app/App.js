@@ -81,7 +81,10 @@ export function startApp(app) {
     }
 
     app.className = 'app-admin';
-    const requestedId = view.page === 'catalog' || view.page === 'home' || view.page === 'users' ? view.page : 'home';
+    const requestedId =
+      view.page === 'catalog' || view.page === 'home' || view.page === 'users' || view.page === 'projects'
+        ? view.page
+        : 'home';
     const loaded = await loadSection(requestedId);
     const section = loaded?.section;
     const pageId = section?.id || 'home';
@@ -93,7 +96,9 @@ export function startApp(app) {
     const content =
       pageId === 'users'
         ? '<div id="users-root"></div>'
-        : pageId === 'catalog'
+        : pageId === 'projects'
+          ? '<div id="projects-root"></div>'
+          : pageId === 'catalog'
           ? loaded.page.renderCatalog()
           : loaded.page.renderHome();
 
@@ -109,6 +114,9 @@ export function startApp(app) {
     let disposePage = null;
     if (pageId === 'users' && typeof loaded.page.mountUsers === 'function') {
       disposePage = loaded.page.mountUsers(app.querySelector('#users-root'));
+    }
+    if (pageId === 'projects' && typeof loaded.page.mountProjects === 'function') {
+      disposePage = loaded.page.mountProjects(app.querySelector('#projects-root'));
     }
 
     disposeShell = () => {

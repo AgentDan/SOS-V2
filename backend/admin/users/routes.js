@@ -75,7 +75,24 @@ function readActivePatch(body) {
   return { value: undefined };
 }
 
-export function createUsersRoutes({ users, sessions, authConfig, requireRole }) {
+async function resolveProjectId(projects, type, raw) {
+  if (type !== 'client') {
+    if (raw !== undefined && raw !== null && raw !== '') {
+      return { error: 'Only a Client can be attached to a project', field: 'projectId' };
+    }
+    return { value: null };
+  }
+  if (raw === undefined || raw === null || raw === '') return { value: null };
+  if (typeof raw !== 'string') {
+    return { error: 'Choose one project or no project', field: 'projectId' };
+  }
+  if (!projects) return { error: 'This project does not exist', field: 'projectId' };
+  const project = await projects.findById(raw);
+  if (!project) return { error: 'This project does not exist', field: 'projectId' };
+  return { value: project.id };
+}
+
+export function createUsersRoutes({ users, projects, sessions, authConfig, requireRole }) {
   const router = Router();
   router.use(requireRole('dev', 'admin'));
 
@@ -115,6 +132,12 @@ export function createUsersRoutes({ users, sessions, authConfig, requireRole }) 
         return;
       }
 
+      const projectChoice = await resolveProjectId(projects, type, body.projectId);
+      if (projectChoice.error) {
+        sendError(res, 400, projectChoice.error, projectChoice.field);
+        return;
+      }
+
       const existing = await users.findByLogin(login);
       if (existing) {
         sendError(res, 409, 'This login is already taken', 'login');
@@ -130,6 +153,7 @@ export function createUsersRoutes({ users, sessions, authConfig, requireRole }) 
           active: true,
           disabled: false,
           createdBy: req.user.login,
+          projectId: projectChoice.value,
         });
         res.status(201).json({ user: publicUser(created) });
       } catch (err) {
@@ -167,13 +191,15 @@ export function createUsersRoutes({ users, sessions, authConfig, requireRole }) 
         return;
       }
       const hasActive = activePatch.value !== undefined;
+      const hasProject = Object.prototype.hasOwnProperty.call(body, 'projectId');
 
-      if (!hasType && !hasActive) {
+      if (!hasType && !hasActive && !hasProject) {
         sendError(res, 400, 'Nothing to change');
         return;
       }
 
       const patch = {};
+      let nextType = target.role;
 
       if (hasType) {
         const type = readType(body);
@@ -194,6 +220,22 @@ export function createUsersRoutes({ users, sessions, authConfig, requireRole }) 
           }
         }
         patch.role = type;
+        nextType = type;
+      }
+
+      if (hasProject || (hasType && nextType !== 'client')) {
+        const projectChoice = await resolveProjectId(
+          projects,
+          nextType,
+          hasProject ? body.projectId : null,
+        );
+        if (projectChoice.error) {
+          sendError(res, 400, projectChoice.error, projectChoice.field);
+          return;
+        }
+        patch.projectId = projectChoice.value;
+      } else if (hasType && nextType === 'client' && target.role !== 'client') {
+        patch.projectId = null;
       }
 
       if (hasActive) {

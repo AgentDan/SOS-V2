@@ -290,6 +290,12 @@
   border-radius: var(--radius-control);
   cursor: pointer;
   position: relative;
+  color: #1e1f22;
+  background: #ffffff;
+}
+
+.users-panel .users-segment span {
+  color: inherit;
 }
 
 .users-segment input {
@@ -303,6 +309,11 @@
 .users-segment:has(input:checked) {
   background: #1e1f22;
   border-color: #1e1f22;
+  color: #ffffff;
+}
+
+.users-panel .users-segment.is-active span,
+.users-panel .users-segment:has(input:checked) span {
   color: #ffffff;
 }
 

@@ -23,6 +23,14 @@ export const sections = [
     path: '#/users',
     load: () => import('../features/users/index.js'),
   },
+  {
+    id: 'projects',
+    title: 'Projects',
+    group: 'System',
+    roles: ['dev', 'admin'],
+    path: '#/projects',
+    load: () => import('../features/projects/index.js'),
+  },
 ];
 
 export function sectionById(id) {
