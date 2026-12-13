@@ -1,5 +1,5 @@
-import { api } from '../api/client.js';
-import { getUser } from '../session/session.js';
+import { api } from './api.js';
+import { getUser } from './session.js';
 
 function escapeHtml(value) {
   return String(value)
@@ -32,13 +32,16 @@ function roleOptions(selected) {
     .join('');
 }
 
-export async function renderAdmin(container, { onBack }) {
+export async function renderAdmin(container, { onBack, onLogout }) {
   const actor = getUser();
   container.innerHTML = `
     <div class="admin-screen">
       <header class="admin-header">
         <h1>Админка</h1>
-        <button type="button" class="button-secondary" id="admin-back">Назад в комнату</button>
+        <div class="admin-header-actions">
+          <button type="button" class="button-secondary" id="admin-back">Назад в комнату</button>
+          <button type="button" class="button-secondary" id="admin-logout">Выйти</button>
+        </div>
       </header>
 
       <section class="panel">
@@ -96,6 +99,7 @@ export async function renderAdmin(container, { onBack }) {
   `;
 
   container.querySelector('#admin-back').addEventListener('click', () => onBack());
+  container.querySelector('#admin-logout').addEventListener('click', () => onLogout());
 
   const registerForm = container.querySelector('#register-form');
   const registerStatus = container.querySelector('#register-status');

@@ -22,6 +22,11 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_API_PROXY_TARGET || `http://localhost:${apiPort}`,
           changeOrigin: true,
         },
+        '/admin': {
+          target: env.VITE_ADMIN_PROXY_TARGET || `http://localhost:${Number(env.VITE_ADMIN_PORT) || 5174}`,
+          changeOrigin: true,
+          ws: true,
+        },
       },
     },
     build: {

@@ -75,6 +75,8 @@ export async function createApp(options = {}) {
   const healthPath = options.healthPath || process.env.HEALTH_PATH || '/api/health';
   const clientDist = path.resolve(projectRoot, process.env.CLIENT_DIST || 'client/dist');
   const indexFile = path.join(clientDist, 'index.html');
+  const adminDist = path.resolve(projectRoot, process.env.ADMIN_DIST || 'admin/dist');
+  const adminIndex = path.join(adminDist, 'index.html');
 
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -121,10 +123,24 @@ export async function createApp(options = {}) {
   });
 
   if (options.serveStatic !== false) {
+    app.get('/admin', (req, res, next) => {
+      if (req.path !== '/admin') return next();
+      res.redirect(302, '/admin/');
+    });
+    app.use('/admin', express.static(adminDist, { index: 'index.html' }));
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+      if (req.path !== '/admin' && !req.path.startsWith('/admin/')) return next();
+      if (path.extname(req.path)) return next();
+      if (!fs.existsSync(adminIndex)) return next();
+      res.sendFile(adminIndex);
+    });
+
     app.use(express.static(clientDist, { index: 'index.html' }));
     app.use((req, res, next) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') return next();
       if (req.path === healthPath || req.path.startsWith('/api/')) return next();
+      if (req.path === '/admin' || req.path.startsWith('/admin/')) return next();
       if (path.extname(req.path)) return next();
       if (!fs.existsSync(indexFile)) return next();
       res.sendFile(indexFile);

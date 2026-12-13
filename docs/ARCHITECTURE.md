@@ -30,6 +30,7 @@ Working name: deskly. Each line is a stub except the Three.js room (`client/src/
 - `backend/sessions` — session store (stub)
 - `backend/config` — config (stub)
 - `client` — Vite room is real; api, session, chat, summary, order are stubs
+- `admin` — separate Vite admin app, served at `/admin/`
 - `data` — empty JSON placeholders (stub)
 - `runtime/clients` — reserved (stub)
 - `tests/scenarios` — reserved (stub)

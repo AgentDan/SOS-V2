@@ -2,16 +2,11 @@ import { startScene } from './scene/scene.js';
 import { api, setUnauthorizedHandler } from './api/client.js';
 import { canOpenAdmin, clearUser, getUser, setUser } from './session/session.js';
 import { renderLogin } from './auth/login.js';
-import { renderAdmin } from './admin/admin.js';
 
 const app = document.querySelector('#app');
 
 let sceneStarted = false;
 let roomHost = null;
-
-function isAdminHash() {
-  return location.hash === '#/admin';
-}
 
 function showLogin(message) {
   sceneStarted = false;
@@ -66,7 +61,7 @@ function renderToolbar() {
   const adminBtn = bar.querySelector('#open-admin');
   if (adminBtn) {
     adminBtn.addEventListener('click', () => {
-      location.hash = '#/admin';
+      location.href = '/admin/';
     });
   }
   bar.querySelector('#logout-btn').addEventListener('click', async () => {
@@ -81,27 +76,6 @@ function renderToolbar() {
   return bar;
 }
 
-async function showAdmin() {
-  const user = getUser();
-  if (!canOpenAdmin(user)) {
-    if (location.hash) location.hash = '';
-    showRoom();
-    return;
-  }
-  app.className = 'app-admin';
-  app.innerHTML = '';
-  sceneStarted = false;
-  roomHost = null;
-  const host = document.createElement('div');
-  host.id = 'admin-root';
-  app.appendChild(host);
-  await renderAdmin(host, {
-    onBack: () => {
-      location.hash = '';
-    },
-  });
-}
-
 function showRoom() {
   app.className = 'app-room';
   app.innerHTML = '';
@@ -112,11 +86,11 @@ function showRoom() {
 }
 
 function showWorkspace() {
-  if (isAdminHash() && canOpenAdmin()) {
-    showAdmin();
-    return;
-  }
-  if (isAdminHash() && !canOpenAdmin()) {
+  if (location.hash === '#/admin') {
+    if (canOpenAdmin()) {
+      location.replace('/admin/');
+      return;
+    }
     history.replaceState(null, '', `${location.pathname}${location.search}`);
   }
   showRoom();

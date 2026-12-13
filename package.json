@@ -7,8 +7,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "concurrently -k -n server,vite \"node backend/server.js\" \"vite --config client/vite.config.js\"",
-    "build": "vite build --config client/vite.config.js",
+    "dev": "concurrently -k -n server,vite,admin \"node backend/server.js\" \"vite --config client/vite.config.js\" \"vite --config admin/vite.config.js\"",
+    "build": "vite build --config client/vite.config.js && vite build --config admin/vite.config.js",
     "start": "node backend/server.js",
     "test": "node --test backend/auth/auth.test.js"
   },
