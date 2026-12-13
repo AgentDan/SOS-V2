@@ -1,24 +1,32 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
+const envDir = resolve(root, '..');
 
-export default defineConfig({
-  root,
-  cacheDir: resolve(root, '../node_modules/.vite'),
-  server: {
-    port: 5173,
-    strictPort: true,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:3000',
-        changeOrigin: true,
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, envDir, '');
+  const apiPort = Number(env.PORT) || 3000;
+
+  return {
+    root,
+    envDir,
+    cacheDir: resolve(root, '../node_modules/.vite'),
+    server: {
+      host: env.VITE_DEV_HOST || 'localhost',
+      port: Number(env.VITE_DEV_PORT) || 5173,
+      strictPort: true,
+      proxy: {
+        '/api': {
+          target: env.VITE_API_PROXY_TARGET || `http://localhost:${apiPort}`,
+          changeOrigin: true,
+        },
       },
     },
-  },
-  build: {
-    outDir: resolve(root, 'dist'),
-    emptyOutDir: true,
-  },
+    build: {
+      outDir: resolve(root, 'dist'),
+      emptyOutDir: true,
+    },
+  };
 });
