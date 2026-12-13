@@ -2,6 +2,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MongoClient } from 'mongodb';
 import { config } from './config/index.js';
 import { createUsersStore } from './auth/users-store.js';
 import { createSessionStore } from './auth/sessions.js';
@@ -14,14 +15,36 @@ import { createAdminRoutes } from './api/admin-routes.js';
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export async function createApp(options = {}) {
+  const mongoUri = options.mongoUri ?? process.env.MONGODB_URI;
+  if (!mongoUri) {
+    const error = new Error('SOS: задайте MONGODB_URI, чтобы хранить пользователей.');
+    error.code = 'MONGO_URI_MISSING';
+    throw error;
+  }
+
   const authConfig = {
     ...config.auth,
     ...(options.auth || {}),
-    dataDir: options.dataDir || options.auth?.dataDir || config.auth.dataDir,
+    sessionDir: options.sessionDir || options.auth?.sessionDir || config.auth.sessionDir,
   };
 
-  const users = createUsersStore(authConfig.dataDir);
-  const sessions = createSessionStore(authConfig.dataDir, {
+  const mongoClient = options.mongoClient || new MongoClient(mongoUri, {
+    serverSelectionTimeoutMS: 5000,
+  });
+  if (!options.mongoClient) {
+    try {
+      await mongoClient.connect();
+    } catch {
+      await mongoClient.close().catch(() => {});
+      const error = new Error('SOS: не удалось подключиться к MongoDB. Проверьте MONGODB_URI.');
+      error.code = 'MONGO_UNAVAILABLE';
+      throw error;
+    }
+  }
+
+  const db = options.mongoDbName ? mongoClient.db(options.mongoDbName) : mongoClient.db();
+  const users = createUsersStore(db.collection('users'));
+  const sessions = createSessionStore(authConfig.sessionDir, {
     ttlMs: authConfig.sessionTtlHours * 3600 * 1000,
     now: options.now,
   });
@@ -122,5 +145,8 @@ export async function createApp(options = {}) {
   });
 
   app.locals.auth = { users, sessions, guard, authConfig };
+  app.locals.closeMongo = async () => {
+    if (!options.mongoClient) await mongoClient.close();
+  };
   return app;
 }

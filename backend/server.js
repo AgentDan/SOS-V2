@@ -28,7 +28,13 @@ function loadEnvFile(filePath) {
 
 loadEnvFile(path.resolve(projectRoot, '.env'));
 
-const app = await createApp();
+let app;
+try {
+  app = await createApp();
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
 const parsedPort = Number(process.env.PORT);
 const port = Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort < 65536 ? parsedPort : 3000;
 const host = process.env.HOST || '0.0.0.0';

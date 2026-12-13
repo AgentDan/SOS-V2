@@ -9,7 +9,7 @@ export const config = {
     minPasswordLength: 8,
     maxFailures: 5,
     lockMinutes: 10,
-    dataDir: path.join(projectRoot, 'runtime', 'admin'),
+    sessionDir: path.join(projectRoot, 'runtime', 'sessions'),
     cookieName: 'sos_session',
     jsonLimit: '10kb',
     maxLoginLength: 64,

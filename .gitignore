@@ -18,5 +18,6 @@ runtime/clients/*
 !runtime/clients/.gitkeep
 runtime/*.jsonl
 runtime/admin/
+runtime/sessions/
 
 .pm2/
