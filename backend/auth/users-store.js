@@ -6,25 +6,40 @@ export function normalizeLogin(login) {
   return String(login).toLowerCase();
 }
 
+export function isUserActive(user) {
+  if (!user) return false;
+  if (typeof user.active === 'boolean') return user.active;
+  if (user.disabled === true) return false;
+  return true;
+}
+
 export function publicUser(user) {
+  const type = user.role || user.type || null;
   return {
     id: user.id,
     login: user.login,
-    role: user.role,
-    disabled: Boolean(user.disabled),
-    createdAt: user.createdAt,
+    type,
+    role: type,
+    active: isUserActive(user),
+    createdAt: user.createdAt || null,
+    createdBy: user.createdBy || null,
+    lastLoginAt: user.lastLoginAt || null,
   };
 }
 
 function toUser(doc) {
   if (!doc) return null;
+  const active = isUserActive(doc);
   return {
     id: doc.id,
     login: doc.login,
     role: doc.role,
     passwordHash: doc.passwordHash,
-    disabled: Boolean(doc.disabled),
-    createdAt: doc.createdAt,
+    disabled: !active,
+    active,
+    createdAt: doc.createdAt || null,
+    createdBy: doc.createdBy || null,
+    lastLoginAt: doc.lastLoginAt || null,
   };
 }
 
@@ -66,15 +81,27 @@ export function createUsersStore(collection) {
       return toUser(await collection.findOne({ loginKey: normalizeLogin(login) }));
     },
 
-    async create({ login, role, passwordHash, disabled = false }) {
+    async create({
+      login,
+      role,
+      passwordHash,
+      disabled = false,
+      active,
+      createdBy = null,
+      lastLoginAt = null,
+    }) {
       await ready();
+      const isActive = typeof active === 'boolean' ? active : !disabled;
       const user = {
         id: randomUUID(),
         login,
         role,
         passwordHash,
-        disabled: Boolean(disabled),
+        disabled: !isActive,
+        active: isActive,
         createdAt: new Date().toISOString(),
+        createdBy: createdBy || null,
+        lastLoginAt: lastLoginAt || null,
       };
       try {
         await collection.insertOne({ ...user, loginKey: normalizeLogin(login) });
@@ -87,7 +114,7 @@ export function createUsersStore(collection) {
 
     async remove(id) {
       await ready();
-      const existing = await toUser(await collection.findOne({ id }));
+      const existing = toUser(await collection.findOne({ id }));
       if (!existing) return null;
       await collection.deleteOne({ id });
       return existing;
@@ -95,15 +122,39 @@ export function createUsersStore(collection) {
 
     async update(id, patch) {
       await ready();
-      const current = await toUser(await collection.findOne({ id }));
+      const current = toUser(await collection.findOne({ id }));
       if (!current) return null;
       const next = { ...current };
       if (patch.role !== undefined) next.role = patch.role;
-      if (patch.disabled !== undefined) next.disabled = Boolean(patch.disabled);
+      if (patch.active !== undefined) {
+        next.active = Boolean(patch.active);
+        next.disabled = !next.active;
+      }
+      if (patch.disabled !== undefined) {
+        next.disabled = Boolean(patch.disabled);
+        next.active = !next.disabled;
+      }
       if (patch.passwordHash !== undefined) next.passwordHash = patch.passwordHash;
       if (patch.login !== undefined) next.login = patch.login;
+      if (patch.lastLoginAt !== undefined) next.lastLoginAt = patch.lastLoginAt;
+      if (patch.createdBy !== undefined) next.createdBy = patch.createdBy;
       try {
-        await collection.updateOne({ id }, { $set: { ...next, loginKey: normalizeLogin(next.login) } });
+        await collection.updateOne(
+          { id },
+          {
+            $set: {
+              login: next.login,
+              role: next.role,
+              passwordHash: next.passwordHash,
+              disabled: next.disabled,
+              active: next.active,
+              createdAt: next.createdAt,
+              createdBy: next.createdBy,
+              lastLoginAt: next.lastLoginAt,
+              loginKey: normalizeLogin(next.login),
+            },
+          },
+        );
       } catch (err) {
         if (err.code === 11000) throw takenError();
         throw err;

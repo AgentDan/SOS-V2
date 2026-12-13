@@ -15,6 +15,17 @@ export function updateUser(id, body) {
   });
 }
 
+export function setUserPassword(id, password) {
+  return api(`/api/admin/users/${encodeURIComponent(id)}/password`, {
+    method: 'POST',
+    body: { password },
+  });
+}
+
 export function deleteUser(id) {
   return api(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export function fetchCurrentUser() {
+  return api('/api/auth/me');
 }

@@ -77,7 +77,7 @@ async function request(base, pathname, { method = 'GET', body, cookie } = {}) {
       data = text;
     }
   }
-  return { response, data, cookie: cookieFrom(response), setCookie: response.headers.get('set-cookie') || '' };
+  return { response, data, cookie: cookieFrom(response), text };
 }
 
 async function login(base, loginName, password) {
@@ -87,168 +87,307 @@ async function login(base, loginName, password) {
   });
 }
 
+function assertNoPassword(payload, secret) {
+  const text = JSON.stringify(payload ?? null);
+  assert.equal(text.includes('passwordHash'), false);
+  assert.equal(text.includes('password'), false);
+  if (secret) assert.equal(text.includes(secret), false);
+}
+
+async function createUser(base, cookie, body) {
+  return request(base, '/api/admin/users', { method: 'POST', cookie, body });
+}
+
 describe('admin users api', () => {
   let server;
+  let devCookie;
+  let adminCookie;
+  let clientCookie;
+  let adminUser;
+  let clientUser;
+  let devUser;
 
   before(async () => {
     server = await startServer();
+    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
+    assert.equal(dev.response.status, 200);
+    devCookie = dev.cookie;
+
+    const adminCreated = await createUser(server.base, devCookie, {
+      login: 'plain-admin',
+      password: 'admin-secret-1',
+      type: 'admin',
+    });
+    assert.equal(adminCreated.response.status, 201);
+    adminUser = adminCreated.data.user;
+
+    const clientCreated = await createUser(server.base, devCookie, {
+      login: 'plain-client',
+      password: 'client-secret-1',
+      type: 'client',
+    });
+    assert.equal(clientCreated.response.status, 201);
+    clientUser = clientCreated.data.user;
+
+    const adminAuth = await login(server.base, 'plain-admin', 'admin-secret-1');
+    assert.equal(adminAuth.response.status, 200);
+    adminCookie = adminAuth.cookie;
+
+    const clientAuth = await login(server.base, 'plain-client', 'client-secret-1');
+    assert.equal(clientAuth.response.status, 200);
+    clientCookie = clientAuth.cookie;
+
+    const list = await request(server.base, '/api/admin/users', { cookie: devCookie });
+    devUser = list.data.users.find((user) => user.login === DEV_LOGIN);
   });
 
   after(async () => {
     if (server) await server.close();
   });
 
-  it('rejects duplicate login in another case, short password and invalid role', async () => {
-    const auth = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
-    assert.equal(auth.response.status, 200);
+  it('returns the public user fields and never password data', async () => {
+    const list = await request(server.base, '/api/admin/users', { cookie: devCookie });
+    assert.equal(list.response.status, 200);
+    assertNoPassword(list.data, 'admin-secret-1');
+    assertNoPassword(list.data, 'client-secret-1');
+    const sample = list.data.users.find((user) => user.login === 'plain-client');
+    assert.equal(sample.type, 'client');
+    assert.equal(sample.active, true);
+    assert.equal(sample.createdBy, DEV_LOGIN);
+    assert.ok(sample.createdAt);
+    assert.ok(sample.lastLoginAt);
+    assert.equal(Object.hasOwn(sample, 'passwordHash'), false);
+  });
 
-    const created = await request(server.base, '/api/admin/users', {
+  it('checks permissions for every users route', async () => {
+    const targetId = clientUser.id;
+    const routes = [
+      { method: 'GET', path: '/api/admin/users' },
+      { method: 'POST', path: '/api/admin/users', body: { login: 'perm-user', password: 'password1', type: 'client' } },
+      { method: 'PATCH', path: `/api/admin/users/${targetId}`, body: { type: 'client' } },
+      { method: 'POST', path: `/api/admin/users/${targetId}/password`, body: { password: 'password9' } },
+      { method: 'DELETE', path: `/api/admin/users/${targetId}` },
+    ];
+
+    for (const route of routes) {
+      const anonymous = await request(server.base, route.path, { method: route.method, body: route.body });
+      assert.equal(anonymous.response.status, 401, `${route.method} ${route.path} without session`);
+
+      const asClient = await request(server.base, route.path, {
+        method: route.method,
+        body: route.body,
+        cookie: clientCookie,
+      });
+      assert.equal(asClient.response.status, 403, `${route.method} ${route.path} as Client`);
+    }
+
+    const adminList = await request(server.base, '/api/admin/users', { cookie: adminCookie });
+    assert.equal(adminList.response.status, 200);
+    assertNoPassword(adminList.data);
+
+    const adminCreateDev = await createUser(server.base, adminCookie, {
+      login: 'admin-made-dev',
+      password: 'password1',
+      type: 'dev',
+    });
+    assert.equal(adminCreateDev.response.status, 403);
+
+    const adminPatchDev = await request(server.base, `/api/admin/users/${devUser.id}`, {
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { active: false },
+    });
+    assert.equal(adminPatchDev.response.status, 403);
+
+    const adminPasswordDev = await request(server.base, `/api/admin/users/${devUser.id}/password`, {
       method: 'POST',
-      cookie: auth.cookie,
-      body: { login: 'AliceUser', password: 'password1', role: 'client' },
+      cookie: adminCookie,
+      body: { password: 'password9' },
+    });
+    assert.equal(adminPasswordDev.response.status, 403);
+
+    const adminDeleteDev = await request(server.base, `/api/admin/users/${devUser.id}`, {
+      method: 'DELETE',
+      cookie: adminCookie,
+    });
+    assert.equal(adminDeleteDev.response.status, 403);
+
+    const adminCreateClient = await createUser(server.base, adminCookie, {
+      login: 'from-admin',
+      password: 'password1',
+      type: 'client',
+    });
+    assert.equal(adminCreateClient.response.status, 201);
+    assertNoPassword(adminCreateClient.data, 'password1');
+
+    const adminPatchClient = await request(server.base, `/api/admin/users/${adminCreateClient.data.user.id}`, {
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { type: 'admin' },
+    });
+    assert.equal(adminPatchClient.response.status, 200);
+
+    const adminPasswordClient = await request(
+      server.base,
+      `/api/admin/users/${adminCreateClient.data.user.id}/password`,
+      { method: 'POST', cookie: adminCookie, body: { password: 'password8' } },
+    );
+    assert.equal(adminPasswordClient.response.status, 200);
+    assertNoPassword(adminPasswordClient.data, 'password8');
+
+    const adminDeleteClient = await request(server.base, `/api/admin/users/${adminCreateClient.data.user.id}`, {
+      method: 'DELETE',
+      cookie: adminCookie,
+    });
+    assert.equal(adminDeleteClient.response.status, 200);
+  });
+
+  it('rejects a duplicate login and a short password', async () => {
+    const created = await createUser(server.base, devCookie, {
+      login: 'AliceUser',
+      password: 'password1',
+      type: 'client',
     });
     assert.equal(created.response.status, 201);
+    assertNoPassword(created.data, 'password1');
 
-    const duplicate = await request(server.base, '/api/admin/users', {
-      method: 'POST',
-      cookie: auth.cookie,
-      body: { login: 'aliceuser', password: 'password1', role: 'client' },
+    const duplicate = await createUser(server.base, devCookie, {
+      login: 'aliceuser',
+      password: 'password1',
+      type: 'client',
     });
     assert.equal(duplicate.response.status, 409);
+    assert.equal(duplicate.data.error, 'This login is already taken');
 
-    const shortPassword = await request(server.base, '/api/admin/users', {
-      method: 'POST',
-      cookie: auth.cookie,
-      body: { login: 'shorty', password: '1234567', role: 'client' },
+    const shortPassword = await createUser(server.base, devCookie, {
+      login: 'shorty',
+      password: '1234567',
+      type: 'client',
     });
     assert.equal(shortPassword.response.status, 400);
-
-    const badRole = await request(server.base, '/api/admin/users', {
-      method: 'POST',
-      cookie: auth.cookie,
-      body: { login: 'badrole', password: 'password1', role: 'superadmin' },
-    });
-    assert.equal(badRole.response.status, 400);
+    assert.equal(shortPassword.data.field, 'password');
   });
 
-  it('returns 403 for client and admin, and a list without passwordHash for dev', async () => {
-    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
-    const clientCreated = await request(server.base, '/api/admin/users', {
-      method: 'POST',
-      cookie: dev.cookie,
-      body: { login: 'plain-client', password: 'password1', role: 'client' },
-    });
-    assert.equal(clientCreated.response.status, 201);
-
-    const adminCreated = await request(server.base, '/api/admin/users', {
-      method: 'POST',
-      cookie: dev.cookie,
-      body: { login: 'plain-admin', password: 'password1', role: 'admin' },
-    });
-    assert.equal(adminCreated.response.status, 201);
-
-    const clientAuth = await login(server.base, 'plain-client', 'password1');
-    const clientList = await request(server.base, '/api/admin/users', { cookie: clientAuth.cookie });
-    assert.equal(clientList.response.status, 403);
-
-    const adminAuth = await login(server.base, 'plain-admin', 'password1');
-    const adminList = await request(server.base, '/api/admin/users', { cookie: adminAuth.cookie });
-    assert.equal(adminList.response.status, 403);
-
-    const devList = await request(server.base, '/api/admin/users', { cookie: dev.cookie });
-    assert.equal(devList.response.status, 200);
-    assert.ok(Array.isArray(devList.data.users));
-    assert.equal(JSON.stringify(devList.data).includes('passwordHash'), false);
-    for (const user of devList.data.users) {
-      assert.equal(Object.hasOwn(user, 'passwordHash'), false);
-    }
-  });
-
-  it('lets only the developer create, change passwords and delete users', async () => {
-    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
-    const adminAuth = await login(server.base, 'plain-admin', 'password1');
-    const clientAuth = await login(server.base, 'plain-client', 'password1');
-
-    const createByAdmin = await request(server.base, '/api/admin/users', {
-      method: 'POST',
-      cookie: adminAuth.cookie,
-      body: { login: 'from-admin', password: 'password1', role: 'client' },
-    });
-    assert.equal(createByAdmin.response.status, 403);
-
-    const createByClient = await request(server.base, '/api/admin/users', {
-      method: 'POST',
-      cookie: clientAuth.cookie,
-      body: { login: 'from-client', password: 'password1', role: 'client' },
-    });
-    assert.equal(createByClient.response.status, 403);
-
-    const list = await request(server.base, '/api/admin/users', { cookie: dev.cookie });
-    const devUser = list.data.users.find((user) => user.login === DEV_LOGIN);
-    const adminUser = list.data.users.find((user) => user.login === 'plain-admin');
-    const clientUser = list.data.users.find((user) => user.login === 'plain-client');
-    assert.ok(devUser);
-    assert.ok(adminUser);
-    assert.ok(clientUser);
-
-    const changeByAdmin = await request(server.base, `/api/admin/users/${clientUser.id}`, {
-      method: 'PATCH',
-      cookie: adminAuth.cookie,
-      body: { password: 'password2' },
-    });
-    assert.equal(changeByAdmin.response.status, 403);
-
-    const changeByClient = await request(server.base, `/api/admin/users/${clientUser.id}`, {
-      method: 'PATCH',
-      cookie: clientAuth.cookie,
-      body: { password: 'password2' },
-    });
-    assert.equal(changeByClient.response.status, 403);
-
-    const changeByDev = await request(server.base, `/api/admin/users/${clientUser.id}`, {
-      method: 'PATCH',
-      cookie: dev.cookie,
-      body: { password: 'password2' },
-    });
-    assert.equal(changeByDev.response.status, 200);
-
-    const oldPassword = await login(server.base, 'plain-client', 'password1');
-    assert.equal(oldPassword.response.status, 401);
-    const newPassword = await login(server.base, 'plain-client', 'password2');
-    assert.equal(newPassword.response.status, 200);
-
-    const deleteByAdmin = await request(server.base, `/api/admin/users/${clientUser.id}`, {
-      method: 'DELETE',
-      cookie: adminAuth.cookie,
-    });
-    assert.equal(deleteByAdmin.response.status, 403);
-
-    const deleteByClient = await request(server.base, `/api/admin/users/${adminUser.id}`, {
-      method: 'DELETE',
-      cookie: newPassword.cookie,
-    });
-    assert.equal(deleteByClient.response.status, 403);
-
+  it('blocks self-delete and last active Dev changes', async () => {
     const selfDelete = await request(server.base, `/api/admin/users/${devUser.id}`, {
       method: 'DELETE',
-      cookie: dev.cookie,
+      cookie: devCookie,
     });
-    assert.equal(selfDelete.response.status, 403);
+    assert.equal(selfDelete.response.status, 409);
 
-    const deleted = await request(server.base, `/api/admin/users/${clientUser.id}`, {
+    const selfDisable = await request(server.base, `/api/admin/users/${devUser.id}`, {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { active: false },
+    });
+    assert.equal(selfDisable.response.status, 409);
+
+    const demoteLast = await request(server.base, `/api/admin/users/${devUser.id}`, {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { type: 'admin' },
+    });
+    assert.equal(demoteLast.response.status, 409);
+    assert.match(demoteLast.data.error, /last active Dev/);
+  });
+
+  it('ends sessions after disable, delete and password change', async () => {
+    const created = await createUser(server.base, devCookie, {
+      login: 'session-user',
+      password: 'session-secret',
+      type: 'client',
+    });
+    assert.equal(created.response.status, 201);
+    const id = created.data.user.id;
+
+    const first = await login(server.base, 'session-user', 'session-secret');
+    assert.equal(first.response.status, 200);
+    const disabled = await request(server.base, `/api/admin/users/${id}`, {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { active: false },
+    });
+    assert.equal(disabled.response.status, 200);
+    const afterDisable = await request(server.base, '/api/auth/me', { cookie: first.cookie });
+    assert.equal(afterDisable.response.status, 401);
+
+    const denied = await login(server.base, 'session-user', 'session-secret');
+    const wrong = await login(server.base, 'session-user', 'wrong-password');
+    assert.equal(denied.response.status, 401);
+    assert.deepEqual(denied.data, wrong.data);
+
+    const enabled = await request(server.base, `/api/admin/users/${id}`, {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { active: true },
+    });
+    assert.equal(enabled.response.status, 200);
+
+    const second = await login(server.base, 'session-user', 'session-secret');
+    assert.equal(second.response.status, 200);
+    const changed = await request(server.base, `/api/admin/users/${id}/password`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: { password: 'session-secret-2' },
+    });
+    assert.equal(changed.response.status, 200);
+    assertNoPassword(changed.data, 'session-secret-2');
+    const afterPassword = await request(server.base, '/api/auth/me', { cookie: second.cookie });
+    assert.equal(afterPassword.response.status, 401);
+
+    const third = await login(server.base, 'session-user', 'session-secret-2');
+    assert.equal(third.response.status, 200);
+    const removed = await request(server.base, `/api/admin/users/${id}`, {
       method: 'DELETE',
-      cookie: dev.cookie,
+      cookie: devCookie,
+    });
+    assert.equal(removed.response.status, 200);
+    const afterDelete = await request(server.base, '/api/auth/me', { cookie: third.cookie });
+    assert.equal(afterDelete.response.status, 401);
+
+    const gone = await login(server.base, 'session-user', 'session-secret-2');
+    assert.equal(gone.response.status, 401);
+  });
+
+  it('lets a Dev manage another Dev when more than one active Dev exists', async () => {
+    const created = await createUser(server.base, devCookie, {
+      login: 'second-dev',
+      password: 'second-secret',
+      type: 'dev',
+    });
+    assert.equal(created.response.status, 201);
+    const other = await login(server.base, 'second-dev', 'second-secret');
+    assert.equal(other.response.status, 200);
+
+    const disabled = await request(server.base, `/api/admin/users/${devUser.id}`, {
+      method: 'PATCH',
+      cookie: other.cookie,
+      body: { active: false },
+    });
+    assert.equal(disabled.response.status, 200);
+
+    const lastDisable = await request(server.base, `/api/admin/users/${created.data.user.id}`, {
+      method: 'PATCH',
+      cookie: other.cookie,
+      body: { active: false },
+    });
+    assert.equal(lastDisable.response.status, 409);
+
+    const restored = await request(server.base, `/api/admin/users/${devUser.id}`, {
+      method: 'PATCH',
+      cookie: other.cookie,
+      body: { active: true },
+    });
+    assert.equal(restored.response.status, 200);
+
+    const again = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
+    assert.equal(again.response.status, 200);
+    devCookie = again.cookie;
+
+    const deleted = await request(server.base, `/api/admin/users/${created.data.user.id}`, {
+      method: 'DELETE',
+      cookie: devCookie,
     });
     assert.equal(deleted.response.status, 200);
-
-    const gone = await login(server.base, 'plain-client', 'password2');
-    assert.equal(gone.response.status, 401);
-
-    const selfDisableDev = await request(server.base, `/api/admin/users/${devUser.id}`, {
-      method: 'PATCH',
-      cookie: dev.cookie,
-      body: { disabled: true },
-    });
-    assert.equal(selfDisableDev.response.status, 403);
   });
 });

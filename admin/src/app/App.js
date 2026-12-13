@@ -81,19 +81,23 @@ export function startApp(app) {
     }
 
     app.className = 'app-admin';
-    const sectionId = view.screen === 'catalog' ? 'catalog' : view.screen === 'home' ? 'home' : view.page;
-    const loaded = await loadSection(sectionId === 'catalog' || sectionId === 'home' ? sectionId : 'home');
+    const requestedId = view.page === 'catalog' || view.page === 'home' || view.page === 'users' ? view.page : 'home';
+    const loaded = await loadSection(requestedId);
     const section = loaded?.section;
     const pageId = section?.id || 'home';
-    if (pageId === 'catalog') setHash('#/catalog');
+    if (section?.path) setHash(section.path);
     else setHash('#/home');
 
     if (!iconsPromise) iconsPromise = loadSectionIcons();
     const icons = await iconsPromise;
     const content =
-      pageId === 'catalog' ? loaded.page.renderCatalog() : loaded.page.renderHome();
+      pageId === 'users'
+        ? '<div id="users-root"></div>'
+        : pageId === 'catalog'
+          ? loaded.page.renderCatalog()
+          : loaded.page.renderHome();
 
-    disposeShell = renderAppShell(app, {
+    const disposeTopbar = renderAppShell(app, {
       user,
       page: pageId,
       breadcrumb: breadcrumbFor(section),
@@ -101,6 +105,21 @@ export function startApp(app) {
       onLogout: logout,
       icons,
     });
+
+    let disposePage = null;
+    if (pageId === 'users' && typeof loaded.page.mountUsers === 'function') {
+      disposePage = loaded.page.mountUsers(app.querySelector('#users-root'));
+    }
+
+    disposeShell = () => {
+      if (typeof disposePage === 'function') disposePage();
+      if (typeof disposeTopbar === 'function') disposeTopbar();
+      else if (disposeTopbar && typeof disposeTopbar.then === 'function') {
+        disposeTopbar.then((dispose) => {
+          if (typeof dispose === 'function') dispose();
+        });
+      }
+    };
   }
 
   setUnauthorizedHandler(() => {

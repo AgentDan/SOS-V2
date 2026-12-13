@@ -10,7 +10,7 @@
     "dev": "concurrently -k -n server,vite,admin \"node backend/server.js\" \"vite --config client/vite.config.js\" \"vite --config admin/vite.config.js\"",
     "build": "vite build --config client/vite.config.js && vite build --config admin/vite.config.js",
     "start": "node backend/server.js",
-    "test": "node --test backend/auth/auth.test.js backend/admin/users/users.test.js backend/admin/publish/publish.test.js admin/src/app/auth/access.test.js admin/src/imports.test.js"
+    "test": "node --test backend/auth/auth.test.js backend/admin/users/users.test.js backend/admin/publish/publish.test.js admin/src/app/auth/access.test.js admin/src/imports.test.js admin/src/features/users/model.test.js"
   },
   "dependencies": {
     "express": "^4.21.2",

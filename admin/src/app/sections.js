@@ -15,6 +15,14 @@ export const sections = [
     path: '#/catalog',
     load: () => import('../features/catalog/index.js'),
   },
+  {
+    id: 'users',
+    title: 'Users',
+    group: 'System',
+    roles: ['dev', 'admin'],
+    path: '#/users',
+    load: () => import('../features/users/index.js'),
+  },
 ];
 
 export function sectionById(id) {

@@ -45,6 +45,7 @@ export function createAuthRoutes({
       }
 
       guard.recordSuccess(ip, login);
+      await users.update(user.id, { lastLoginAt: new Date().toISOString() });
       const session = await sessions.create(user.id);
       setSessionCookie(res, req, authConfig.cookieName, session.token, cookieMaxAge);
       res.json({ login: user.login, role: user.role });

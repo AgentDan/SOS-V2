@@ -2,9 +2,8 @@ import { Router } from 'express';
 
 export function createPublishRoutes({ requireRole }) {
   const router = Router();
-  router.use(requireRole('dev'));
 
-  router.get('/publish/status', (_req, res) => {
+  router.get('/publish/status', requireRole('dev'), (_req, res) => {
     res.json({ pending: [] });
   });
 
