@@ -1,27 +1,34 @@
 import { api, setUnauthorizedHandler } from './api.js';
+import { resolveAdminScreen } from './access.js';
 import { canOpenAdmin, clearUser, getUser, setUser } from './session.js';
 import { renderLogin } from './login.js';
-import { renderAdmin } from './admin.js';
+import { renderHome } from './home.js';
+import { renderCatalog } from './catalog.js';
+import { renderDenied } from './denied.js';
 
 const app = document.querySelector('#app');
+let disposeShell = null;
 
-function roomUrl() {
-  const clientDevPort = String(import.meta.env.VITE_DEV_PORT || '5173');
-  const adminDevPort = String(import.meta.env.VITE_ADMIN_PORT || '5174');
-  if (location.port === adminDevPort) {
-    return `${location.protocol}//${location.hostname}:${clientDevPort}/`;
+function setHash(hash) {
+  if (location.hash !== hash) {
+    history.replaceState(null, '', `${location.pathname}${location.search}${hash}`);
   }
-  return '/';
 }
 
-function goToRoom() {
-  location.href = roomUrl();
+function cleanup() {
+  if (typeof disposeShell === 'function') {
+    disposeShell();
+    disposeShell = null;
+  }
 }
 
 function showLogin(message) {
+  cleanup();
   clearUser();
   app.className = 'app-login';
+  setHash('#/login');
   renderLogin(app, {
+    message,
     onSuccess: async ({ login, password }) => {
       const user = await api('/api/auth/login', {
         method: 'POST',
@@ -29,39 +36,11 @@ function showLogin(message) {
         skipAuthRedirect: true,
       });
       setUser(user);
-      await showAdmin();
+      if (canOpenAdmin(user)) setHash('#/home');
+      renderCurrent();
       return user;
     },
   });
-  if (message) {
-    const errorEl = app.querySelector('#login-error');
-    if (errorEl) {
-      errorEl.hidden = false;
-      errorEl.textContent = message;
-    }
-  }
-}
-
-function showDenied() {
-  const user = getUser();
-  app.className = 'app-admin';
-  app.innerHTML = `
-    <div class="admin-screen">
-      <header class="admin-header">
-        <h1>Админка</h1>
-        <div class="admin-header-actions">
-          <button type="button" class="button-secondary" id="admin-back">Назад в комнату</button>
-          <button type="button" class="button-secondary" id="admin-logout">Выйти</button>
-        </div>
-      </header>
-      <section class="panel">
-        <h2>Недостаточно прав</h2>
-        <p class="auth-lead">${user ? `Учётная запись ${user.login} не может открыть админку.` : 'Админка доступна только разработчику.'}</p>
-      </section>
-    </div>
-  `;
-  app.querySelector('#admin-back').addEventListener('click', goToRoom);
-  app.querySelector('#admin-logout').addEventListener('click', logout);
 }
 
 async function logout() {
@@ -73,31 +52,61 @@ async function logout() {
   showLogin();
 }
 
-async function showAdmin() {
-  if (!canOpenAdmin()) {
-    showDenied();
+function renderCurrent() {
+  cleanup();
+  const user = getUser();
+  const view = resolveAdminScreen(user, location.hash);
+
+  if (view.screen === 'login') {
+    if (user) clearUser();
+    app.className = 'app-login';
+    if (location.hash && location.hash !== '#/login') setHash('#/login');
+    renderLogin(app, {
+      onSuccess: async ({ login, password }) => {
+        const next = await api('/api/auth/login', {
+          method: 'POST',
+          body: { login, password },
+          skipAuthRedirect: true,
+        });
+        setUser(next);
+        if (canOpenAdmin(next)) setHash('#/home');
+        renderCurrent();
+        return next;
+      },
+    });
     return;
   }
+
+  if (view.screen === 'denied') {
+    app.className = 'app-denied';
+    renderDenied(app, { onLogout: logout });
+    return;
+  }
+
   app.className = 'app-admin';
-  app.innerHTML = '';
-  const host = document.createElement('div');
-  host.id = 'admin-root';
-  app.appendChild(host);
-  await renderAdmin(host, {
-    onBack: goToRoom,
-    onLogout: logout,
-  });
+  if (view.screen === 'catalog') {
+    setHash('#/catalog');
+    disposeShell = renderCatalog(app, { user, onLogout: logout });
+    return;
+  }
+
+  setHash('#/home');
+  disposeShell = renderHome(app, { user, onLogout: logout });
 }
 
 setUnauthorizedHandler(() => {
-  showLogin('Требуется вход');
+  showLogin('Sign in is required.');
+});
+
+window.addEventListener('hashchange', () => {
+  renderCurrent();
 });
 
 async function boot() {
   try {
     const me = await api('/api/auth/me', { skipAuthRedirect: true });
     setUser(me);
-    await showAdmin();
+    renderCurrent();
   } catch {
     showLogin();
   }

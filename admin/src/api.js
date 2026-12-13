@@ -1,3 +1,5 @@
+import { englishAuthMessage } from './messages.js';
+
 let unauthorizedHandler = null;
 
 export function setUnauthorizedHandler(handler) {
@@ -30,14 +32,14 @@ export async function api(path, options = {}) {
 
   if (response.status === 401) {
     if (!skipAuthRedirect && unauthorizedHandler) unauthorizedHandler();
-    const error = new Error(data?.error || 'Требуется вход');
+    const error = new Error(englishAuthMessage(data?.error || 'Требуется вход'));
     error.status = 401;
     error.data = data;
     throw error;
   }
 
   if (!response.ok) {
-    const error = new Error(data?.error || 'Не удалось выполнить запрос');
+    const error = new Error(englishAuthMessage(data?.error || 'Не удалось выполнить запрос'));
     error.status = response.status;
     error.data = data;
     throw error;
