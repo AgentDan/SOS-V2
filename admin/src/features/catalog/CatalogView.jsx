@@ -1,3 +1,5 @@
+import { Button } from '../../shared/ui/Button.jsx';
+import { Table, Td, Th } from '../../shared/ui/Table.jsx';
 import {
   CATALOG_TABS,
   SAMPLE_PRODUCTS,
@@ -30,10 +32,7 @@ export function CatalogView({ search = '' }) {
   return (
     <section>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="m-0 font-display text-[32px] font-bold tracking-tight">Catalog</h1>
-        <button type="button" className="h-10 cursor-pointer rounded-[10px] bg-ember px-3.5 font-semibold text-white">
-          + Add product
-        </button>
+        <Button>+ Add product</Button>
       </div>
       <div className="mb-4 flex flex-wrap gap-4 border-b border-line" role="navigation" aria-label="Catalog">
         {CATALOG_TABS.map((item) => (
@@ -62,35 +61,33 @@ export function CatalogView({ search = '' }) {
                 </a>
               ))}
             </div>
-            <div className="overflow-x-auto rounded-[14px] border border-line bg-white">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr>
-                    <th scope="col" className="px-3 py-3 text-left text-xs font-semibold text-muted">Product</th>
-                    <th scope="col" className="px-3 py-3 text-left text-xs font-semibold text-muted">Type</th>
-                    <th scope="col" className="px-3 py-3 text-left text-xs font-semibold text-muted">Size mm</th>
-                    <th scope="col" className="px-3 py-3 text-left text-xs font-semibold text-muted">3D</th>
-                    <th scope="col" className="px-3 py-3 text-left text-xs font-semibold text-muted">Price</th>
+            <Table>
+              <thead>
+                <tr>
+                  <Th>Product</Th>
+                  <Th>Type</Th>
+                  <Th>Size mm</Th>
+                  <Th>3D</Th>
+                  <Th>Price</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {products.map((product) => (
+                  <tr key={product.id}>
+                    <Td>
+                      <span className="block font-semibold">{product.sku}</span>
+                      <span className="block text-ui text-muted">{product.name}</span>
+                    </Td>
+                    <Td>{product.type}</Td>
+                    <Td>{product.sizeMm}</Td>
+                    <Td>
+                      <ModelCell product={product} />
+                    </Td>
+                    <Td>{formatPrice(product.priceEur)}</Td>
                   </tr>
-                </thead>
-                <tbody>
-                  {products.map((product) => (
-                    <tr key={product.id}>
-                      <td className="border-t border-line px-3 py-3">
-                        <span className="block font-bold">{product.sku}</span>
-                        <span className="block text-[13px] text-muted">{product.name}</span>
-                      </td>
-                      <td className="border-t border-line px-3 py-3">{product.type}</td>
-                      <td className="border-t border-line px-3 py-3">{product.sizeMm}</td>
-                      <td className="border-t border-line px-3 py-3">
-                        <ModelCell product={product} />
-                      </td>
-                      <td className="border-t border-line px-3 py-3">{formatPrice(product.priceEur)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </Table>
           </>
         ) : (
           <p className="text-lg font-medium">Coming soon</p>

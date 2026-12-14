@@ -11,7 +11,6 @@ describe('catalog page', () => {
     assert.equal(opened.redirect, null);
 
     const html = renderCatalogView({ search: '' });
-    assert.match(html, /<h1[^>]*>Catalog<\/h1>/);
     assert.match(html, /aria-current="page">Products</);
     assert.match(html, /<th scope="col"[^>]*>Product<\/th>/);
     assert.match(html, /<th scope="col"[^>]*>Type<\/th>/);

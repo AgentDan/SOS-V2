@@ -2,36 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { useProjects } from '../hooks/useProjects.js';
 import { useProject } from '../hooks/useProject.js';
 import { useProducts } from '../hooks/useProducts.js';
-import { projectIdFromHash, projectNameError, selectProject } from '../model/project.js';
-import { CatalogTabs } from '../components/CatalogTabs.jsx';
+import { useRenameProject } from '../hooks/useRenameProject.js';
+import { pickRememberedProject, writeProjectHash } from '../hooks/useRememberedProject.js';
+import { projectNameError } from '../model/project.js';
 import { DeleteProjectDialog } from '../components/DeleteProjectDialog.jsx';
 import { NewProjectDialog } from '../components/NewProjectDialog.jsx';
-import { ProductCard } from '../components/ProductCard.jsx';
-import { ProductsTable } from '../components/ProductsTable.jsx';
-import { ProjectHeader } from '../components/ProjectHeader.jsx';
+import { ProjectBody } from '../components/ProjectBody.jsx';
 
-function roleLabel(role) {
-  if (role === 'dev') return 'Dev';
-  if (role === 'admin') return 'Admin';
-  if (role === 'client') return 'Client';
-  return role || '';
-}
-
-function accountLetter(login) {
-  return String(login || '?').trim().slice(0, 1).toUpperCase() || '?';
-}
-
-function writeHash(id) {
-  const next = id ? `#/projects/${encodeURIComponent(id)}` : '#/projects';
-  if (location.hash !== next) {
-    history.replaceState(null, '', `${location.pathname}${location.search}${next}`);
-  }
-}
-
-export function ProjectWorkspacePage({ user, onLogout, usersPath = '' }) {
+export function ProjectWorkspacePage() {
   const api = useProjects();
-  const accountRef = useRef(null);
   const switcherRef = useRef(null);
+  const rename = useRenameProject();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [projects, setProjects] = useState([]);
@@ -44,11 +25,7 @@ export function ProjectWorkspacePage({ user, onLogout, usersPath = '' }) {
   const [depth, setDepth] = useState('');
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [switcherQuery, setSwitcherQuery] = useState('');
-  const [accountOpen, setAccountOpen] = useState(false);
   const [notice, setNotice] = useState('');
-  const [renaming, setRenaming] = useState(false);
-  const [renameValue, setRenameValue] = useState('');
-  const [renameError, setRenameError] = useState('');
   const [dialog, setDialog] = useState(null);
   const [newName, setNewName] = useState('');
   const [newMode, setNewMode] = useState('empty');
@@ -65,13 +42,12 @@ export function ProjectWorkspacePage({ user, onLogout, usersPath = '' }) {
     setError('');
     try {
       const data = await api.load();
-      const requested = projectIdFromHash(location.hash);
-      const nextId = selectProject(data.projects, requested, data.currentId);
+      const nextId = pickRememberedProject(data.projects, data.currentId);
       setProjects(data.projects);
       setCurrentId(nextId);
       if (nextId) {
         await api.remember(nextId);
-        writeHash(nextId);
+        writeProjectHash(nextId);
       }
     } catch (err) {
       setError(err.message || 'Could not load projects');
@@ -91,20 +67,15 @@ export function ProjectWorkspacePage({ user, onLogout, usersPath = '' }) {
         setDialog(null);
         return;
       }
-      if (renaming) {
-        setRenaming(false);
-        setRenameError('');
+      if (rename.renaming) {
+        rename.cancelRename();
         return;
       }
-      if (switcherOpen || accountOpen) {
-        setSwitcherOpen(false);
-        setAccountOpen(false);
-      }
+      if (switcherOpen) setSwitcherOpen(false);
     }
     function onDocClick(event) {
-      if (accountRef.current?.contains(event.target) || switcherRef.current?.contains(event.target)) return;
+      if (switcherRef.current?.contains(event.target)) return;
       setSwitcherOpen(false);
-      setAccountOpen(false);
     }
     window.addEventListener('keydown', onKey);
     document.addEventListener('click', onDocClick);
@@ -112,7 +83,7 @@ export function ProjectWorkspacePage({ user, onLogout, usersPath = '' }) {
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('click', onDocClick);
     };
-  }, [dialog, renaming, switcherOpen, accountOpen]);
+  }, [dialog, rename.renaming, switcherOpen]);
 
   function openNew() {
     setDialog('new');
@@ -126,19 +97,14 @@ export function ProjectWorkspacePage({ user, onLogout, usersPath = '' }) {
   async function submitRename(event) {
     event.preventDefault();
     if (!project) return;
-    const nameError = projectNameError(renameValue, projects, project.id);
-    if (nameError) {
-      setRenameError(nameError);
-      return;
-    }
+    if (!rename.validateRename(projects, project.id)) return;
     try {
-      await api.rename(project.id, renameValue);
+      await api.rename(project.id, rename.renameValue);
       const data = await api.load();
       setProjects(data.projects);
-      setRenaming(false);
-      setRenameError('');
+      rename.finishRename();
     } catch (err) {
-      setRenameError(err.message);
+      rename.setRenameError(err.message);
     }
   }
 
@@ -164,7 +130,7 @@ export function ProjectWorkspacePage({ user, onLogout, usersPath = '' }) {
       setSelectedProductId(null);
       setMainTab('catalog');
       setSection('products');
-      writeHash(created.id);
+      writeProjectHash(created.id);
     } catch (err) {
       setNewError(err.message);
     }
@@ -179,7 +145,7 @@ export function ProjectWorkspacePage({ user, onLogout, usersPath = '' }) {
       setDialog(null);
       setDeleteText('');
       setSelectedProductId(null);
-      writeHash(result.currentId);
+      writeProjectHash(result.currentId);
     } catch (err) {
       setError(err.message);
     }
@@ -207,216 +173,69 @@ export function ProjectWorkspacePage({ user, onLogout, usersPath = '' }) {
     setMainTab('catalog');
   }
 
-  let body = null;
-  if (loading) {
-    body = (
-      <p className="text-sm text-muted" role="status">
-        Loading…
-      </p>
-    );
-  } else if (error) {
-    body = (
-      <div className="flex items-center justify-between gap-3 rounded-[10px] bg-danger-soft px-3.5 py-3 text-danger" role="alert">
-        <p>{error}</p>
-        <button type="button" className="h-9 cursor-pointer rounded-[10px] bg-white px-3 font-semibold" onClick={() => load()}>
-          Try again
-        </button>
-      </div>
-    );
-  } else if (!project) {
-    body = (
-      <section className="rounded-[14px] border border-line bg-white p-7">
-        <h2 className="m-0 font-display text-xl font-bold">No projects yet</h2>
-        <button type="button" className="mt-3 h-10 cursor-pointer rounded-[10px] bg-ember px-3.5 font-semibold text-white" onClick={openNew}>
-          + New project
-        </button>
-      </section>
-    );
-  } else {
-    body = (
-      <>
-        <div ref={switcherRef}>
-          <ProjectHeader
-            project={project}
-            projects={projects}
-            renaming={renaming}
-            renameValue={renameValue}
-            renameError={renameError}
-            switcherOpen={switcherOpen}
-            switcherQuery={switcherQuery}
-            onToggleSwitcher={() => {
-              setSwitcherOpen((open) => !open);
-              setAccountOpen(false);
-            }}
-            onSwitcherQuery={setSwitcherQuery}
-            onSwitch={(id) => {
-              setCurrentId(id);
-              setSwitcherOpen(false);
-              setSelectedProductId(null);
-              setNotice('');
-              setRenaming(false);
-              api.remember(id);
-              writeHash(id);
-            }}
-            onRenameValue={setRenameValue}
-            onRenameSubmit={submitRename}
-            onRenameCancel={() => {
-              setRenaming(false);
-              setRenameError('');
-            }}
-            onNew={openNew}
-            onRename={() => {
-              setRenaming(true);
-              setRenameValue(project.name);
-              setRenameError('');
-              setSwitcherOpen(false);
-            }}
-            onDelete={() => {
-              setDialog('delete');
-              setDeleteText('');
-            }}
-          />
-        </div>
-        <div className="mt-3 mb-4 flex gap-4 border-b border-line" role="tablist" aria-label="Project">
-          {[
-            ['catalog', 'Catalog'],
-            ['dialogue', 'Dialogue'],
-            ['placement', 'Placement'],
-          ].map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              className={`-mb-px cursor-pointer border-0 border-b-2 bg-transparent px-0.5 pt-2 pb-2.5 font-semibold ${mainTab === id ? 'border-ember text-ink' : 'border-transparent text-muted'}`}
-              role="tab"
-              aria-selected={mainTab === id}
-              onClick={() => {
-                setMainTab(id);
-                setNotice('');
-                if (id !== 'catalog') setSelectedProductId(null);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {notice ? (
-          <p className="text-sm text-muted" role="status">
-            {notice}
-          </p>
-        ) : null}
-        {mainTab === 'catalog' ? (
-          <>
-            <CatalogTabs
-              counts={project.counts}
-              section={section}
-              onSelect={(id) => {
-                setSection(id);
-                setNotice('');
-                if (id !== 'products') setSelectedProductId(null);
-              }}
-            />
-            {section === 'products' ? (
-              <div className={selected ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]' : ''}>
-                <div>
-                  <ProductsTable
-                    project={project}
-                    products={products}
-                    query={query}
-                    chip={chip}
-                    selectedId={selectedProductId}
-                    onQuery={setQuery}
-                    onChip={setChip}
-                    onOpen={openProduct}
-                  />
-                </div>
-                {selected ? (
-                  <ProductCard
-                    product={selected}
-                    depth={depth}
-                    onDepth={setDepth}
-                    onSave={saveProduct}
-                    onClose={() => setSelectedProductId(null)}
-                  />
-                ) : null}
-              </div>
-            ) : (
-              <p className="mt-4 text-muted">Not built yet</p>
-            )}
-          </>
-        ) : (
-          <p className="mt-4 text-muted">Not built yet</p>
-        )}
-      </>
-    );
-  }
-
   return (
-    <div className="min-h-full px-4 py-5 text-ink sm:px-7">
-      <header className="mb-4 flex flex-wrap items-start justify-between gap-4">
-        <h1 className="m-0 border-l-4 border-orange pl-3.5 font-display text-[26px] font-semibold tracking-tight">Projects</h1>
-        <div className="relative" ref={accountRef}>
-          <button
-            type="button"
-            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-line-strong bg-white py-0 pr-2.5 pl-1"
-            aria-expanded={accountOpen}
-            aria-haspopup="menu"
-            onClick={() => {
-              setAccountOpen((open) => !open);
-              setSwitcherOpen(false);
-            }}
-          >
-            <span className="inline-flex size-7 items-center justify-center rounded-full bg-orange text-sm font-semibold text-white" aria-hidden="true">
-              {accountLetter(user?.login)}
-            </span>
-            <span>{user?.login || ''}</span>
-            <span className="rounded-full bg-amber-soft px-2 py-0.5 text-xs font-semibold text-amber-ink">{roleLabel(user?.role)}</span>
-            <svg className="size-3.5" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
-          </button>
-          {accountOpen ? (
-            <div className="absolute top-[calc(100%+8px)] right-0 z-10 flex min-w-[220px] flex-col rounded-[14px] border border-line bg-white p-1.5 shadow-sm" role="menu">
-              <button
-                type="button"
-                className="cursor-pointer rounded-lg border-0 bg-transparent px-3 py-2.5 text-left hover:bg-[#f6f1e6]"
-                role="menuitem"
-                onClick={() => {
-                  setAccountOpen(false);
-                  if (usersPath) location.hash = usersPath;
-                }}
-              >
-                Users and rights
-              </button>
-              {['Settings', 'Versions and log', 'Link map'].map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  className="cursor-pointer rounded-lg border-0 bg-transparent px-3 py-2.5 text-left hover:bg-[#f6f1e6]"
-                  role="menuitem"
-                  onClick={() => {
-                    setAccountOpen(false);
-                    setNotice('Not built yet');
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-              <button
-                type="button"
-                className="cursor-pointer rounded-lg border-0 bg-transparent px-3 py-2.5 text-left hover:bg-[#f6f1e6]"
-                role="menuitem"
-                onClick={() => {
-                  setAccountOpen(false);
-                  onLogout();
-                }}
-              >
-                Log out
-              </button>
-            </div>
-          ) : null}
-        </div>
-      </header>
-      {body}
+    <div className="min-h-full text-ink">
+      <ProjectBody
+        loading={loading}
+        error={error}
+        project={project}
+        projects={projects}
+        renaming={rename.renaming}
+        renameValue={rename.renameValue}
+        renameError={rename.renameError}
+        switcherOpen={switcherOpen}
+        switcherQuery={switcherQuery}
+        switcherRef={switcherRef}
+        mainTab={mainTab}
+        section={section}
+        query={query}
+        chip={chip}
+        selected={selected}
+        selectedProductId={selectedProductId}
+        depth={depth}
+        products={products}
+        notice={notice}
+        onRetry={load}
+        onOpenNew={openNew}
+        onToggleSwitcher={() => setSwitcherOpen((open) => !open)}
+        onSwitcherQuery={setSwitcherQuery}
+        onSwitch={(id) => {
+          setCurrentId(id);
+          setSwitcherOpen(false);
+          setSelectedProductId(null);
+          setNotice('');
+          rename.cancelRename();
+          api.remember(id);
+          writeProjectHash(id);
+        }}
+        onRenameValue={rename.setRenameValue}
+        onRenameSubmit={submitRename}
+        onRenameCancel={rename.cancelRename}
+        onRename={() => {
+          rename.startRename(project.name);
+          setSwitcherOpen(false);
+        }}
+        onDelete={() => {
+          setDialog('delete');
+          setDeleteText('');
+        }}
+        onMainTab={(id) => {
+          setMainTab(id);
+          setNotice('');
+          if (id !== 'catalog') setSelectedProductId(null);
+        }}
+        onSection={(id) => {
+          setSection(id);
+          setNotice('');
+          if (id !== 'products') setSelectedProductId(null);
+        }}
+        onQuery={setQuery}
+        onChip={setChip}
+        onOpenProduct={openProduct}
+        onDepth={setDepth}
+        onSaveProduct={saveProduct}
+        onCloseProduct={() => setSelectedProductId(null)}
+      />
       {dialog === 'new' ? (
         <NewProjectDialog
           projects={projects}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Button } from '../../../shared/ui/Button.jsx';
 import { getUser, setUser } from '../../../shared/lib/session.js';
 import { useUsers } from '../hooks.js';
 import { deleteBlock, generatePassword, userType } from '../model.js';
@@ -220,16 +221,11 @@ export function UsersPage() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="m-0 font-display text-[32px] font-bold tracking-tight">Users</h1>
-          <p className="mt-2 max-w-3xl text-muted">
-            Register people, change their type or password, disable or delete them. Three types: Dev, Admin, Client.
-            Nobody enters without logging in.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="h-10 cursor-pointer rounded-[10px] bg-ember px-3.5 font-semibold text-white"
+        <p className="mt-2 max-w-3xl text-muted">
+          Register people, change their type or password, disable or delete them. Three types: Dev, Admin, Client.
+          Nobody enters without logging in.
+        </p>
+        <Button
           onClick={() => {
             setMode('new');
             setSelectedId(null);
@@ -240,16 +236,22 @@ export function UsersPage() {
           }}
         >
           + New user
-        </button>
+        </Button>
       </div>
-      <p className="sr-only" role="status">{notice}</p>
-      {notice ? <p className="mb-3 text-sm text-ok" role="status">{notice}</p> : null}
+      <p className="sr-only" role="status">
+        {notice}
+      </p>
+      {notice ? (
+        <p className="mb-3 text-sm text-ok" role="status">
+          {notice}
+        </p>
+      ) : null}
       {error ? (
-        <div className="mb-3 flex items-center justify-between gap-3 rounded-[10px] bg-danger-soft px-3.5 py-3 text-danger" role="alert">
+        <div className="mb-3 flex items-center justify-between gap-3 rounded-ctl bg-danger-soft px-3.5 py-3 text-danger" role="alert">
           <p className="m-0">{error}</p>
-          <button type="button" className="h-9 cursor-pointer rounded-[10px] bg-white px-3 font-semibold" onClick={() => load()}>
+          <Button kind="secondary" onClick={() => load()}>
             Try again
-          </button>
+          </Button>
         </div>
       ) : null}
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">

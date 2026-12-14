@@ -12,10 +12,30 @@
   --color-line: #e6e1d4;
   --color-line-strong: #d9d3c4;
   --color-ok: #1f6b4a;
+  --color-ok-soft: #d9efe4;
   --color-amber-soft: #fbefd5;
   --color-amber-ink: #6b4a00;
   --color-danger: #b3261e;
   --color-danger-soft: #fbe3e0;
+  --color-danger-line: #f3c7c4;
+  --color-hover: #f6f1e6;
+  --color-sand: #ece7dc;
+  --color-orange-soft: #fbe8df;
+  --color-warn: #c9841a;
+  --color-rail-muted: #c4beb2;
+  --color-rail-text: #d7d2c8;
+  --color-rail-hover: #2a2b2f;
+  --color-rail-active: #323338;
+  --color-rail-panel: #26272b;
+  --color-rail-deep: #1a1b1e;
+  --color-rail-line: #3a3b40;
+  --color-zone-fill: #d5ddd4;
+  --color-zone-stroke: #8ea090;
+  --radius-ctl: 10px;
+  --radius-card: 14px;
+  --text-ui: 13px;
+  --text-cap: 11px;
+  --text-title: 26px;
 }
 
 html,
@@ -26,9 +46,9 @@ body,
 
 body {
   margin: 0;
-  background: #f5f2ea;
-  color: #1e1f22;
-  font-family: Inter, sans-serif;
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
 }
 
 .nav-icon {

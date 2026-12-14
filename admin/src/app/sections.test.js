@@ -19,19 +19,25 @@ describe('admin menu', () => {
     );
     assert.equal(breadcrumbFor(system[0]), 'System / Catalog');
     assert.deepEqual(sections.find((section) => section.id === 'catalog').roles, ['dev', 'admin']);
+    assert.equal(sections.find((section) => section.id === 'users').rail, true);
+    assert.equal(sections.find((section) => section.id === 'projects').rail, true);
+    assert.deepEqual(
+      sections.filter((section) => section.rail).map((section) => section.id),
+      ['users', 'projects'],
+    );
 
     const html = renderToStaticMarkup(
-      createElement(Sidebar, { user: { login: 'dev', role: 'dev' }, page: 'catalog' }),
+      createElement(Sidebar, { page: 'projects', icons: { users: '', projects: '' } }),
     );
     assert.equal(html.includes('>Shop<'), false);
-    const systemAt = html.indexOf('>System<');
-    const catalogAt = html.indexOf('>Catalog<');
+    assert.equal(html.includes('>System<'), false);
+    assert.equal(html.includes('>Catalog<'), false);
+    assert.equal(html.includes('>Home<'), false);
     const usersAt = html.indexOf('>Users<');
     const projectsAt = html.indexOf('>Projects<');
-    assert.ok(systemAt !== -1 && systemAt < catalogAt);
-    assert.ok(catalogAt < usersAt && usersAt < projectsAt);
-    assert.match(html, /aria-current="page"[\s\S]*Catalog/);
-    assert.equal((html.match(/>System</g) || []).length, 1);
+    assert.ok(usersAt !== -1 && projectsAt !== -1 && usersAt < projectsAt);
+    assert.match(html, /aria-current="page"[\s\S]*Projects/);
+    assert.equal(html.includes('Log out'), false);
   });
 
   it('keeps Catalog active on /catalog and on addresses under it', () => {

@@ -7,7 +7,7 @@ import { RequireAuth } from './auth/RequireAuth.js';
 import { RequireRole } from './auth/RequireRole.js';
 import { AppShell } from './layout/AppShell.jsx';
 import { sectionById } from './sections.js';
-import { breadcrumbFor, loadDenied, loadLogin, loadSection, loadSectionIcons } from './router.js';
+import { loadDenied, loadLogin, loadSection, loadSectionIcons } from './router.js';
 
 function replaceHash(next) {
   if (location.hash !== next) {
@@ -158,18 +158,8 @@ export function App() {
   if (!Page) return null;
 
   return (
-    <AppShell
-      user={user}
-      page={pageId}
-      breadcrumb={breadcrumbFor(section)}
-      onLogout={logout}
-      icons={icons}
-    >
-      {pageId === 'projects' ? (
-        <Page user={user} onLogout={logout} usersPath={sectionById('users')?.path || ''} />
-      ) : (
-        <Page />
-      )}
+    <AppShell user={user} page={pageId} onLogout={logout} icons={icons}>
+      <Page />
     </AppShell>
   );
 }

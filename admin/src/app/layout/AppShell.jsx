@@ -1,13 +1,18 @@
+import { sectionById } from '../sections.js';
+import { PageHeader } from './PageHeader.jsx';
 import { Sidebar } from './Sidebar.jsx';
-import { Topbar } from './Topbar.jsx';
 
-export function AppShell({ user, page, breadcrumb, onLogout, icons, children }) {
+export function AppShell({ user, page, onLogout, icons, children }) {
+  const title = sectionById(page)?.title || '';
+
   return (
-    <div className="grid min-h-screen bg-cream lg:grid-cols-[264px_minmax(0,1fr)]">
-      <Sidebar user={user} page={page} icons={icons} onLogout={onLogout} />
+    <div className="grid min-h-screen bg-cream max-[390px]:grid-cols-1 min-[391px]:grid-cols-[84px_minmax(0,1fr)]">
+      <Sidebar page={page} icons={icons} />
       <div className="flex min-w-0 flex-col">
-        <Topbar breadcrumb={breadcrumb} />
-        <main className={page === 'projects' ? 'min-w-0' : 'min-w-0 p-7'}>{children}</main>
+        <main className="min-w-0 p-4 sm:p-7">
+          <PageHeader title={title} user={user} onLogout={onLogout} />
+          {children}
+        </main>
       </div>
     </div>
   );

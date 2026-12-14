@@ -1,3 +1,6 @@
+import { Button } from '../../../shared/ui/Button.jsx';
+import { Field } from '../../../shared/ui/Field.jsx';
+import { TextInput } from '../../../shared/ui/TextInput.jsx';
 import { projectAbbreviation } from '../model/project.js';
 import { ProjectSwitcher } from './ProjectSwitcher.jsx';
 
@@ -22,39 +25,35 @@ export function ProjectHeader({
   return (
     <div className="mb-2 flex flex-wrap items-start justify-between gap-4">
       <div className="flex min-w-0 gap-3">
-        <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-charcoal font-bold text-white" aria-hidden="true">
+        <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-charcoal font-semibold text-white" aria-hidden="true">
           {projectAbbreviation(project.name)}
         </span>
         <div className="relative min-w-0">
           {renaming ? (
             <>
               <form className="flex items-center gap-2" onSubmit={onRenameSubmit}>
-                <label className="sr-only" htmlFor="rename-name">
-                  Project name
-                </label>
-                <input
-                  id="rename-name"
-                  value={renameValue}
-                  className="h-11 rounded-[10px] border border-line-strong px-3"
-                  maxLength={60}
-                  autoFocus
-                  onChange={(event) => onRenameValue(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Escape') {
-                      event.preventDefault();
-                      onRenameCancel();
-                    }
-                  }}
-                />
-                <button type="submit" className="h-10 cursor-pointer rounded-[10px] bg-ember px-3.5 font-semibold text-white">
-                  Save
-                </button>
-                <button type="button" className="h-10 cursor-pointer rounded-[10px] border border-line-strong bg-white px-3.5 font-semibold" onClick={onRenameCancel}>
+                <Field id="rename-name" label="Project name" labelHidden>
+                  <TextInput
+                    id="rename-name"
+                    value={renameValue}
+                    maxLength={60}
+                    autoFocus
+                    onChange={(event) => onRenameValue(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        event.preventDefault();
+                        onRenameCancel();
+                      }
+                    }}
+                  />
+                </Field>
+                <Button type="submit">Save</Button>
+                <Button kind="secondary" onClick={onRenameCancel}>
                   Cancel
-                </button>
+                </Button>
               </form>
               {renameError ? (
-                <p className="mt-1.5 text-[13px] text-danger" role="alert">
+                <p className="mt-1.5 text-ui text-danger" role="alert">
                   {renameError}
                 </p>
               ) : null}
@@ -62,7 +61,7 @@ export function ProjectHeader({
           ) : (
             <button
               type="button"
-              className="inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 font-display text-[28px] font-bold tracking-tight text-ink"
+              className="inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 font-display text-2xl font-semibold tracking-tight text-ink"
               aria-expanded={switcherOpen}
               aria-haspopup="listbox"
               onClick={onToggleSwitcher}
@@ -73,7 +72,7 @@ export function ProjectHeader({
               </svg>
             </button>
           )}
-          <p className="mt-0.5 text-[13px] text-muted">{project.changedLabel}</p>
+          <p className="mt-0.5 text-ui text-muted">{project.changedLabel}</p>
           {switcherOpen ? (
             <ProjectSwitcher
               projects={projects}
@@ -86,15 +85,15 @@ export function ProjectHeader({
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="h-10 cursor-pointer rounded-[10px] border border-line-strong bg-white px-3.5 font-semibold" onClick={onNew}>
+        <Button kind="secondary" onClick={onNew}>
           + New project
-        </button>
-        <button type="button" className="h-10 cursor-pointer rounded-[10px] border border-line-strong bg-white px-3.5 font-semibold" onClick={onRename}>
+        </Button>
+        <Button kind="secondary" onClick={onRename}>
           Rename
-        </button>
-        <button type="button" className="h-10 cursor-pointer rounded-[10px] border border-danger bg-white px-3.5 font-semibold text-danger" onClick={onDelete}>
+        </Button>
+        <Button kind="danger" onClick={onDelete}>
           Delete
-        </button>
+        </Button>
       </div>
     </div>
   );

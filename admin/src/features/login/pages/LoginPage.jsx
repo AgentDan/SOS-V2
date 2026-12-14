@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '../../../shared/ui/Button.jsx';
+import { Field } from '../../../shared/ui/Field.jsx';
+import { Logo } from '../../../shared/ui/Logo.jsx';
+import { TextInput } from '../../../shared/ui/TextInput.jsx';
 import { useLogin } from '../hooks.js';
 
 export function LoginPage({ onSuccess, message }) {
@@ -41,53 +45,48 @@ export function LoginPage({ onSuccess, message }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <section className="flex min-h-60 flex-col bg-charcoal px-6 py-6 text-white lg:min-h-screen lg:px-11 lg:py-9" aria-label="SOS">
-        <div className="inline-flex items-center gap-2.5">
-          <span className="inline-flex size-8 items-center justify-center rounded-[9px] bg-orange font-display text-[15px] font-bold">S</span>
-          <span className="font-display text-[15px] font-bold tracking-wide">SOS</span>
-        </div>
+        <Logo withWord />
         <div className="my-7 max-w-[460px] lg:my-auto">
-          <h1 className="mb-4 font-display text-[32px] leading-tight font-bold tracking-tight lg:text-5xl">
+          <h1 className="mb-4 font-display text-3xl leading-tight font-semibold tracking-tight lg:text-5xl">
             SOS.
             <br />
             Exactly yours.
           </h1>
-          <p className="m-0 max-w-[340px] text-base leading-normal text-[#c4beb2]">
+          <p className="m-0 max-w-[340px] text-base leading-normal text-rail-muted">
             A workplace built for you: through conversation, not a catalog.
           </p>
         </div>
-        <p className="m-0 text-[13px] text-[#c4beb2]">Only for registered users</p>
+        <p className="m-0 text-ui text-rail-muted">Only for registered users</p>
       </section>
       <main className="flex items-center justify-center bg-cream px-6 py-10">
         <form className="flex w-full max-w-[380px] flex-col gap-3.5" noValidate onSubmit={onSubmit}>
-          <h2 className="m-0 font-display text-[28px] font-bold tracking-tight">Log in</h2>
-          <p className="m-0 -mt-1.5 text-[13px] text-muted">Login and password are issued by the administrator</p>
+          <h2 className="m-0 font-display text-2xl font-semibold tracking-tight">Log in</h2>
+          <p className="m-0 -mt-1.5 text-ui text-muted">Login and password are issued by the administrator</p>
           {error ? (
-            <p className="relative m-0 rounded-[10px] bg-danger-soft py-2.5 pr-3 pl-8 text-[13px] text-danger" role="alert">
-              <span className="absolute top-2.5 left-3 inline-flex size-4 items-center justify-center rounded-full border border-danger text-[11px] leading-none font-semibold">!</span>
+            <p className="relative m-0 rounded-ctl bg-danger-soft py-2.5 pr-3 pl-8 text-ui text-danger" role="alert">
+              <span className="absolute top-2.5 left-3 inline-flex size-4 items-center justify-center rounded-full border border-danger text-cap leading-none font-semibold">!</span>
               {error}
             </p>
           ) : null}
-          <label className="flex flex-col gap-1.5 text-[13px] font-medium" htmlFor="login-login">
-            <span>Login</span>
-            <input ref={loginRef} id="login-login" name="login" type="text" autoComplete="username" required className="h-11 rounded-[10px] border border-line-strong bg-white px-3" />
-          </label>
-          <label className="flex flex-col gap-1.5 text-[13px] font-medium" htmlFor="login-password">
-            <span>Password</span>
-            <input
+          <Field id="login-login" label="Login">
+            <TextInput ref={loginRef} id="login-login" name="login" type="text" autoComplete="username" required size="lg" />
+          </Field>
+          <Field id="login-password" label="Password">
+            <TextInput
               ref={passwordRef}
               id="login-password"
               name="password"
               type="password"
               autoComplete="current-password"
               required
-              className={`h-11 rounded-[10px] bg-white px-3 ${error ? 'border-2 border-danger' : 'border border-line-strong'}`}
-              aria-invalid={error ? 'true' : 'false'}
+              size="lg"
+              invalid={Boolean(error)}
             />
-          </label>
-          <button type="submit" disabled={pending} className="h-11 cursor-pointer rounded-[10px] bg-ember font-semibold text-white disabled:cursor-default disabled:opacity-70">
+          </Field>
+          <Button type="submit" size="lg" disabled={pending} className="w-full">
             Sign in
-          </button>
-          <p className="m-0 text-[13px] text-muted">Forgot your password? Ask the administrator to set a new one.</p>
+          </Button>
+          <p className="m-0 text-ui text-muted">Forgot your password? Ask the administrator to set a new one.</p>
         </form>
       </main>
     </div>

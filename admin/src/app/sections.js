@@ -21,6 +21,7 @@ export const sections = [
     group: 'System',
     roles: ['dev', 'admin'],
     path: '#/users',
+    rail: true,
     load: () => import('../features/users/index.js'),
   },
   {
@@ -29,6 +30,7 @@ export const sections = [
     group: 'System',
     roles: ['dev', 'admin'],
     path: '#/projects',
+    rail: true,
     load: () => import('../features/projects/index.js'),
   },
 ];
