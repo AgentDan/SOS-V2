@@ -11,13 +11,13 @@ describe('catalog page', () => {
     assert.equal(opened.redirect, null);
 
     const html = renderCatalogView({ search: '' });
-    assert.match(html, /<h1>Catalog<\/h1>/);
+    assert.match(html, /<h1[^>]*>Catalog<\/h1>/);
     assert.match(html, /aria-current="page">Products</);
-    assert.match(html, /<th scope="col">Product<\/th>/);
-    assert.match(html, /<th scope="col">Type<\/th>/);
-    assert.match(html, /<th scope="col">Size mm<\/th>/);
-    assert.match(html, /<th scope="col">3D<\/th>/);
-    assert.match(html, /<th scope="col">Price<\/th>/);
+    assert.match(html, /<th scope="col"[^>]*>Product<\/th>/);
+    assert.match(html, /<th scope="col"[^>]*>Type<\/th>/);
+    assert.match(html, /<th scope="col"[^>]*>Size mm<\/th>/);
+    assert.match(html, /<th scope="col"[^>]*>3D<\/th>/);
+    assert.match(html, /<th scope="col"[^>]*>Price<\/th>/);
     assert.match(html, /DESK-140/);
     assert.match(html, /\+ Add product/);
     assert.equal(html.includes('Coming soon'), false);

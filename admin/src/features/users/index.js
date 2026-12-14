@@ -12,5 +12,5 @@ export const roles = ['dev', 'admin'];
 export { routes } from './routes.js';
 
 export async function loadPage() {
-  return import('./pages/UsersPage.js');
+  return import('./pages/UsersPage.jsx').then((mod) => ({ ...mod, Page: mod.UsersPage }));
 }

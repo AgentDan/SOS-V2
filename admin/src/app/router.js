@@ -15,7 +15,9 @@ export async function loadLogin() {
 }
 
 export async function loadDenied() {
-  return import('../features/_legacy/index.js');
+  const feature = await import('../features/_legacy/index.js');
+  const page = await feature.loadPage();
+  return { ...feature, page, DeniedPage: page.DeniedPage };
 }
 
 export async function loadSectionIcons() {

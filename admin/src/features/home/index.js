@@ -7,7 +7,6 @@ export const icon = `
 `;
 export const roles = ['dev', 'admin'];
 export { routes } from './routes.js';
-
 export async function loadPage() {
-  return import('./pages/HomePage.js');
+  return import('./pages/HomePage.jsx').then((mod) => ({ ...mod, Page: mod.HomePage }));
 }

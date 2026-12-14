@@ -10,5 +10,8 @@ export const roles = ['dev', 'admin'];
 export { routes } from './routes.js';
 
 export async function loadPage() {
-  return import('./pages/ProjectWorkspacePage.js');
+  return import('./pages/ProjectWorkspacePage.jsx').then((mod) => ({
+    ...mod,
+    Page: mod.ProjectWorkspacePage,
+  }));
 }

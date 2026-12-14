@@ -5,5 +5,5 @@ export const roles = [];
 export { routes } from './routes.js';
 
 export async function loadPage() {
-  return import('./pages/LoginPage.js');
+  return import('./pages/LoginPage.jsx');
 }

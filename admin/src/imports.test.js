@@ -10,7 +10,7 @@ function walk(dir, files = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walk(full, files);
-    else if (/\.(js|mjs)$/.test(entry.name)) files.push(full);
+    else if (/\.(js|mjs|jsx)$/.test(entry.name)) files.push(full);
   }
   return files;
 }
@@ -42,7 +42,7 @@ function layerOf(filePath) {
 function resolveSpec(fromFile, spec) {
   if (!spec.startsWith('.')) return null;
   const resolved = path.resolve(path.dirname(fromFile), spec);
-  const candidates = [resolved, `${resolved}.js`, path.join(resolved, 'index.js')];
+  const candidates = [resolved, `${resolved}.js`, `${resolved}.jsx`, path.join(resolved, 'index.js'), path.join(resolved, 'index.jsx')];
   for (const candidate of candidates) {
     if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
   }
