@@ -10,7 +10,7 @@ export const sections = [
   {
     id: 'catalog',
     title: 'Catalog',
-    group: 'Shop',
+    group: 'System',
     roles: ['dev', 'admin'],
     path: '#/catalog',
     load: () => import('../features/catalog/index.js'),
@@ -38,7 +38,11 @@ export function sectionById(id) {
 }
 
 export function sectionFromHash(hash = '') {
-  const value = String(hash || '').replace(/^#/, '');
-  const match = sections.find((section) => value === `/${section.id}` || value === section.id);
+  const raw = String(hash || '').replace(/^#/, '').split('?')[0].replace(/\/+$/, '');
+  const path = raw.startsWith('/') ? raw : `/${raw}`;
+  if (path === '/') return sectionById('home');
+  const match = sections.find(
+    (section) => path === `/${section.id}` || path.startsWith(`/${section.id}/`),
+  );
   return match || sectionById('home');
 }

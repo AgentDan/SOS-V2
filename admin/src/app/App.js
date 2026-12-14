@@ -5,6 +5,7 @@ import { AuthProvider } from './auth/AuthProvider.js';
 import { RequireAuth } from './auth/RequireAuth.js';
 import { RequireRole } from './auth/RequireRole.js';
 import { renderAppShell } from './layout/AppShell.js';
+import { sectionById } from './sections.js';
 import { breadcrumbFor, loadDenied, loadLogin, loadSection, loadSectionIcons } from './router.js';
 
 export function startApp(app) {
@@ -88,7 +89,9 @@ export function startApp(app) {
     const loaded = await loadSection(requestedId);
     const section = loaded?.section;
     const pageId = section?.id || 'home';
-    if (section?.path) setHash(section.path);
+    if (pageId === 'projects') {
+      if (!location.hash.startsWith('#/projects')) setHash('#/projects');
+    } else if (section?.path) setHash(section.path);
     else setHash('#/home');
 
     if (!iconsPromise) iconsPromise = loadSectionIcons();
@@ -115,8 +118,12 @@ export function startApp(app) {
     if (pageId === 'users' && typeof loaded.page.mountUsers === 'function') {
       disposePage = loaded.page.mountUsers(app.querySelector('#users-root'));
     }
-    if (pageId === 'projects' && typeof loaded.page.mountProjects === 'function') {
-      disposePage = loaded.page.mountProjects(app.querySelector('#projects-root'));
+    if (pageId === 'projects' && typeof loaded.page.mountProjectWorkspace === 'function') {
+      disposePage = loaded.page.mountProjectWorkspace(app.querySelector('#projects-root'), {
+        user,
+        onLogout: logout,
+        usersPath: sectionById('users')?.path || '',
+      });
     }
 
     disposeShell = () => {

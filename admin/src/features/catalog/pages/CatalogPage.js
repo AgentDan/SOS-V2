@@ -1,3 +1,7 @@
+import '../catalog.css';
+import { ensureCatalogTab, renderCatalogView } from '../view.js';
+
 export function renderCatalog() {
-  return '<p class="catalog-placeholder">Catalog — coming soon</p>';
+  const search = ensureCatalogTab();
+  return renderCatalogView({ search });
 }

@@ -610,6 +610,89 @@ a:focus-visible {
   cursor: pointer;
 }
 
+.app-shell-rail {
+  grid-template-columns: 84px minmax(0, 1fr);
+}
+
+.rail {
+  background: var(--charcoal);
+  color: var(--white);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 8px;
+}
+
+.rail-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.rail-word {
+  color: var(--white);
+  font-family: var(--font-heading);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.rail-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.rail-link {
+  width: 68px;
+  min-height: 68px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #d7d2c8;
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 600;
+  position: relative;
+}
+
+.rail-link:hover,
+.rail-link.is-active {
+  background: var(--sidebar-active);
+  color: var(--white);
+}
+
+.rail-link.is-active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--orange);
+}
+
+@media (max-width: 800px) {
+  .app-shell-rail {
+    grid-template-columns: 1fr;
+  }
+
+  .rail {
+    min-height: auto;
+    width: auto;
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 10px 12px;
+  }
+}
+
 @media (max-width: 900px) {
   .login-page {
     grid-template-columns: 1fr;
@@ -637,7 +720,7 @@ a:focus-visible {
 }
 
 @media (max-width: 1023px) {
-  .app-shell {
+  .app-shell:not(.app-shell-rail) {
     grid-template-columns: 1fr;
   }
 
