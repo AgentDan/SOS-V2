@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useProjects } from '../hooks/useProjects.js';
 import { useProject } from '../hooks/useProject.js';
 import { useProducts } from '../hooks/useProducts.js';
@@ -28,8 +28,6 @@ export function ProjectWorkspacePage() {
   const [notice, setNotice] = useState('');
   const [dialog, setDialog] = useState(null);
   const [newName, setNewName] = useState('');
-  const [newMode, setNewMode] = useState('empty');
-  const [copyFromId, setCopyFromId] = useState('');
   const [newError, setNewError] = useState('');
   const [deleteText, setDeleteText] = useState('');
 
@@ -88,9 +86,7 @@ export function ProjectWorkspacePage() {
   function openNew() {
     setDialog('new');
     setNewName('');
-    setNewMode('empty');
     setNewError('');
-    setCopyFromId(projects.find((item) => item.id !== currentId)?.id || projects[0]?.id || '');
     setSwitcherOpen(false);
   }
 
@@ -114,15 +110,8 @@ export function ProjectWorkspacePage() {
       setNewError(nameError);
       return;
     }
-    if (newMode === 'copy' && !copyFromId) {
-      setNewError('Choose a project to copy');
-      return;
-    }
     try {
-      const created = await api.create({
-        name: newName,
-        copyFromId: newMode === 'copy' ? copyFromId : null,
-      });
+      const created = await api.create({ name: newName });
       const data = await api.load();
       setProjects(data.projects);
       setCurrentId(created.id);
@@ -163,6 +152,12 @@ export function ProjectWorkspacePage() {
       setNotice(err.message);
     }
   }
+
+  const onModelsCount = useCallback((count) => {
+    setProjects((list) => list.map((item) => (
+      item.id === currentId ? { ...item, counts: { ...item.counts, models: count } } : item
+    )));
+  }, [currentId]);
 
   function openProduct(id) {
     const product = project?.products.find((item) => item.id === id);
@@ -235,17 +230,13 @@ export function ProjectWorkspacePage() {
         onDepth={setDepth}
         onSaveProduct={saveProduct}
         onCloseProduct={() => setSelectedProductId(null)}
+        onModelsCount={onModelsCount}
       />
       {dialog === 'new' ? (
         <NewProjectDialog
-          projects={projects}
           name={newName}
-          mode={newMode}
-          copyFromId={copyFromId}
           error={newError}
           onName={setNewName}
-          onMode={setNewMode}
-          onCopyFrom={setCopyFromId}
           onCreate={submitNew}
           onClose={() => {
             setDialog(null);

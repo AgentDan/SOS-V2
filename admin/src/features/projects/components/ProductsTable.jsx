@@ -77,13 +77,12 @@ export function ProductsTable({ project, products, query, chip, selectedId, onQu
           ) : (
             <tr>
               <Td colSpan="5" className="text-ui text-muted">
-                No products match
+                {project.products.length === 0 ? 'No products yet' : 'No products match'}
               </Td>
             </tr>
           )}
         </tbody>
       </Table>
-      <p className="mt-2 text-ui text-muted">Sample data. Click a row to open its card.</p>
     </>
   );
 }

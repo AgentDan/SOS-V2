@@ -19,6 +19,16 @@ export function projectAbbreviation(name) {
   return `${words[0][0]}${words[1][0]}`.toUpperCase();
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function createdLabel(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Created';
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `Created ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}, ${hours}:${minutes}`;
+}
+
 export function formatChanged(date = new Date()) {
   const hours = String(date.getHours()).padStart(2, '0');
   const minutes = String(date.getMinutes()).padStart(2, '0');

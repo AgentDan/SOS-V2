@@ -3,6 +3,7 @@ import { Card } from '../../../shared/ui/Card.jsx';
 import { CatalogTabs } from './CatalogTabs.jsx';
 import { ProductCard } from './ProductCard.jsx';
 import { ProductsTable } from './ProductsTable.jsx';
+import { ModelsPanel } from './ModelsPanel.jsx';
 import { ProjectHeader } from './ProjectHeader.jsx';
 import { ProjectTabs } from './ProjectTabs.jsx';
 
@@ -44,6 +45,7 @@ export function ProjectBody({
   onDepth,
   onSaveProduct,
   onCloseProduct,
+  onModelsCount,
 }) {
   if (loading) {
     return (
@@ -130,6 +132,8 @@ export function ProjectBody({
                 />
               ) : null}
             </div>
+          ) : section === 'models' ? (
+            <ModelsPanel projectId={project.id} onCount={onModelsCount} />
           ) : (
             <p className="mt-4 text-muted">Not built yet</p>
           )}

@@ -6,6 +6,8 @@ import { MongoClient } from 'mongodb';
 import { config } from './config/index.js';
 import { createUsersStore } from './auth/users-store.js';
 import { createProjectsStore } from './admin/projects/store.js';
+import { createModelsService, createModelsStore } from './admin/models/index.js';
+import { createStorage } from './storage/index.js';
 import { createSessionStore } from './auth/sessions.js';
 import { createLoginGuard } from './auth/login-guard.js';
 import { createAuthMiddleware } from './auth/middleware.js';
@@ -46,6 +48,11 @@ export async function createApp(options = {}) {
   const db = options.mongoDbName ? mongoClient.db(options.mongoDbName) : mongoClient.db();
   const users = createUsersStore(db.collection('users'));
   const projects = createProjectsStore(db.collection('projects'));
+  const storage = options.storage || createStorage(process.env);
+  const models = createModelsService({
+    models: createModelsStore(db.collection('models')),
+    storage,
+  });
   const sessions = createSessionStore(authConfig.sessionDir, {
     ttlMs: authConfig.sessionTtlHours * 3600 * 1000,
     now: options.now,
@@ -111,6 +118,7 @@ export async function createApp(options = {}) {
     createAdminRoutes({
       users,
       projects,
+      models,
       sessions,
       authConfig,
       requireRole,

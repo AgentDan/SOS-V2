@@ -7,7 +7,7 @@ export function setUnauthorizedHandler(handler) {
 }
 
 export async function api(path, options = {}) {
-  const { skipAuthRedirect = false, body, headers, ...rest } = options;
+  const { skipAuthRedirect = false, body, headers, raw = false, ...rest } = options;
   const init = {
     credentials: 'same-origin',
     ...rest,
@@ -15,8 +15,12 @@ export async function api(path, options = {}) {
   };
 
   if (body !== undefined) {
-    init.headers['Content-Type'] = 'application/json';
-    init.body = typeof body === 'string' ? body : JSON.stringify(body);
+    if (raw) {
+      init.body = body;
+    } else {
+      init.headers['Content-Type'] = 'application/json';
+      init.body = typeof body === 'string' ? body : JSON.stringify(body);
+    }
   }
 
   const response = await fetch(path, init);

@@ -14,7 +14,7 @@ function validateName(name) {
   return null;
 }
 
-export function createProjectsRoutes({ projects, users, requireRole }) {
+export function createProjectsRoutes({ projects, users, models, requireRole }) {
   const router = Router();
   router.use(requireRole('dev', 'admin'));
 
@@ -95,6 +95,7 @@ export function createProjectsRoutes({ projects, users, requireRole }) {
         sendError(res, 404, 'Project not found');
         return;
       }
+      if (models?.removeProject) await models.removeProject(target.id);
       if (users?.clearProject) await users.clearProject(target.id);
       await projects.remove(target.id);
       res.json({ ok: true });
