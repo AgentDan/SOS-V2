@@ -21,6 +21,10 @@ function sendKnown(res, err) {
     sendError(res, 422, err.message, err.field || 'modelId');
     return true;
   }
+  if (err.code === 'TYPE') {
+    sendError(res, 422, err.message, err.field || 'typeId');
+    return true;
+  }
   if (err.code === 'NOT_FOUND') {
     sendError(res, 404, err.message || 'Product not found');
     return true;

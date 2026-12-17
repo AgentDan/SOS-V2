@@ -66,6 +66,19 @@ export function createTypesRoutes({ projects, types, requireRole }) {
     }
   });
 
+  projectTypes.patch('/:typeId', async (req, res, next) => {
+    try {
+      const updated = await types.rename({
+        projectId: req.params.projectId,
+        typeId: req.params.typeId,
+        name: req.body?.name,
+      });
+      res.json({ type: updated });
+    } catch (err) {
+      if (!sendKnown(res, err)) next(err);
+    }
+  });
+
   projectTypes.delete('/:typeId', async (req, res, next) => {
     try {
       await types.remove({ projectId: req.params.projectId, typeId: req.params.typeId });

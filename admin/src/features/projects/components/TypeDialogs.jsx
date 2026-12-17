@@ -47,6 +47,48 @@ export function AddTypeDialog({ onCreate, onClose }) {
   );
 }
 
+export function RenameTypeDialog({ type, onRename, onClose }) {
+  const [name, setName] = useState(type.name);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    const nameError = typeNameError(name);
+    if (nameError) {
+      setError(nameError);
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await onRename(name.trim());
+      onClose();
+    } catch (err) {
+      setError(err.message || 'Could not rename the type');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog title="Rename type" onClose={onClose}>
+      <Field id="rename-type-name" label="Name" error={error}>
+        <TextInput
+          id="rename-type-name"
+          value={name}
+          maxLength={40}
+          className="w-full"
+          onChange={(event) => setName(event.target.value)}
+        />
+      </Field>
+      <div className="mt-4 flex gap-2">
+        <Button kind="secondary" onClick={onClose}>Cancel</Button>
+        <Button disabled={busy} onClick={submit}>{busy ? 'Saving…' : 'Save'}</Button>
+      </div>
+    </Dialog>
+  );
+}
+
 export function DeleteTypeDialog({ type, onDelete, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

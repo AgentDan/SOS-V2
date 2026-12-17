@@ -100,11 +100,17 @@ function depthError(value) {
   return '';
 }
 
-export function productFieldErrors(input = {}) {
+function typeIdError(value, typeIds) {
+  if (typeof value !== 'string' || !value.trim()) return 'Type is required';
+  if (Array.isArray(typeIds) && !typeIds.includes(value.trim())) return 'Unknown type';
+  return '';
+}
+
+export function productFieldErrors(input = {}, typeIds) {
   return {
     sku: skuError(input.sku),
     name: textError(input.name, 'Name', 120),
-    type: textError(input.type, 'Type', 40),
+    typeId: typeIdError(input.typeId, typeIds),
     priceEur: priceError(input.priceEur),
     useZoneDepthMm: input.useZoneDepthMm === undefined ? '' : depthError(input.useZoneDepthMm),
   };

@@ -142,10 +142,19 @@ function productBody(overrides = {}) {
   return {
     sku: 'DESK-1',
     name: 'Desk',
-    type: 'Desk',
     priceEur: 189.5,
     ...overrides,
   };
+}
+
+async function makeType(base, cookie, projectId, name = 'Desk') {
+  const created = await request(base, `/api/admin/projects/${projectId}/types`, {
+    method: 'POST',
+    cookie,
+    body: { name },
+  });
+  assert.equal(created.response.status, 201);
+  return created.data.type.id;
 }
 
 describe('products', () => {
@@ -188,6 +197,8 @@ describe('products', () => {
   it('creates a product, keeps the sku unique per project, and returns the model size', async () => {
     const projectId = await makeProject('Product studio');
     const otherId = await makeProject('Other product studio');
+    const typeId = await makeType(server.base, devCookie, projectId);
+    const otherTypeId = await makeType(server.base, devCookie, otherId);
     const missing = await request(server.base, productsPath(randomUUID()), { cookie: devCookie });
     assert.equal(missing.response.status, 404);
     assert.equal(missing.data.error, 'Project not found');
@@ -199,10 +210,12 @@ describe('products', () => {
     const created = await request(server.base, productsPath(projectId), {
       method: 'POST',
       cookie: devCookie,
-      body: productBody({ modelId, useZoneDepthMm: 700 }),
+      body: productBody({ typeId, modelId, useZoneDepthMm: 700 }),
     });
     assert.equal(created.response.status, 201);
     assert.equal(created.data.product.sku, 'DESK-1');
+    assert.equal(created.data.product.typeId, typeId);
+    assert.deepEqual(created.data.product.type, { id: typeId, name: 'Desk' });
     assert.equal(created.data.product.priceEur, 189.5);
     assert.equal(created.data.product.modelId, modelId);
     assert.equal(created.data.product.useZoneDepthMm, 700);
@@ -220,7 +233,7 @@ describe('products', () => {
     const second = await request(server.base, productsPath(projectId), {
       method: 'POST',
       cookie: devCookie,
-      body: productBody({ sku: 'lamp.2', name: 'Lamp', priceEur: 189 }),
+      body: productBody({ typeId, sku: 'lamp.2', name: 'Lamp', priceEur: 189 }),
     });
     assert.equal(second.response.status, 201);
     assert.equal(second.data.product.priceEur, 189);
@@ -229,7 +242,7 @@ describe('products', () => {
     const duplicate = await request(server.base, productsPath(projectId), {
       method: 'POST',
       cookie: devCookie,
-      body: productBody({ sku: 'desk-1', name: 'Again' }),
+      body: productBody({ typeId, sku: 'desk-1', name: 'Again' }),
     });
     assert.equal(duplicate.response.status, 409);
     assert.equal(duplicate.data.field, 'sku');
@@ -237,7 +250,7 @@ describe('products', () => {
     const elsewhere = await request(server.base, productsPath(otherId), {
       method: 'POST',
       cookie: devCookie,
-      body: productBody(),
+      body: productBody({ typeId: otherTypeId }),
     });
     assert.equal(elsewhere.response.status, 201);
 
@@ -267,10 +280,11 @@ describe('products', () => {
 
   it('rejects an empty name, a three-decimal price, and a negative price', async () => {
     const projectId = await makeProject('Checked products');
+    const typeId = await makeType(server.base, devCookie, projectId);
     const emptyName = await request(server.base, productsPath(projectId), {
       method: 'POST',
       cookie: devCookie,
-      body: productBody({ name: '  ' }),
+      body: productBody({ typeId, name: '  ' }),
     });
     assert.equal(emptyName.response.status, 400);
     assert.equal(emptyName.data.field, 'name');
@@ -278,7 +292,7 @@ describe('products', () => {
     const decimals = await request(server.base, productsPath(projectId), {
       method: 'POST',
       cookie: devCookie,
-      body: productBody({ priceEur: 1.234 }),
+      body: productBody({ typeId, priceEur: 1.234 }),
     });
     assert.equal(decimals.response.status, 400);
     assert.equal(decimals.data.field, 'priceEur');
@@ -286,7 +300,7 @@ describe('products', () => {
     const negative = await request(server.base, productsPath(projectId), {
       method: 'POST',
       cookie: devCookie,
-      body: productBody({ priceEur: -1 }),
+      body: productBody({ typeId, priceEur: -1 }),
     });
     assert.equal(negative.response.status, 400);
     assert.equal(negative.data.field, 'priceEur');
@@ -295,12 +309,13 @@ describe('products', () => {
   it('rejects a model from another project', async () => {
     const projectId = await makeProject('Model home');
     const otherId = await makeProject('Model away');
+    const typeId = await makeType(server.base, devCookie, projectId);
     const uploaded = await upload(server.base, otherId, devCookie, unit, 'Foreign chair');
     assert.equal(uploaded.response.status, 201);
     const created = await request(server.base, productsPath(projectId), {
       method: 'POST',
       cookie: devCookie,
-      body: productBody({ modelId: uploaded.data.model.id }),
+      body: productBody({ typeId, modelId: uploaded.data.model.id }),
     });
     assert.equal(created.response.status, 422);
     assert.equal(created.data.field, 'modelId');
@@ -330,6 +345,7 @@ describe('products', () => {
 
   it('refuses to delete a model that products use, and allows it after the products are gone', async () => {
     const projectId = await makeProject('Linked models');
+    const typeId = await makeType(server.base, devCookie, projectId);
     const uploaded = await upload(server.base, projectId, devCookie, unit, 'Shared shell');
     assert.equal(uploaded.response.status, 201);
     const modelId = uploaded.data.model.id;
@@ -339,7 +355,7 @@ describe('products', () => {
       const created = await request(server.base, productsPath(projectId), {
         method: 'POST',
         cookie: devCookie,
-        body: productBody({ sku, name: sku, priceEur: 10, modelId }),
+        body: productBody({ typeId, sku, name: sku, priceEur: 10, modelId }),
       });
       assert.equal(created.response.status, 201);
       ids.push(created.data.product.id);
@@ -376,10 +392,11 @@ describe('products', () => {
 
   it('removes products when the project is deleted', async () => {
     const projectId = await makeProject('Disposable studio');
+    const typeId = await makeType(server.base, devCookie, projectId);
     const created = await request(server.base, productsPath(projectId), {
       method: 'POST',
       cookie: devCookie,
-      body: productBody({ sku: 'TEMP' }),
+      body: productBody({ typeId, sku: 'TEMP' }),
     });
     assert.equal(created.response.status, 201);
     const removed = await request(server.base, `/api/admin/projects/${projectId}`, {
@@ -397,23 +414,25 @@ describe('products', () => {
 
   it('adds product and model counts to the project list', async () => {
     const projectId = await makeProject('Counted studio');
+    const typeId = await makeType(server.base, devCookie, projectId);
     const uploaded = await upload(server.base, projectId, devCookie, unit, 'Counted shell');
     assert.equal(uploaded.response.status, 201);
     for (const sku of ['ONE', 'TWO']) {
       const created = await request(server.base, productsPath(projectId), {
         method: 'POST',
         cookie: devCookie,
-        body: productBody({ sku, modelId: uploaded.data.model.id, priceEur: 10 }),
+        body: productBody({ typeId, sku, modelId: uploaded.data.model.id, priceEur: 10 }),
       });
       assert.equal(created.response.status, 201);
     }
     const listed = await request(server.base, '/api/admin/projects', { cookie: devCookie });
     const project = listed.data.projects.find((item) => item.id === projectId);
-    assert.deepEqual(project.counts, { products: 2, models: 1, types: 0 });
+    assert.deepEqual(project.counts, { products: 2, models: 1, types: 1 });
   });
 
   it('uploads a model onto a product, replaces a private file, and keeps a shared model unchanged', async () => {
     const projectId = await makeProject('Model on the product');
+    const typeId = await makeType(server.base, devCookie, projectId);
     const missingProject = await uploadProductFile(server.base, randomUUID(), randomUUID(), devCookie, unit);
     assert.equal(missingProject.response.status, 404);
     assert.equal(missingProject.data.error, 'Project not found');
@@ -424,7 +443,7 @@ describe('products', () => {
     const created = await request(server.base, productsPath(projectId), {
       method: 'POST',
       cookie: devCookie,
-      body: productBody({ sku: 'CHAIR', name: 'Chair', priceEur: 20 }),
+      body: productBody({ typeId, sku: 'CHAIR', name: 'Chair', priceEur: 20 }),
     });
     assert.equal(created.response.status, 201);
     const productId = created.data.product.id;
@@ -458,7 +477,7 @@ describe('products', () => {
     const stool = await request(server.base, productsPath(projectId), {
       method: 'POST',
       cookie: devCookie,
-      body: productBody({ sku: 'STOOL', name: 'Stool', priceEur: 15, modelId }),
+      body: productBody({ typeId, sku: 'STOOL', name: 'Stool', priceEur: 15, modelId }),
     });
     assert.equal(stool.response.status, 201);
 
@@ -517,6 +536,7 @@ describe('products', () => {
 
   it('adds a numeric suffix until the model name is free', async () => {
     const projectId = await makeProject('Taken model names');
+    const typeId = await makeType(server.base, devCookie, projectId);
     const lamp = await upload(server.base, projectId, devCookie, unit, 'LAMP');
     const lamp2 = await upload(server.base, projectId, devCookie, wide, 'LAMP 2');
     assert.equal(lamp.response.status, 201);
@@ -524,7 +544,7 @@ describe('products', () => {
     const created = await request(server.base, productsPath(projectId), {
       method: 'POST',
       cookie: devCookie,
-      body: productBody({ sku: 'LAMP', name: 'Lamp', priceEur: 12 }),
+      body: productBody({ typeId, sku: 'LAMP', name: 'Lamp', priceEur: 12 }),
     });
     assert.equal(created.response.status, 201);
     const uploaded = await uploadProductFile(server.base, projectId, created.data.product.id, devCookie, unit, 'lamp.glb');
@@ -538,6 +558,76 @@ describe('products', () => {
     const keptWide = models.data.models.find((model) => model.id === lamp2.data.model.id);
     assert.deepEqual(kept.sizeMm, { x: 1000, y: 1000, z: 1000 });
     assert.deepEqual(keptWide.sizeMm, { x: 2000, y: 1000, z: 1000 });
+  });
+
+  it('stores a type from this project and can change it', async () => {
+    const projectId = await makeProject('Typed products');
+    const otherId = await makeProject('Other typed products');
+    const typeId = await makeType(server.base, devCookie, projectId, 'Tabletop');
+    const legsId = await makeType(server.base, devCookie, projectId, 'Legs');
+    const foreignId = await makeType(server.base, devCookie, otherId, 'Tabletop');
+
+    const missing = await request(server.base, productsPath(projectId), {
+      method: 'POST',
+      cookie: devCookie,
+      body: productBody({ typeId: randomUUID() }),
+    });
+    assert.equal(missing.response.status, 422);
+    assert.equal(missing.data.field, 'typeId');
+    assert.equal(missing.data.error, 'Type not found in this project');
+
+    const foreign = await request(server.base, productsPath(projectId), {
+      method: 'POST',
+      cookie: devCookie,
+      body: productBody({ typeId: foreignId }),
+    });
+    assert.equal(foreign.response.status, 422);
+    assert.equal(foreign.data.field, 'typeId');
+    assert.equal(foreign.data.error, 'Type not found in this project');
+
+    const empty = await request(server.base, productsPath(projectId), {
+      method: 'POST',
+      cookie: devCookie,
+      body: productBody({ typeId: '  ' }),
+    });
+    assert.equal(empty.response.status, 400);
+    assert.equal(empty.data.field, 'typeId');
+    assert.equal(empty.data.error, 'Type is required');
+
+    const absent = await request(server.base, productsPath(projectId), {
+      method: 'POST',
+      cookie: devCookie,
+      body: productBody(),
+    });
+    assert.equal(absent.response.status, 400);
+    assert.equal(absent.data.field, 'typeId');
+    assert.equal(absent.data.error, 'Type is required');
+
+    const created = await request(server.base, productsPath(projectId), {
+      method: 'POST',
+      cookie: devCookie,
+      body: productBody({ typeId }),
+    });
+    assert.equal(created.response.status, 201);
+    assert.equal(created.data.product.typeId, typeId);
+    assert.deepEqual(created.data.product.type, { id: typeId, name: 'Tabletop' });
+
+    const changed = await request(server.base, productsPath(projectId, created.data.product.id), {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { typeId: legsId },
+    });
+    assert.equal(changed.response.status, 200);
+    assert.equal(changed.data.product.typeId, legsId);
+    assert.deepEqual(changed.data.product.type, { id: legsId, name: 'Legs' });
+
+    const notAString = await request(server.base, productsPath(projectId, created.data.product.id), {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { typeId: '' },
+    });
+    assert.equal(notAString.response.status, 400);
+    assert.equal(notAString.data.field, 'typeId');
   });
 });
 
@@ -554,6 +644,7 @@ describe('products without storage', () => {
       });
       assert.equal(project.response.status, 201);
       const projectId = project.data.project.id;
+      const typeId = await makeType(server.base, dev.cookie, projectId);
 
       const direct = new MongoClient(TEST_MONGO_URI, { serverSelectionTimeoutMS: 5000 });
       await direct.connect();
@@ -582,7 +673,7 @@ describe('products without storage', () => {
       const created = await request(server.base, productsPath(projectId), {
         method: 'POST',
         cookie: dev.cookie,
-        body: productBody({ sku: 'CHAIR', modelId: card.id, priceEur: 42 }),
+        body: productBody({ typeId, sku: 'CHAIR', modelId: card.id, priceEur: 42 }),
       });
       assert.equal(created.response.status, 201);
       assert.deepEqual(created.data.product.model.sizeMm, { x: 800, y: 700, z: 600 });
@@ -615,9 +706,147 @@ describe('products without storage', () => {
 
       const listed = await request(server.base, '/api/admin/projects', { cookie: dev.cookie });
       const found = listed.data.projects.find((item) => item.id === projectId);
-      assert.deepEqual(found.counts, { products: 1, models: 1, types: 0 });
+      assert.deepEqual(found.counts, { products: 1, models: 1, types: 1 });
     } finally {
       await server.close();
     }
+  });
+});
+
+describe('product type migration', () => {
+  it('links a text type, creates a missing type, skips a product with no type, and does nothing on a second run', async () => {
+    const sessionDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sos-migrate-'));
+    const dbName = `sos_test_${randomBytes(4).toString('hex')}`;
+    const projectId = randomUUID();
+    const deskTypeId = randomUUID();
+    const now = new Date().toISOString();
+    const deskProductId = randomUUID();
+    const lampProductId = randomUUID();
+    const bareProductId = randomUUID();
+
+    const direct = new MongoClient(TEST_MONGO_URI, { serverSelectionTimeoutMS: 5000 });
+    await direct.connect();
+    const db = direct.db(dbName);
+    await db.collection('projects').insertOne({
+      id: projectId,
+      name: 'Migration studio',
+      nameKey: 'migration studio',
+      createdAt: now,
+      createdBy: 'seed',
+    });
+    await db.collection('types').insertOne({
+      id: deskTypeId,
+      projectId,
+      name: 'Desk',
+      nameKey: 'desk',
+      createdBy: 'seed',
+      createdAt: now,
+    });
+    function legacyProduct(id, sku, extra = {}) {
+      return {
+        id,
+        projectId,
+        sku,
+        skuKey: sku.toLowerCase(),
+        name: sku,
+        priceCents: 1000,
+        modelId: null,
+        useZoneDepthMm: 0,
+        createdBy: 'seed',
+        createdAt: now,
+        updatedAt: now,
+        ...extra,
+      };
+    }
+    await db.collection('products').insertMany([
+      legacyProduct(deskProductId, 'DESK', { type: ' desk ' }),
+      legacyProduct(lampProductId, 'LAMP', { type: 'Lamp' }),
+      legacyProduct(bareProductId, 'BARE'),
+    ]);
+    await direct.close();
+
+    async function boot(lines) {
+      const app = await createApp({
+        sessionDir,
+        mongoUri: TEST_MONGO_URI,
+        mongoDbName: dbName,
+        devLogin: DEV_LOGIN,
+        devPassword: DEV_PASSWORD,
+        clearDevPassword: false,
+        serveStatic: false,
+        log: (line) => lines.push(String(line)),
+      });
+      const server = await new Promise((resolve) => {
+        const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
+      });
+      const { port } = server.address();
+      return {
+        base: `http://127.0.0.1:${port}`,
+        async close() {
+          await new Promise((resolve, reject) => {
+            server.close((err) => (err ? reject(err) : resolve()));
+          });
+          if (app.locals.closeMongo) await app.locals.closeMongo();
+        },
+      };
+    }
+
+    const firstLogs = [];
+    const first = await boot(firstLogs);
+    try {
+      assert.ok(firstLogs.some((line) => line === 'SOS: migrated 2 product(s) to typeId; created 1 type(s)'));
+      assert.ok(firstLogs.some((line) => line === 'SOS: skipped 1 product(s) with neither typeId nor type'));
+      const dev = await login(first.base, DEV_LOGIN, DEV_PASSWORD);
+      assert.equal(dev.response.status, 200);
+      const listed = await request(first.base, productsPath(projectId), { cookie: dev.cookie });
+      assert.equal(listed.response.status, 200);
+      const desk = listed.data.products.find((product) => product.sku === 'DESK');
+      const lamp = listed.data.products.find((product) => product.sku === 'LAMP');
+      const bare = listed.data.products.find((product) => product.sku === 'BARE');
+      assert.equal(desk.typeId, deskTypeId);
+      assert.deepEqual(desk.type, { id: deskTypeId, name: 'Desk' });
+      assert.equal(lamp.type.name, 'Lamp');
+      assert.equal(bare.typeId, null);
+      assert.equal(bare.type, null);
+
+      const types = await request(first.base, `/api/admin/projects/${projectId}/types`, { cookie: dev.cookie });
+      const createdType = types.data.types.find((type) => type.name === 'Lamp');
+      assert.equal(createdType.createdBy, 'migration');
+      assert.equal(createdType.productCount, 1);
+      assert.equal(types.data.types.find((type) => type.id === deskTypeId).productCount, 1);
+    } finally {
+      await first.close();
+    }
+
+    const after = new MongoClient(TEST_MONGO_URI, { serverSelectionTimeoutMS: 5000 });
+    await after.connect();
+    const snapshot = await after.db(dbName).collection('products').find({}).sort({ sku: 1 }).toArray();
+    await after.close();
+    assert.equal(snapshot.find((product) => product.sku === 'DESK').typeId, deskTypeId);
+    assert.equal(Object.hasOwn(snapshot.find((product) => product.sku === 'DESK'), 'type'), false);
+    assert.equal(Object.hasOwn(snapshot.find((product) => product.sku === 'LAMP'), 'type'), false);
+    assert.equal(snapshot.find((product) => product.sku === 'BARE').typeId, undefined);
+
+    const secondLogs = [];
+    const second = await boot(secondLogs);
+    try {
+      assert.equal(secondLogs.some((line) => line.includes('migrated')), false);
+      assert.ok(secondLogs.some((line) => line === 'SOS: skipped 1 product(s) with neither typeId nor type'));
+    } finally {
+      await second.close();
+    }
+
+    const again = new MongoClient(TEST_MONGO_URI, { serverSelectionTimeoutMS: 5000 });
+    await again.connect();
+    const repeated = await again.db(dbName).collection('products').find({}).sort({ sku: 1 }).toArray();
+    const typeCount = await again.db(dbName).collection('types').countDocuments({ projectId });
+    await again.db(dbName).dropDatabase();
+    await again.close();
+    await fs.promises.rm(sessionDir, { recursive: true, force: true });
+    assert.equal(typeCount, 2);
+    assert.deepEqual(
+      repeated.map((product) => ({ id: product.id, typeId: product.typeId ?? null, type: product.type })),
+      snapshot.map((product) => ({ id: product.id, typeId: product.typeId ?? null, type: product.type })),
+    );
   });
 });

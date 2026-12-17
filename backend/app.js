@@ -7,7 +7,7 @@ import { config } from './config/index.js';
 import { createUsersStore } from './auth/users-store.js';
 import { createProjectsStore } from './admin/projects/store.js';
 import { createModelsService, createModelsStore } from './admin/models/index.js';
-import { createProductsService, createProductsStore } from './admin/products/index.js';
+import { createProductsService, createProductsStore, migrateProductTypes } from './admin/products/index.js';
 import { createTypesService, createTypesStore } from './admin/types/index.js';
 import { createStorage } from './storage/index.js';
 import { createSessionStore } from './auth/sessions.js';
@@ -54,6 +54,12 @@ export async function createApp(options = {}) {
   const modelCards = createModelsStore(db.collection('models'));
   const productCards = createProductsStore(db.collection('products'));
   const typeCards = createTypesStore(db.collection('types'));
+  await migrateProductTypes({
+    products: productCards,
+    findTypeByName: (projectId, name) => typeCards.findByName(projectId, name),
+    createType: (input) => typeCards.create(input),
+    log: options.log || console.log,
+  });
   const models = createModelsService({
     models: modelCards,
     storage,
@@ -73,13 +79,19 @@ export async function createApp(options = {}) {
         createdAt: card.createdAt,
       };
     },
+    readType: async (projectId, typeId) => {
+      const card = await typeCards.get(projectId, typeId);
+      if (!card) return null;
+      return { id: card.id, name: card.name };
+    },
     createModel: (input) => models.create(input),
     replaceModelFile: (input) => models.replaceFile(input),
     removeModel: (input) => models.remove(input),
   });
   const types = createTypesService({
     types: typeCards,
-    findProductsByType: (projectId, name) => productCards.listByType(projectId, name),
+    findProductsByType: (projectId, typeId) => productCards.listByType(projectId, typeId),
+    countProductsByType: (projectId, typeId) => productCards.countByType(projectId, typeId),
   });
   const sessions = createSessionStore(authConfig.sessionDir, {
     ttlMs: authConfig.sessionTtlHours * 3600 * 1000,

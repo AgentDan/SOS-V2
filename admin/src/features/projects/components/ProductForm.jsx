@@ -13,10 +13,12 @@ function chosenModel(modelId, models, knownModel) {
   return models.find((model) => model.id === modelId) || (knownModel?.id === modelId ? knownModel : null);
 }
 
-function typeChoices(types, current) {
+function typeChoices(types, typeId, knownType) {
   const list = Array.isArray(types) ? types.slice() : [];
-  const name = String(current || '').trim();
-  if (name && !list.some((type) => type.name === name)) list.unshift({ id: `current:${name}`, name });
+  if (typeId && !list.some((type) => type.id === typeId)) {
+    const name = knownType?.id === typeId && knownType.name ? knownType.name : 'Unknown type';
+    list.unshift({ id: typeId, name });
+  }
   return list;
 }
 
@@ -29,12 +31,13 @@ export function ProductForm({
   types,
   typesUnavailable,
   knownModel,
+  knownType,
   showSize = false,
   onChange,
 }) {
   const options = choices(models, knownModel);
   const selected = chosenModel(values.modelId, options, knownModel);
-  const typeOptions = typeChoices(types, values.type);
+  const typeOptions = typeChoices(types, values.typeId, knownType);
   const typeHint = typesUnavailable
     ? 'Types are unavailable right now'
     : typeOptions.length
@@ -65,18 +68,18 @@ export function ProductForm({
           onChange={(event) => set('name', event.target.value)}
         />
       </Field>
-      <Field id={`${idPrefix}-type`} label="Type" error={errors.type} hint={typeHint} className="mt-3">
+      <Field id={`${idPrefix}-type`} label="Type" error={errors.typeId} hint={typeHint} className="mt-3">
         <select
           id={`${idPrefix}-type`}
-          className={`${controlClassName({ invalid: Boolean(errors.type) })} w-full`}
-          value={values.type || ''}
+          className={`${controlClassName({ invalid: Boolean(errors.typeId) })} w-full`}
+          value={values.typeId || ''}
           disabled={typesUnavailable}
-          aria-invalid={errors.type ? 'true' : undefined}
-          onChange={(event) => set('type', event.target.value)}
+          aria-invalid={errors.typeId ? 'true' : undefined}
+          onChange={(event) => set('typeId', event.target.value)}
         >
           <option value="">Select a type</option>
           {typeOptions.map((type) => (
-            <option key={type.id} value={type.name}>{type.name}</option>
+            <option key={type.id} value={type.id}>{type.name}</option>
           ))}
         </select>
       </Field>

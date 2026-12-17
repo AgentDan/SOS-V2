@@ -63,6 +63,11 @@ function readModelId(value) {
   return value.trim();
 }
 
+function readTypeId(value) {
+  if (typeof value !== 'string' || !value.trim()) fail('Type is required', 'FIELD', 'typeId');
+  return value.trim();
+}
+
 function viewModel(card) {
   if (!card?.id) return null;
   return {
@@ -83,6 +88,7 @@ function modelNameFor(sku, attempt) {
 export function createProductsService({
   products,
   readModel,
+  readType,
   createModel,
   replaceModelFile,
   removeModel,
@@ -94,17 +100,29 @@ export function createProductsService({
     return modelId;
   }
 
+  async function ensureType(projectId, typeId) {
+    const card = await readType(projectId, typeId);
+    if (!card?.id) fail('Type not found in this project', 'TYPE', 'typeId');
+    return typeId;
+  }
+
   async function present(product) {
     let model = null;
     if (product.modelId) {
       model = viewModel(await readModel(product.projectId, product.modelId));
+    }
+    let type = null;
+    if (product.typeId) {
+      const card = await readType(product.projectId, product.typeId);
+      if (card?.id) type = { id: card.id, name: card.name };
     }
     return {
       id: product.id,
       projectId: product.projectId,
       sku: product.sku,
       name: product.name,
-      type: product.type,
+      typeId: product.typeId || null,
+      type,
       priceEur: centsToEur(product.priceCents),
       modelId: product.modelId || null,
       useZoneDepthMm: product.useZoneDepthMm,
@@ -119,7 +137,7 @@ export function createProductsService({
     const patch = {};
     if (Object.hasOwn(body, 'sku')) patch.sku = readSku(body.sku);
     if (Object.hasOwn(body, 'name')) patch.name = readText(body.name, 'name', 'Name', 120);
-    if (Object.hasOwn(body, 'type')) patch.type = readText(body.type, 'type', 'Type', 40);
+    if (Object.hasOwn(body, 'typeId')) patch.typeId = readTypeId(body.typeId);
     if (Object.hasOwn(body, 'priceEur')) patch.priceCents = readPrice(body.priceEur);
     if (Object.hasOwn(body, 'useZoneDepthMm')) patch.useZoneDepthMm = readDepth(body.useZoneDepthMm);
     if (Object.hasOwn(body, 'modelId')) patch.modelId = readModelId(body.modelId);
@@ -166,7 +184,7 @@ export function createProductsService({
       const patch = readPatch({
         sku: body.sku,
         name: body.name,
-        type: body.type,
+        typeId: body.typeId,
         priceEur: body.priceEur,
         ...(body.useZoneDepthMm !== undefined ? { useZoneDepthMm: body.useZoneDepthMm } : {}),
         ...(body.modelId !== undefined ? { modelId: body.modelId } : {}),
@@ -174,6 +192,7 @@ export function createProductsService({
       if (patch.useZoneDepthMm === undefined) patch.useZoneDepthMm = 0;
       if (patch.modelId === undefined) patch.modelId = null;
       patch.modelId = await ensureModel(projectId, patch.modelId);
+      patch.typeId = await ensureType(projectId, patch.typeId);
       patch.createdBy = createdBy;
       const clash = await products.findBySku(projectId, patch.sku);
       if (clash) fail('This SKU is already used in this project', 'TAKEN', 'sku');
@@ -185,6 +204,7 @@ export function createProductsService({
       if (!current) fail('Product not found', 'NOT_FOUND');
       const patch = readPatch(body || {});
       if (Object.hasOwn(patch, 'modelId')) patch.modelId = await ensureModel(projectId, patch.modelId);
+      if (Object.hasOwn(patch, 'typeId')) patch.typeId = await ensureType(projectId, patch.typeId);
       if (patch.sku !== undefined) {
         const clash = await products.findBySku(projectId, patch.sku);
         if (clash && clash.id !== current.id) fail('This SKU is already used in this project', 'TAKEN', 'sku');

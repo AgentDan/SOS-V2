@@ -24,11 +24,18 @@ function usedByMessage(items) {
   return `This type is used by ${skus.length} product(s): ${list}`;
 }
 
-export function createTypesService({ types, findProductsByType }) {
+export function createTypesService({ types, findProductsByType, countProductsByType }) {
+  async function present(type) {
+    const productCount = countProductsByType
+      ? await countProductsByType(type.projectId, type.id)
+      : 0;
+    return { ...publicType(type), productCount };
+  }
+
   return {
     async list(projectId) {
       const cards = await types.list(projectId);
-      return cards.map(publicType);
+      return Promise.all(cards.map(present));
     },
 
     async create({ projectId, name, createdBy }) {
@@ -38,7 +45,25 @@ export function createTypesService({ types, findProductsByType }) {
       }
       try {
         const created = await types.create({ projectId, name: typeName, createdBy });
-        return publicType(created);
+        return present(created);
+      } catch (err) {
+        if (err.code === 'TYPE_TAKEN') fail('This type name is already used in this project', 'TAKEN', 'name');
+        throw err;
+      }
+    },
+
+    async rename({ projectId, typeId, name }) {
+      const current = await types.get(projectId, typeId);
+      if (!current) fail('Type not found', 'NOT_FOUND');
+      const typeName = readName(name);
+      const clash = await types.findByName(projectId, typeName);
+      if (clash && clash.id !== current.id) {
+        fail('This type name is already used in this project', 'TAKEN', 'name');
+      }
+      try {
+        const updated = await types.rename(projectId, typeId, typeName);
+        if (!updated) fail('Type not found', 'NOT_FOUND');
+        return present(updated);
       } catch (err) {
         if (err.code === 'TYPE_TAKEN') fail('This type name is already used in this project', 'TAKEN', 'name');
         throw err;
@@ -48,7 +73,7 @@ export function createTypesService({ types, findProductsByType }) {
     async remove({ projectId, typeId }) {
       const current = await types.get(projectId, typeId);
       if (!current) fail('Type not found', 'NOT_FOUND');
-      const used = findProductsByType ? await findProductsByType(projectId, current.name) : [];
+      const used = findProductsByType ? await findProductsByType(projectId, current.id) : [];
       if (used.length) fail(usedByMessage(used), 'IN_USE');
       const removed = await types.remove(projectId, typeId);
       if (!removed) fail('Type not found', 'NOT_FOUND');

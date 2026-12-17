@@ -12,7 +12,7 @@ function toProduct(doc) {
     sku: doc.sku,
     skuKey: doc.skuKey,
     name: doc.name,
-    type: doc.type,
+    typeId: doc.typeId ?? null,
     priceCents: doc.priceCents,
     modelId: doc.modelId ?? null,
     useZoneDepthMm: doc.useZoneDepthMm,
@@ -61,13 +61,36 @@ export function createProductsStore(collection) {
       return docs.map(toProduct);
     },
 
-    async listByType(projectId, name) {
+    async listByType(projectId, typeId) {
       await ready();
-      const key = String(name).trim().toLowerCase();
-      const docs = await collection.find({ projectId }).sort({ skuKey: 1 }).toArray();
-      return docs
-        .map(toProduct)
-        .filter((product) => String(product.type || '').trim().toLowerCase() === key);
+      const docs = await collection.find({ projectId, typeId }).sort({ skuKey: 1 }).toArray();
+      return docs.map(toProduct);
+    },
+
+    async countByType(projectId, typeId) {
+      await ready();
+      return collection.countDocuments({ projectId, typeId });
+    },
+
+    async listWithoutTypeId() {
+      await ready();
+      const docs = await collection.find({
+        $or: [{ typeId: { $exists: false } }, { typeId: null }, { typeId: '' }],
+      }).toArray();
+      return docs.map((doc) => ({
+        id: doc.id,
+        projectId: doc.projectId,
+        legacyType: typeof doc.type === 'string' ? doc.type : '',
+      }));
+    },
+
+    async assignTypeId(projectId, id, typeId) {
+      await ready();
+      const result = await collection.updateOne(
+        { projectId, id },
+        { $set: { typeId, updatedAt: new Date().toISOString() }, $unset: { type: '' } },
+      );
+      return result.matchedCount > 0;
     },
 
     async create(input) {
@@ -79,7 +102,7 @@ export function createProductsStore(collection) {
         sku: input.sku,
         skuKey: skuKey(input.sku),
         name: input.name,
-        type: input.type,
+        typeId: input.typeId,
         priceCents: input.priceCents,
         modelId: input.modelId ?? null,
         useZoneDepthMm: input.useZoneDepthMm,
@@ -104,7 +127,7 @@ export function createProductsStore(collection) {
         ...current,
         sku: patch.sku !== undefined ? patch.sku : current.sku,
         name: patch.name !== undefined ? patch.name : current.name,
-        type: patch.type !== undefined ? patch.type : current.type,
+        typeId: patch.typeId !== undefined ? patch.typeId : current.typeId,
         priceCents: patch.priceCents !== undefined ? patch.priceCents : current.priceCents,
         modelId: patch.modelId !== undefined ? patch.modelId : current.modelId,
         useZoneDepthMm: patch.useZoneDepthMm !== undefined ? patch.useZoneDepthMm : current.useZoneDepthMm,
@@ -119,12 +142,13 @@ export function createProductsStore(collection) {
               sku: next.sku,
               skuKey: next.skuKey,
               name: next.name,
-              type: next.type,
+              typeId: next.typeId,
               priceCents: next.priceCents,
               modelId: next.modelId,
               useZoneDepthMm: next.useZoneDepthMm,
               updatedAt: next.updatedAt,
             },
+            $unset: { type: '' },
           },
         );
       } catch (err) {

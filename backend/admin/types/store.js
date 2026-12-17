@@ -13,6 +13,7 @@ function toType(doc) {
     nameKey: doc.nameKey,
     createdBy: doc.createdBy,
     createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
   };
 }
 
@@ -61,13 +62,15 @@ export function createTypesStore(collection) {
 
     async create(input) {
       await ready();
+      const now = new Date().toISOString();
       const type = {
         id: randomUUID(),
         projectId: input.projectId,
         name: String(input.name).trim(),
         nameKey: typeKey(input.name),
         createdBy: input.createdBy,
-        createdAt: new Date().toISOString(),
+        createdAt: now,
+        updatedAt: now,
       };
       try {
         await collection.insertOne(type);
@@ -76,6 +79,24 @@ export function createTypesStore(collection) {
         throw err;
       }
       return type;
+    },
+
+    async rename(projectId, id, name) {
+      await ready();
+      const current = toType(await collection.findOne({ projectId, id }));
+      if (!current) return null;
+      const nextName = String(name).trim();
+      const updatedAt = new Date().toISOString();
+      try {
+        await collection.updateOne(
+          { projectId, id },
+          { $set: { name: nextName, nameKey: typeKey(nextName), updatedAt } },
+        );
+      } catch (err) {
+        if (err.code === 11000) throw takenError();
+        throw err;
+      }
+      return { ...current, name: nextName, nameKey: typeKey(nextName), updatedAt };
     },
 
     async remove(projectId, id) {

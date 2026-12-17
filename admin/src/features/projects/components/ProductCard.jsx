@@ -12,7 +12,7 @@ function valuesFrom(product) {
   return {
     sku: product.sku,
     name: product.name,
-    type: product.type,
+    typeId: product.typeId || '',
     priceEur: formatPriceInput(product.priceEur),
     modelId: product.modelId || '',
     useZoneDepthMm: String(product.useZoneDepthMm ?? 0),
@@ -44,6 +44,8 @@ export function ProductCard({
   const [tab, setTab] = useState('details');
   const depthText = String(values.useZoneDepthMm ?? '').trim();
   const depthNumber = /^\d+$/.test(depthText) ? Number(depthText) : 0;
+  const typeName = product.type?.name || 'Unknown type';
+  const typeIds = typesUnavailable ? undefined : (types || []).map((type) => type.id);
 
   useEffect(() => {
     setValues(valuesFrom(product));
@@ -52,7 +54,7 @@ export function ProductCard({
   }, [product.id, product.updatedAt]);
 
   async function save() {
-    const nextErrors = productFieldErrors(values);
+    const nextErrors = productFieldErrors(values, typeIds);
     if (productHasErrors(nextErrors)) {
       setErrors(nextErrors);
       setFormError('');
@@ -65,7 +67,7 @@ export function ProductCard({
       await onSave({
         sku: values.sku.trim(),
         name: values.name.trim(),
-        type: values.type.trim(),
+        typeId: values.typeId,
         priceEur: Number(values.priceEur),
         modelId: values.modelId || null,
         useZoneDepthMm: Number(values.useZoneDepthMm),
@@ -85,7 +87,7 @@ export function ProductCard({
         <div>
           <h2 className="m-0 font-display text-xl font-semibold">{values.sku || product.sku}</h2>
           <p className="text-ui text-muted">
-            {values.name} · type &quot;{values.type}&quot;
+            {values.name} · type &quot;{typeName}&quot;
           </p>
         </div>
         <button type="button" className="cursor-pointer border-0 bg-transparent text-xl" aria-label="Close product" onClick={onClose}>
@@ -114,6 +116,7 @@ export function ProductCard({
               types={types}
               typesUnavailable={typesUnavailable}
               knownModel={product.model}
+              knownType={product.type}
               showSize
               onChange={setValues}
             />

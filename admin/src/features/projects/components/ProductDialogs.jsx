@@ -4,7 +4,7 @@ import { Dialog } from '../../../shared/ui/Dialog.jsx';
 import { productFieldErrors, productHasErrors } from '../model/products.js';
 import { ProductForm } from './ProductForm.jsx';
 
-const EMPTY = { sku: '', name: '', type: '', priceEur: '', modelId: '' };
+const EMPTY = { sku: '', name: '', typeId: '', priceEur: '', modelId: '' };
 
 function serverField(err) {
   const field = err?.data?.field;
@@ -19,7 +19,8 @@ export function AddProductDialog({ models, modelsUnavailable, types, typesUnavai
   const [busy, setBusy] = useState(false);
 
   async function submit() {
-    const nextErrors = productFieldErrors(values);
+    const typeIds = typesUnavailable ? undefined : (types || []).map((type) => type.id);
+    const nextErrors = productFieldErrors(values, typeIds);
     if (productHasErrors(nextErrors)) {
       setErrors(nextErrors);
       setFormError('');
@@ -32,7 +33,7 @@ export function AddProductDialog({ models, modelsUnavailable, types, typesUnavai
       await onCreate({
         sku: values.sku.trim(),
         name: values.name.trim(),
-        type: values.type.trim(),
+        typeId: values.typeId,
         priceEur: Number(values.priceEur),
         modelId: values.modelId || null,
       });

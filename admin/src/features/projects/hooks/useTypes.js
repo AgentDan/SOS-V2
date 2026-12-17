@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { createType, deleteType, listTypes } from '../api/types.api.js';
+import { createType, deleteType, listTypes, renameType } from '../api/types.api.js';
 
 export function useTypes(projectId) {
   const [types, setTypes] = useState([]);
@@ -32,6 +32,11 @@ export function useTypes(projectId) {
     reload: () => load({ initial: true }),
     create: async (name) => {
       const data = await createType(projectId, name);
+      await load();
+      return data.type;
+    },
+    rename: async (typeId, name) => {
+      const data = await renameType(projectId, typeId, name);
       await load();
       return data.type;
     },

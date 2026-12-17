@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
 import { Card } from '../../../shared/ui/Card.jsx';
 import { CatalogTabs } from './CatalogTabs.jsx';
@@ -36,6 +37,7 @@ export function ProjectBody({
   onProductsCount,
   onTypesCount,
 }) {
+  const [catalogEpoch, setCatalogEpoch] = useState(0);
   if (loading) {
     return (
       <p className="text-sm text-muted" role="status">
@@ -92,15 +94,26 @@ export function ProjectBody({
       {mainTab === 'catalog' ? (
         <>
           <CatalogTabs counts={project.counts} section={section} onSelect={onSection} />
-          {section === 'products' ? (
-            <ProductsSection
-              key={project.id}
-              projectId={project.id}
-              onCount={onProductsCount}
-              onModelsCount={onModelsCount}
-            />
-          ) : section === 'types' ? (
-            <TypesPanel key={project.id} projectId={project.id} onCount={onTypesCount} />
+          {section === 'products' || section === 'types' ? (
+            <>
+              <div hidden={section !== 'products'}>
+                <ProductsSection
+                  key={project.id}
+                  projectId={project.id}
+                  epoch={catalogEpoch}
+                  onCount={onProductsCount}
+                  onModelsCount={onModelsCount}
+                />
+              </div>
+              <div hidden={section !== 'types'}>
+                <TypesPanel
+                  key={project.id}
+                  projectId={project.id}
+                  onCount={onTypesCount}
+                  onRenamed={() => setCatalogEpoch((value) => value + 1)}
+                />
+              </div>
+            </>
           ) : section === 'models' ? (
             <ModelsPanel projectId={project.id} onCount={onModelsCount} />
           ) : (

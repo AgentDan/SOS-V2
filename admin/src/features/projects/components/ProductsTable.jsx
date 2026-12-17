@@ -75,7 +75,7 @@ export function ProductsTable({
                   <span className="block font-semibold">{product.sku}</span>
                   <span className="block text-ui text-muted">{product.name}</span>
                 </Td>
-                <Td>{product.type}</Td>
+                <Td>{product.type?.name || 'Unknown type'}</Td>
                 <Td>{formatProductSize(product.model)}</Td>
                 <Td>
                   {productHasModel(product) ? <Pill tone="ok">yes</Pill> : <Pill tone="danger">no</Pill>}

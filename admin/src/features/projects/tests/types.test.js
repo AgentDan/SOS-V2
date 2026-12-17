@@ -9,4 +9,11 @@ describe('type name', () => {
     assert.equal(typeNameError('Desk'), '');
     assert.equal(typeNameError('x'.repeat(41)), 'Type name must be 40 characters or fewer');
   });
+
+  it('uses the same name check when renaming a type', () => {
+    assert.equal(typeNameError('Tabletops'), '');
+    assert.equal(typeNameError(''), 'Type name is required');
+    assert.equal(typeNameError('  '), 'Type name is required');
+    assert.equal(typeNameError('x'.repeat(41)), 'Type name must be 40 characters or fewer');
+  });
 });

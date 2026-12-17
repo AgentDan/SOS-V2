@@ -142,6 +142,7 @@ describe('types', () => {
     });
     assert.equal(created.response.status, 201);
     assert.equal(created.data.type.name, 'Desk');
+    assert.equal(created.data.type.productCount, 0);
     assert.equal(created.data.type.createdBy, DEV_LOGIN);
     assert.equal(Object.hasOwn(created.data.type, 'nameKey'), false);
 
@@ -190,7 +191,7 @@ describe('types', () => {
     const product = await request(server.base, `/api/admin/projects/${projectId}/products`, {
       method: 'POST',
       cookie: devCookie,
-      body: { sku: 'LAMP-1', name: 'Lamp', type: 'lamp', priceEur: 10 },
+      body: { sku: 'LAMP-1', name: 'Lamp', typeId: created.data.type.id, priceEur: 10 },
     });
     assert.equal(product.response.status, 201);
     const blocked = await request(server.base, typesPath(projectId, created.data.type.id), {
@@ -206,13 +207,14 @@ describe('types', () => {
     const paths = [
       ['GET', typesPath(projectId)],
       ['POST', typesPath(projectId)],
+      ['PATCH', typesPath(projectId, randomUUID())],
       ['DELETE', typesPath(projectId, randomUUID())],
     ];
     for (const [method, pathname] of paths) {
       const denied = await request(server.base, pathname, {
         method,
         cookie: clientCookie,
-        body: method === 'POST' ? { name: 'Nope' } : undefined,
+        body: method === 'POST' || method === 'PATCH' ? { name: 'Nope' } : undefined,
       });
       assert.equal(denied.response.status, 403, `${method} ${pathname}`);
     }
@@ -233,5 +235,93 @@ describe('types', () => {
     const left = await direct.db(server.dbName).collection('types').countDocuments({ projectId });
     await direct.close();
     assert.equal(left, 0);
+  });
+
+  it('renames a type, keeps productCount, and shows the new name on products', async () => {
+    const projectId = await makeProject('Rename types');
+    const otherId = await makeProject('Rename elsewhere');
+    const desk = await request(server.base, typesPath(projectId), {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Desk' },
+    });
+    const lamp = await request(server.base, typesPath(projectId), {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Lamp' },
+    });
+    assert.equal(desk.response.status, 201);
+    assert.equal(lamp.response.status, 201);
+    const product = await request(server.base, `/api/admin/projects/${projectId}/products`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: { sku: 'DESK-1', name: 'Desk', typeId: desk.data.type.id, priceEur: 10 },
+    });
+    assert.equal(product.response.status, 201);
+
+    const empty = await request(server.base, typesPath(projectId, desk.data.type.id), {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { name: ' ' },
+    });
+    assert.equal(empty.response.status, 400);
+    assert.equal(empty.data.field, 'name');
+
+    const renamed = await request(server.base, typesPath(projectId, desk.data.type.id), {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { name: 'Tabletop' },
+    });
+    assert.equal(renamed.response.status, 200);
+    assert.equal(renamed.data.type.name, 'Tabletop');
+    assert.equal(renamed.data.type.productCount, 1);
+    assert.equal(Object.hasOwn(renamed.data.type, 'nameKey'), false);
+    assert.equal(Object.hasOwn(renamed.data.type, 'updatedAt'), false);
+
+    const taken = await request(server.base, typesPath(projectId, desk.data.type.id), {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { name: 'lamp' },
+    });
+    assert.equal(taken.response.status, 409);
+    assert.equal(taken.data.field, 'name');
+
+    const cased = await request(server.base, typesPath(projectId, desk.data.type.id), {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { name: 'tabletop' },
+    });
+    assert.equal(cased.response.status, 200);
+    assert.equal(cased.data.type.name, 'tabletop');
+
+    const products = await request(server.base, `/api/admin/projects/${projectId}/products`, { cookie: devCookie });
+    assert.equal(products.data.products[0].typeId, desk.data.type.id);
+    assert.deepEqual(products.data.products[0].type, { id: desk.data.type.id, name: 'tabletop' });
+
+    const listed = await request(server.base, typesPath(projectId), { cookie: devCookie });
+    assert.equal(listed.data.types.find((type) => type.id === desk.data.type.id).productCount, 1);
+    assert.equal(listed.data.types.find((type) => type.id === lamp.data.type.id).productCount, 0);
+
+    const foreign = await request(server.base, typesPath(otherId, desk.data.type.id), {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { name: 'Nope' },
+    });
+    assert.equal(foreign.response.status, 404);
+    assert.equal(foreign.data.error, 'Type not found');
+
+    const missing = await request(server.base, typesPath(projectId, randomUUID()), {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { name: 'Nope' },
+    });
+    assert.equal(missing.response.status, 404);
+    assert.equal(missing.data.error, 'Type not found');
+
+    const removed = await request(server.base, typesPath(projectId, lamp.data.type.id), {
+      method: 'DELETE',
+      cookie: devCookie,
+    });
+    assert.equal(removed.response.status, 204);
   });
 });

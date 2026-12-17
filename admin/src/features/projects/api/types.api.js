@@ -12,6 +12,13 @@ export function createType(projectId, name) {
   return api(typesPath(projectId), { method: 'POST', body: { name } });
 }
 
+export function renameType(projectId, typeId, name) {
+  return api(`${typesPath(projectId)}/${encodeURIComponent(typeId)}`, {
+    method: 'PATCH',
+    body: { name },
+  });
+}
+
 export function deleteType(projectId, typeId) {
   return api(`${typesPath(projectId)}/${encodeURIComponent(typeId)}`, { method: 'DELETE' });
 }

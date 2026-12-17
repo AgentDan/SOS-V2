@@ -8,7 +8,7 @@ import { AddProductDialog, DeleteProductDialog } from './ProductDialogs.jsx';
 import { ProductCard } from './ProductCard.jsx';
 import { ProductsTable } from './ProductsTable.jsx';
 
-export function ProductsSection({ projectId, onCount, onModelsCount }) {
+export function ProductsSection({ projectId, onCount, onModelsCount, epoch = 0 }) {
   const list = useProductList(projectId);
   const modelOptions = useModelOptions(projectId);
   const typeOptions = useTypeOptions(projectId);
@@ -22,6 +22,11 @@ export function ProductsSection({ projectId, onCount, onModelsCount }) {
   useEffect(() => {
     if (!list.loading && !list.error) onCount?.(list.products.length);
   }, [list.loading, list.error, list.products.length, onCount]);
+
+  useEffect(() => {
+    if (!epoch) return;
+    list.reload();
+  }, [epoch]);
 
   async function create(body) {
     const created = await list.create(body);
