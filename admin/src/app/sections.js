@@ -33,6 +33,15 @@ export const sections = [
     rail: true,
     load: () => import('../features/projects/index.js'),
   },
+  {
+    id: 'ai',
+    title: 'AI',
+    group: 'System',
+    roles: ['dev', 'admin'],
+    path: '#/ai',
+    rail: true,
+    load: () => import('../features/ai/index.js'),
+  },
 ];
 
 export function sectionById(id) {

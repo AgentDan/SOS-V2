@@ -75,10 +75,7 @@ export function App() {
     }
     if (denied) return;
 
-    const requestedId =
-      view.page === 'catalog' || view.page === 'home' || view.page === 'users' || view.page === 'projects'
-        ? view.page
-        : 'home';
+    const requestedId = sectionById(view.page)?.id || 'home';
     const section = sectionById(requestedId);
     const pageId = section?.id || 'home';
     if (pageId === 'projects') {
@@ -102,10 +99,7 @@ export function App() {
       return undefined;
     }
     let alive = true;
-    const requestedId =
-      view.page === 'catalog' || view.page === 'home' || view.page === 'users' || view.page === 'projects'
-        ? view.page
-        : 'home';
+    const requestedId = sectionById(view.page)?.id || 'home';
     loadSection(requestedId).then((loaded) => {
       if (alive) setPageModule(loaded);
     });

@@ -9,6 +9,8 @@ import { createProjectsStore } from './admin/projects/store.js';
 import { createModelsService, createModelsStore } from './admin/models/index.js';
 import { createProductsService, createProductsStore, migrateProductTypes } from './admin/products/index.js';
 import { createTypesService, createTypesStore } from './admin/types/index.js';
+import { createAiService, createAiStore } from './admin/ai/index.js';
+import { createOpenAiClient } from './ai/openai.js';
 import { createStorage } from './storage/index.js';
 import { createSessionStore } from './auth/sessions.js';
 import { createLoginGuard } from './auth/login-guard.js';
@@ -93,6 +95,13 @@ export async function createApp(options = {}) {
     findProductsByType: (projectId, typeId) => productCards.listByType(projectId, typeId),
     countProductsByType: (projectId, typeId) => productCards.countByType(projectId, typeId),
   });
+  const openai = Object.prototype.hasOwnProperty.call(options, 'openai')
+    ? options.openai
+    : createOpenAiClient();
+  const ai = createAiService({
+    settings: createAiStore(db.collection('settings')),
+    openai,
+  });
   const sessions = createSessionStore(authConfig.sessionDir, {
     ttlMs: authConfig.sessionTtlHours * 3600 * 1000,
     now: options.now,
@@ -161,6 +170,7 @@ export async function createApp(options = {}) {
       models,
       products,
       types,
+      ai,
       sessions,
       authConfig,
       requireRole,

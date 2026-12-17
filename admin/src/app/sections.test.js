@@ -11,7 +11,7 @@ describe('admin menu', () => {
     const system = sections.filter((section) => section.group === 'System');
     assert.deepEqual(
       system.map((section) => section.id),
-      ['catalog', 'users', 'projects'],
+      ['catalog', 'users', 'projects', 'ai'],
     );
     assert.equal(
       sections.some((section) => section.group === 'Shop'),
@@ -21,9 +21,12 @@ describe('admin menu', () => {
     assert.deepEqual(sections.find((section) => section.id === 'catalog').roles, ['dev', 'admin']);
     assert.equal(sections.find((section) => section.id === 'users').rail, true);
     assert.equal(sections.find((section) => section.id === 'projects').rail, true);
+    assert.equal(sections.find((section) => section.id === 'ai').rail, true);
+    assert.deepEqual(sections.find((section) => section.id === 'ai').roles, ['dev', 'admin']);
+    assert.equal(sections.find((section) => section.id === 'ai').path, '#/ai');
     assert.deepEqual(
       sections.filter((section) => section.rail).map((section) => section.id),
-      ['users', 'projects'],
+      ['users', 'projects', 'ai'],
     );
 
     const html = renderToStaticMarkup(
@@ -35,7 +38,8 @@ describe('admin menu', () => {
     assert.equal(html.includes('>Home<'), false);
     const usersAt = html.indexOf('>Users<');
     const projectsAt = html.indexOf('>Projects<');
-    assert.ok(usersAt !== -1 && projectsAt !== -1 && usersAt < projectsAt);
+    const aiAt = html.indexOf('>AI<');
+    assert.ok(usersAt !== -1 && projectsAt !== -1 && aiAt !== -1 && usersAt < projectsAt && projectsAt < aiAt);
     assert.match(html, /aria-current="page"[\s\S]*Projects/);
     assert.equal(html.includes('Log out'), false);
   });
@@ -45,6 +49,7 @@ describe('admin menu', () => {
     assert.equal(sectionFromHash('#/catalog?tab=types').id, 'catalog');
     assert.equal(sectionFromHash('#/catalog/desk-140').id, 'catalog');
     assert.equal(sectionFromHash('#/users').id, 'users');
+    assert.equal(sectionFromHash('#/ai').id, 'ai');
     assert.equal(sectionFromHash('#/').id, 'home');
   });
 });
