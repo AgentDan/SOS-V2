@@ -7,6 +7,8 @@ import { config } from './config/index.js';
 import { createUsersStore } from './auth/users-store.js';
 import { createProjectsStore } from './admin/projects/store.js';
 import { createModelsService, createModelsStore } from './admin/models/index.js';
+import { createProductsService, createProductsStore } from './admin/products/index.js';
+import { createTypesService, createTypesStore } from './admin/types/index.js';
 import { createStorage } from './storage/index.js';
 import { createSessionStore } from './auth/sessions.js';
 import { createLoginGuard } from './auth/login-guard.js';
@@ -49,9 +51,35 @@ export async function createApp(options = {}) {
   const users = createUsersStore(db.collection('users'));
   const projects = createProjectsStore(db.collection('projects'));
   const storage = options.storage || createStorage(process.env);
+  const modelCards = createModelsStore(db.collection('models'));
+  const productCards = createProductsStore(db.collection('products'));
+  const typeCards = createTypesStore(db.collection('types'));
   const models = createModelsService({
-    models: createModelsStore(db.collection('models')),
+    models: modelCards,
     storage,
+    findProductsByModel: (projectId, modelId) => productCards.listByModel(projectId, modelId),
+  });
+  const products = createProductsService({
+    products: productCards,
+    readModel: async (projectId, modelId) => {
+      const card = await modelCards.get(projectId, modelId);
+      if (!card) return null;
+      return {
+        id: card.id,
+        name: card.name,
+        sizeMm: card.sizeMm,
+        bytes: card.bytes,
+        uploadedBy: card.uploadedBy,
+        createdAt: card.createdAt,
+      };
+    },
+    createModel: (input) => models.create(input),
+    replaceModelFile: (input) => models.replaceFile(input),
+    removeModel: (input) => models.remove(input),
+  });
+  const types = createTypesService({
+    types: typeCards,
+    findProductsByType: (projectId, name) => productCards.listByType(projectId, name),
   });
   const sessions = createSessionStore(authConfig.sessionDir, {
     ttlMs: authConfig.sessionTtlHours * 3600 * 1000,
@@ -119,6 +147,8 @@ export async function createApp(options = {}) {
       users,
       projects,
       models,
+      products,
+      types,
       sessions,
       authConfig,
       requireRole,

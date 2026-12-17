@@ -1,9 +1,9 @@
 import { Button } from '../../../shared/ui/Button.jsx';
 import { Card } from '../../../shared/ui/Card.jsx';
 import { CatalogTabs } from './CatalogTabs.jsx';
-import { ProductCard } from './ProductCard.jsx';
-import { ProductsTable } from './ProductsTable.jsx';
 import { ModelsPanel } from './ModelsPanel.jsx';
+import { TypesPanel } from './TypesPanel.jsx';
+import { ProductsSection } from './ProductsSection.jsx';
 import { ProjectHeader } from './ProjectHeader.jsx';
 import { ProjectTabs } from './ProjectTabs.jsx';
 
@@ -20,13 +20,6 @@ export function ProjectBody({
   switcherRef,
   mainTab,
   section,
-  query,
-  chip,
-  selected,
-  selectedProductId,
-  depth,
-  products,
-  notice,
   onRetry,
   onOpenNew,
   onToggleSwitcher,
@@ -39,13 +32,9 @@ export function ProjectBody({
   onDelete,
   onMainTab,
   onSection,
-  onQuery,
-  onChip,
-  onOpenProduct,
-  onDepth,
-  onSaveProduct,
-  onCloseProduct,
   onModelsCount,
+  onProductsCount,
+  onTypesCount,
 }) {
   if (loading) {
     return (
@@ -100,38 +89,18 @@ export function ProjectBody({
         />
       </div>
       <ProjectTabs mainTab={mainTab} onSelect={onMainTab} />
-      {notice ? (
-        <p className="text-sm text-muted" role="status">
-          {notice}
-        </p>
-      ) : null}
       {mainTab === 'catalog' ? (
         <>
           <CatalogTabs counts={project.counts} section={section} onSelect={onSection} />
           {section === 'products' ? (
-            <div className={selected ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]' : ''}>
-              <div>
-                <ProductsTable
-                  project={project}
-                  products={products}
-                  query={query}
-                  chip={chip}
-                  selectedId={selectedProductId}
-                  onQuery={onQuery}
-                  onChip={onChip}
-                  onOpen={onOpenProduct}
-                />
-              </div>
-              {selected ? (
-                <ProductCard
-                  product={selected}
-                  depth={depth}
-                  onDepth={onDepth}
-                  onSave={onSaveProduct}
-                  onClose={onCloseProduct}
-                />
-              ) : null}
-            </div>
+            <ProductsSection
+              key={project.id}
+              projectId={project.id}
+              onCount={onProductsCount}
+              onModelsCount={onModelsCount}
+            />
+          ) : section === 'types' ? (
+            <TypesPanel key={project.id} projectId={project.id} onCount={onTypesCount} />
           ) : section === 'models' ? (
             <ModelsPanel projectId={project.id} onCount={onModelsCount} />
           ) : (

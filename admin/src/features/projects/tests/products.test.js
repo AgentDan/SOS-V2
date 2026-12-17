@@ -1,0 +1,101 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { formatModelDate } from '../model/models.js';
+import {
+  countWithoutModel,
+  filterProducts,
+  formatPriceEur,
+  formatProductSize,
+  modelSizeLabel,
+  productFieldErrors,
+  productHasErrors,
+  productModelMeta,
+  removeModelMessage,
+} from '../model/products.js';
+
+const products = [
+  { id: '1', sku: 'DESK-1', name: 'Oak desk', type: 'Desk', modelId: 'm1', priceEur: 189 },
+  { id: '2', sku: 'LAMP.2', name: 'Lamp', type: 'Light', modelId: null, priceEur: 189.5 },
+  { id: '3', sku: 'CUP', name: 'Cup', type: 'Desk', modelId: '', priceEur: 4 },
+];
+
+describe('filterProducts', () => {
+  it('searches sku and name and keeps products with no model on the no-3d chip', () => {
+    assert.deepEqual(filterProducts(products, { query: 'desk' }).map((product) => product.id), ['1']);
+    assert.deepEqual(filterProducts(products, { query: 'LAMP' }).map((product) => product.id), ['2']);
+    assert.deepEqual(filterProducts(products, { query: 'oak' }).map((product) => product.id), ['1']);
+    assert.deepEqual(
+      filterProducts(products, { chip: 'no-3d' }).map((product) => product.id),
+      ['2', '3'],
+    );
+    assert.equal(countWithoutModel(products), 2);
+    assert.equal(filterProducts(products, { query: 'missing' }).length, 0);
+  });
+});
+
+describe('product price and size', () => {
+  it('shows cents only when the price needs them, and takes size from the model', () => {
+    assert.equal(formatPriceEur(189), '€ 189');
+    assert.equal(formatPriceEur(189.5), '€ 189.50');
+    assert.equal(formatPriceEur(189.5), '€ 189.50');
+    assert.equal(formatProductSize({ sizeMm: { x: 800, y: 700, z: 600 } }), '800×700×600');
+    assert.equal(formatProductSize(null), '—');
+    assert.equal(modelSizeLabel(null), 'Size appears when a 3D model is selected');
+    assert.equal(
+      modelSizeLabel({ sizeMm: { x: 800, y: 700, z: 600 } }),
+      'Size from the model: 800×700×600 mm',
+    );
+    const createdAt = '2026-06-15T12:00:00.000Z';
+    assert.deepEqual(
+      productModelMeta({
+        name: 'Desk',
+        sizeMm: { x: 800, y: 700, z: 600 },
+        bytes: 1.5 * 1024 * 1024,
+        uploadedBy: 'ada',
+        createdAt,
+      }),
+      {
+        name: 'Desk',
+        size: '800×700×600 mm',
+        file: '1.5 MB',
+        uploadedBy: 'ada',
+        uploadedAt: formatModelDate(createdAt),
+      },
+    );
+    assert.equal(productModelMeta(null), null);
+    assert.equal(removeModelMessage('DESK-1'), 'Remove the 3D model from DESK-1? This cannot be undone.');
+  });
+});
+
+describe('product fields', () => {
+  it('checks sku, name, type, price and depth before submit', () => {
+    const valid = productFieldErrors({
+      sku: 'DESK-1',
+      name: 'Oak desk',
+      type: 'Desk',
+      priceEur: '189.50',
+      useZoneDepthMm: '700',
+    });
+    assert.equal(productHasErrors(valid), false);
+
+    const empty = productFieldErrors({ sku: ' ', name: '', type: '', priceEur: '' });
+    assert.equal(empty.sku, 'SKU is required');
+    assert.equal(empty.name, 'Name is required');
+    assert.equal(empty.type, 'Type is required');
+    assert.equal(empty.priceEur, 'Price is required');
+
+    const bad = productFieldErrors({
+      sku: 'bad sku',
+      name: 'n',
+      type: 't',
+      priceEur: '1.234',
+      useZoneDepthMm: '-1',
+    });
+    assert.ok(bad.sku);
+    assert.equal(bad.priceEur, 'Price must be a number from 0 to 1000000 with at most two decimal places');
+    assert.equal(bad.useZoneDepthMm, 'Depth must be a whole number from 0 to 5000');
+
+    const negative = productFieldErrors({ sku: 'A', name: 'N', type: 'T', priceEur: '-1' });
+    assert.equal(negative.priceEur, 'Price must be a number from 0 to 1000000 with at most two decimal places');
+  });
+});

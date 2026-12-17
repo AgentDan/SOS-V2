@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useProjects } from '../hooks/useProjects.js';
 import { useProject } from '../hooks/useProject.js';
-import { useProducts } from '../hooks/useProducts.js';
 import { useRenameProject } from '../hooks/useRenameProject.js';
 import { pickRememberedProject, writeProjectHash } from '../hooks/useRememberedProject.js';
 import { projectNameError } from '../model/project.js';
@@ -19,21 +18,14 @@ export function ProjectWorkspacePage() {
   const [currentId, setCurrentId] = useState(null);
   const [mainTab, setMainTab] = useState('catalog');
   const [section, setSection] = useState('products');
-  const [query, setQuery] = useState('');
-  const [chip, setChip] = useState('all');
-  const [selectedProductId, setSelectedProductId] = useState(null);
-  const [depth, setDepth] = useState('');
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [switcherQuery, setSwitcherQuery] = useState('');
-  const [notice, setNotice] = useState('');
   const [dialog, setDialog] = useState(null);
   const [newName, setNewName] = useState('');
   const [newError, setNewError] = useState('');
   const [deleteText, setDeleteText] = useState('');
 
   const project = useProject(projects, currentId);
-  const products = useProducts(project, { query, chip });
-  const selected = project?.products.find((item) => item.id === selectedProductId) || null;
 
   async function load() {
     setLoading(true);
@@ -116,7 +108,6 @@ export function ProjectWorkspacePage() {
       setProjects(data.projects);
       setCurrentId(created.id);
       setDialog(null);
-      setSelectedProductId(null);
       setMainTab('catalog');
       setSection('products');
       writeProjectHash(created.id);
@@ -133,23 +124,9 @@ export function ProjectWorkspacePage() {
       setCurrentId(result.currentId);
       setDialog(null);
       setDeleteText('');
-      setSelectedProductId(null);
       writeProjectHash(result.currentId);
     } catch (err) {
       setError(err.message);
-    }
-  }
-
-  async function saveProduct() {
-    if (!project || !selectedProductId) return;
-    try {
-      await api.saveProduct(project.id, selectedProductId, { depthMm: depth });
-      const data = await api.load();
-      setProjects(data.projects);
-      const next = useProject(data.projects, project.id)?.products.find((item) => item.id === selectedProductId);
-      if (next) setDepth(String(next.depthMm));
-    } catch (err) {
-      setNotice(err.message);
     }
   }
 
@@ -159,14 +136,17 @@ export function ProjectWorkspacePage() {
     )));
   }, [currentId]);
 
-  function openProduct(id) {
-    const product = project?.products.find((item) => item.id === id);
-    if (!product) return;
-    setSelectedProductId(id);
-    setDepth(String(product.depthMm ?? ''));
-    setSection('products');
-    setMainTab('catalog');
-  }
+  const onProductsCount = useCallback((count) => {
+    setProjects((list) => list.map((item) => (
+      item.id === currentId ? { ...item, counts: { ...item.counts, products: count } } : item
+    )));
+  }, [currentId]);
+
+  const onTypesCount = useCallback((count) => {
+    setProjects((list) => list.map((item) => (
+      item.id === currentId ? { ...item, counts: { ...item.counts, types: count } } : item
+    )));
+  }, [currentId]);
 
   return (
     <div className="min-h-full text-ink">
@@ -183,13 +163,6 @@ export function ProjectWorkspacePage() {
         switcherRef={switcherRef}
         mainTab={mainTab}
         section={section}
-        query={query}
-        chip={chip}
-        selected={selected}
-        selectedProductId={selectedProductId}
-        depth={depth}
-        products={products}
-        notice={notice}
         onRetry={load}
         onOpenNew={openNew}
         onToggleSwitcher={() => setSwitcherOpen((open) => !open)}
@@ -197,8 +170,6 @@ export function ProjectWorkspacePage() {
         onSwitch={(id) => {
           setCurrentId(id);
           setSwitcherOpen(false);
-          setSelectedProductId(null);
-          setNotice('');
           rename.cancelRename();
           api.remember(id);
           writeProjectHash(id);
@@ -214,23 +185,11 @@ export function ProjectWorkspacePage() {
           setDialog('delete');
           setDeleteText('');
         }}
-        onMainTab={(id) => {
-          setMainTab(id);
-          setNotice('');
-          if (id !== 'catalog') setSelectedProductId(null);
-        }}
-        onSection={(id) => {
-          setSection(id);
-          setNotice('');
-          if (id !== 'products') setSelectedProductId(null);
-        }}
-        onQuery={setQuery}
-        onChip={setChip}
-        onOpenProduct={openProduct}
-        onDepth={setDepth}
-        onSaveProduct={saveProduct}
-        onCloseProduct={() => setSelectedProductId(null)}
+        onMainTab={setMainTab}
+        onSection={setSection}
         onModelsCount={onModelsCount}
+        onProductsCount={onProductsCount}
+        onTypesCount={onTypesCount}
       />
       {dialog === 'new' ? (
         <NewProjectDialog

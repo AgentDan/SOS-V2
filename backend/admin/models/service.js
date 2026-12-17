@@ -23,7 +23,17 @@ function keyFor(hash) {
   return `models/${hash}.glb`;
 }
 
-export function createModelsService({ models, storage }) {
+export function usedByMessage(items) {
+  const skus = items
+    .map((item) => item.sku)
+    .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+  const shown = skus.slice(0, 5);
+  const rest = skus.length - shown.length;
+  const list = rest > 0 ? `${shown.join(', ')} and ${rest} more` : shown.join(', ');
+  return `This model is used by ${skus.length} product(s): ${list}`;
+}
+
+export function createModelsService({ models, storage, findProductsByModel }) {
   function ensureStorage() {
     if (!storage.isConfigured()) fail('Storage is not configured', 'STORAGE_OFF');
   }
@@ -125,9 +135,17 @@ export function createModelsService({ models, storage }) {
 
     async remove({ projectId, modelId }) {
       ensureStorage();
-      const current = await models.remove(projectId, modelId);
+      const current = await models.get(projectId, modelId);
       if (!current) fail('Model not found', 'NOT_FOUND');
-      await forget(current.fileHash);
+      const used = findProductsByModel ? await findProductsByModel(projectId, modelId) : [];
+      if (used.length) fail(usedByMessage(used), 'IN_USE');
+      const removed = await models.remove(projectId, modelId);
+      if (!removed) fail('Model not found', 'NOT_FOUND');
+      await forget(removed.fileHash);
+    },
+
+    countByProject(projectId) {
+      return models.countByProject(projectId);
     },
 
     async signedUrl(projectId, modelId) {

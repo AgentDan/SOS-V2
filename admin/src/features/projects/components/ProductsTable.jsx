@@ -3,13 +3,22 @@ import { Field } from '../../../shared/ui/Field.jsx';
 import { Pill } from '../../../shared/ui/Pill.jsx';
 import { Table, Td, Th } from '../../../shared/ui/Table.jsx';
 import { TextInput } from '../../../shared/ui/TextInput.jsx';
-import { countWithoutModel } from '../model/project.js';
+import { countWithoutModel, formatPriceEur, formatProductSize, productHasModel } from '../model/products.js';
 
-export function ProductsTable({ project, products, query, chip, selectedId, onQuery, onChip, onOpen }) {
+export function ProductsTable({
+  products,
+  visible,
+  query,
+  chip,
+  selectedId,
+  onQuery,
+  onChip,
+  onOpen,
+  onAdd,
+}) {
   const chips = [
-    { id: 'all', label: `All · ${project.products.length}` },
-    { id: 'no-3d', label: `No 3D model · ${countWithoutModel(project.products)}` },
-    { id: 'desks', label: 'Desks' },
+    { id: 'all', label: `All · ${products.length}` },
+    { id: 'no-3d', label: `No 3D model · ${countWithoutModel(products)}` },
   ];
 
   return (
@@ -38,21 +47,21 @@ export function ProductsTable({ project, products, query, chip, selectedId, onQu
             </button>
           ))}
         </div>
-        <Button className="ml-auto">+ Add product</Button>
+        <Button className="ml-auto" onClick={onAdd}>+ Add product</Button>
       </div>
       <Table>
         <thead>
           <tr>
             <Th>Product</Th>
             <Th>Type</Th>
-            <Th>Size, mm</Th>
+            <Th>Size</Th>
             <Th>3D</Th>
             <Th>Price</Th>
           </tr>
         </thead>
         <tbody>
-          {products.length ? (
-            products.map((product) => (
+          {visible.length ? (
+            visible.map((product) => (
               <tr
                 key={product.id}
                 className={`cursor-pointer ${product.id === selectedId ? 'bg-orange-soft shadow-[inset_3px_0_0_var(--color-ember)]' : ''}`}
@@ -67,17 +76,22 @@ export function ProductsTable({ project, products, query, chip, selectedId, onQu
                   <span className="block text-ui text-muted">{product.name}</span>
                 </Td>
                 <Td>{product.type}</Td>
-                <Td>{product.sizeMm}</Td>
+                <Td>{formatProductSize(product.model)}</Td>
                 <Td>
-                  {product.hasModel ? <Pill tone="ok">yes</Pill> : <Pill tone="danger">no</Pill>}
+                  {productHasModel(product) ? <Pill tone="ok">yes</Pill> : <Pill tone="danger">no</Pill>}
                 </Td>
-                <Td>€ {product.priceEur}</Td>
+                <Td>{formatPriceEur(product.priceEur)}</Td>
               </tr>
             ))
           ) : (
             <tr>
               <Td colSpan="5" className="text-ui text-muted">
-                {project.products.length === 0 ? 'No products yet' : 'No products match'}
+                {products.length === 0 ? (
+                  <span className="flex flex-wrap items-center gap-3">
+                    No products yet
+                    <Button onClick={onAdd}>+ Add product</Button>
+                  </span>
+                ) : 'No products match'}
               </Td>
             </tr>
           )}

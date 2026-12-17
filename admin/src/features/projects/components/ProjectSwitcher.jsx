@@ -33,7 +33,7 @@ export function ProjectSwitcher({ projects, currentId, query, onQuery, onSelect 
             onClick={() => onSelect(project.id)}
           >
             <span>{project.name}</span>
-            <span className="text-ui text-muted">{project.products.length} products</span>
+            <span className="text-ui text-muted">{project.counts?.products ?? 0} products</span>
           </MenuItem>
         ))
       ) : (

@@ -14,14 +14,27 @@ function validateName(name) {
   return null;
 }
 
-export function createProjectsRoutes({ projects, users, models, requireRole }) {
+async function countsFor(projectId, products, models, types) {
+  const [productCount, modelCount, typeCount] = await Promise.all([
+    products?.countByProject ? products.countByProject(projectId) : 0,
+    models?.countByProject ? models.countByProject(projectId) : 0,
+    types?.countByProject ? types.countByProject(projectId) : 0,
+  ]);
+  return { products: productCount, models: modelCount, types: typeCount };
+}
+
+export function createProjectsRoutes({ projects, users, models, products, types, requireRole }) {
   const router = Router();
   router.use(requireRole('dev', 'admin'));
 
   router.get('/projects', async (_req, res, next) => {
     try {
       const list = await projects.list();
-      res.json({ projects: list.map(publicProject) });
+      const withCounts = await Promise.all(list.map(async (project) => ({
+        ...publicProject(project),
+        counts: await countsFor(project.id, products, models, types),
+      })));
+      res.json({ projects: withCounts });
     } catch (err) {
       next(err);
     }
@@ -95,7 +108,9 @@ export function createProjectsRoutes({ projects, users, models, requireRole }) {
         sendError(res, 404, 'Project not found');
         return;
       }
+      if (products?.removeProject) await products.removeProject(target.id);
       if (models?.removeProject) await models.removeProject(target.id);
+      if (types?.removeProject) await types.removeProject(target.id);
       if (users?.clearProject) await users.clearProject(target.id);
       await projects.remove(target.id);
       res.json({ ok: true });

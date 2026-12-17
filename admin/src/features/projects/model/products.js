@@ -1,0 +1,115 @@
+import { formatFileSize, formatModelDate, formatSizeMm } from './models.js';
+
+const SKU_PATTERN = /^[\p{L}0-9._-]{1,40}$/u;
+const PRICE_MESSAGE = 'Price must be a number from 0 to 1000000 with at most two decimal places';
+
+export function productHasModel(product) {
+  return Boolean(product?.modelId);
+}
+
+export function countWithoutModel(products = []) {
+  return products.filter((product) => !productHasModel(product)).length;
+}
+
+export function filterProducts(products = [], { query = '', chip = 'all' } = {}) {
+  const needle = String(query || '').trim().toLowerCase();
+  return products.filter((product) => {
+    if (chip === 'no-3d' && productHasModel(product)) return false;
+    if (!needle) return true;
+    const sku = String(product.sku || '').toLowerCase();
+    const name = String(product.name || '').toLowerCase();
+    return sku.includes(needle) || name.includes(needle);
+  });
+}
+
+export function formatPriceEur(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '';
+  const cents = Math.round(number * 100);
+  const euros = cents / 100;
+  if (cents % 100 === 0) return `€ ${euros}`;
+  return `€ ${euros.toFixed(2)}`;
+}
+
+export function formatPriceInput(value) {
+  const labeled = formatPriceEur(value);
+  return labeled.startsWith('€ ') ? labeled.slice(2) : '';
+}
+
+export function formatProductSize(model) {
+  const size = model?.sizeMm;
+  if (!size || !Number.isFinite(Number(size.x)) || !Number.isFinite(Number(size.y)) || !Number.isFinite(Number(size.z))) {
+    return '—';
+  }
+  return `${size.x}×${size.y}×${size.z}`;
+}
+
+export function modelSizeLabel(model) {
+  const size = formatProductSize(model);
+  if (size === '—') return 'Size appears when a 3D model is selected';
+  return `Size from the model: ${size} mm`;
+}
+
+export function productModelMeta(model) {
+  if (!model) return null;
+  const size = formatSizeMm(model.sizeMm);
+  return {
+    name: model.name || '',
+    size: size ? `${size} mm` : '',
+    file: formatFileSize(model.bytes),
+    uploadedBy: model.uploadedBy || '',
+    uploadedAt: formatModelDate(model.createdAt),
+  };
+}
+
+export function removeModelMessage(sku) {
+  return `Remove the 3D model from ${sku}? This cannot be undone.`;
+}
+
+function skuError(value) {
+  if (typeof value !== 'string' || !value.trim()) return 'SKU is required';
+  if (!SKU_PATTERN.test(value.trim())) {
+    return 'SKU must be 1-40 characters and use only letters, digits, hyphens, underscores, and dots';
+  }
+  return '';
+}
+
+function textError(value, label, max) {
+  if (typeof value !== 'string' || !value.trim()) return `${label} is required`;
+  if (value.trim().length > max) return `${label} must be ${max} characters or fewer`;
+  return '';
+}
+
+function priceError(value) {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value) || value < 0 || value > 1000000) return PRICE_MESSAGE;
+    const text = String(value);
+    const fraction = text.includes('.') ? text.split('.')[1] : '';
+    if (fraction.length > 2) return PRICE_MESSAGE;
+    return '';
+  }
+  const text = String(value ?? '').trim();
+  if (!text) return 'Price is required';
+  if (!/^\d+(\.\d{1,2})?$/.test(text) || Number(text) > 1000000) return PRICE_MESSAGE;
+  return '';
+}
+
+function depthError(value) {
+  const text = String(value ?? '').trim();
+  if (!/^\d+$/.test(text) || Number(text) > 5000) return 'Depth must be a whole number from 0 to 5000';
+  return '';
+}
+
+export function productFieldErrors(input = {}) {
+  return {
+    sku: skuError(input.sku),
+    name: textError(input.name, 'Name', 120),
+    type: textError(input.type, 'Type', 40),
+    priceEur: priceError(input.priceEur),
+    useZoneDepthMm: input.useZoneDepthMm === undefined ? '' : depthError(input.useZoneDepthMm),
+  };
+}
+
+export function productHasErrors(errors) {
+  return Object.values(errors).some(Boolean);
+}

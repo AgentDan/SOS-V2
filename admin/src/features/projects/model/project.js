@@ -54,30 +54,8 @@ export function filterProjects(projects, query) {
   return projects.filter((project) => project.name.toLowerCase().includes(needle));
 }
 
-export function countWithoutModel(products = []) {
-  return products.filter((product) => !product.hasModel).length;
-}
-
-export function filterProducts(products = [], { query = '', chip = 'all' } = {}) {
-  const needle = String(query || '').trim().toLowerCase();
-  return products.filter((product) => {
-    if (chip === 'no-3d' && product.hasModel) return false;
-    if (chip === 'desks' && product.type !== 'Desk') return false;
-    if (!needle) return true;
-    return (
-      product.sku.toLowerCase().includes(needle) || product.name.toLowerCase().includes(needle)
-    );
-  });
-}
-
 export function projectIdFromHash(hash = '') {
   const path = String(hash || '').replace(/^#/, '').split('?')[0];
   const match = path.match(/^\/projects\/([^/]+)$/);
   return match ? decodeURIComponent(match[1]) : null;
-}
-
-export function depthFromSize(sizeMm) {
-  const parts = String(sizeMm || '').split('×').map((part) => part.trim());
-  const depth = Number(parts[1]);
-  return Number.isFinite(depth) ? depth : 700;
 }

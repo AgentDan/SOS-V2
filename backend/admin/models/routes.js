@@ -29,6 +29,10 @@ function sendKnown(res, err) {
     sendError(res, 404, 'Model not found');
     return true;
   }
+  if (err.code === 'IN_USE') {
+    sendError(res, 409, err.message);
+    return true;
+  }
   if (err.code === 'STORE_FAILED') {
     sendError(res, 500, 'Could not store the model');
     return true;

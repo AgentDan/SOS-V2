@@ -4,7 +4,6 @@ import {
   listProjects,
   rememberProject,
   renameProject,
-  updateProduct,
 } from '../api/projects.api.js';
 
 export function useProjects() {
@@ -14,6 +13,5 @@ export function useProjects() {
     create: createProject,
     rename: renameProject,
     remove: deleteProject,
-    saveProduct: updateProduct,
   };
 }
