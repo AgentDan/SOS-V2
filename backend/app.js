@@ -193,7 +193,7 @@ export async function createApp(options = {}) {
     }),
   );
 
-  app.use('/api/dialog', createDialogRoutes({ service: dialog }));
+  app.use('/api/dialog', requireRole('client'), createDialogRoutes({ service: dialog }));
 
   app.use((req, res, next) => {
     if (req.path.startsWith('/api/') || req.path === '/api') {

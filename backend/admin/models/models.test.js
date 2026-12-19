@@ -128,10 +128,10 @@ async function request(base, pathname, { method = 'GET', body, cookie, raw = fal
   return { response, data, cookie: cookieFrom(response) };
 }
 
-async function login(base, loginName, password) {
+async function login(base, loginName, password, app) {
   return request(base, '/api/auth/login', {
     method: 'POST',
-    body: { login: loginName, password },
+    body: { login: loginName, password, app },
   });
 }
 
@@ -159,7 +159,7 @@ describe('model cards', () => {
     storage = createMemoryStorage();
     trace = watch(storage);
     server = await startServer(storage);
-    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
+    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
     assert.equal(dev.response.status, 200);
     devCookie = dev.cookie;
     const client = await request(server.base, '/api/admin/users', {
@@ -168,7 +168,7 @@ describe('model cards', () => {
       body: { login: 'client-models', password: 'password1', type: 'client' },
     });
     assert.equal(client.response.status, 201);
-    const signedIn = await login(server.base, 'client-models', 'password1');
+    const signedIn = await login(server.base, 'client-models', 'password1', 'client');
     assert.equal(signedIn.response.status, 200);
     clientCookie = signedIn.cookie;
   });
@@ -342,7 +342,7 @@ describe('model storage off', () => {
   it('answers 503 when storage is not configured', async () => {
     const server = await startServer(createStorage({}));
     try {
-      const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
+      const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
       const project = await request(server.base, '/api/admin/projects', {
         method: 'POST',
         cookie: dev.cookie,

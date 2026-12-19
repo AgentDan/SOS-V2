@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, setUnauthorizedHandler } from './api/client.js';
-import { canOpenAdmin, clearUser, getUser, setUser } from './session/session.js';
+import { clearUser, getUser, setUser } from './session/session.js';
 import { startScene } from './scene/scene.js';
 import { Landing } from './landing/Landing.jsx';
 import { ClientScreen } from './screen/ClientScreen.jsx';
@@ -21,6 +21,12 @@ export function App() {
     });
     api('/api/auth/me', { skipAuthRedirect: true })
       .then((me) => {
+        if (me?.role !== 'client') {
+          clearUser();
+          setUserState(null);
+          setReady(true);
+          return;
+        }
         setUser(me);
         setUserState(me);
         setReady(true);
@@ -37,13 +43,6 @@ export function App() {
       started.current = false;
       return;
     }
-    if (location.hash === '#/admin') {
-      if (canOpenAdmin(user)) {
-        location.replace('/admin/');
-        return;
-      }
-      history.replaceState(null, '', `${location.pathname}${location.search}`);
-    }
     if (!roomRef.current || started.current) return;
     startScene(roomRef.current);
     started.current = true;
@@ -53,7 +52,7 @@ export function App() {
   if (!user) return <Landing message={message} onSuccess={async ({ login, password }) => {
     const next = await api('/api/auth/login', {
       method: 'POST',
-      body: { login, password },
+      body: { login, password, app: 'client' },
       skipAuthRedirect: true,
     });
     setUser(next);
@@ -79,8 +78,6 @@ export function App() {
       <div ref={roomRef} className="absolute inset-0" />
       <ClientScreen
         user={user}
-        canOpenAdmin={canOpenAdmin(user)}
-        onOpenAdmin={() => { location.href = '/admin/'; }}
         onLogout={logout}
       />
     </div>

@@ -73,10 +73,10 @@ async function request(base, pathname, { method = 'GET', body, cookie } = {}) {
   return { response, data, cookie: cookieFrom(response) };
 }
 
-async function login(base, loginName, password) {
+async function login(base, loginName, password, app) {
   return request(base, '/api/auth/login', {
     method: 'POST',
-    body: { login: loginName, password },
+    body: { login: loginName, password, app },
   });
 }
 
@@ -92,7 +92,7 @@ describe('types', () => {
 
   before(async () => {
     server = await startServer();
-    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
+    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
     assert.equal(dev.response.status, 200);
     devCookie = dev.cookie;
     const client = await request(server.base, '/api/admin/users', {
@@ -101,7 +101,7 @@ describe('types', () => {
       body: { login: 'client-types', password: 'password1', type: 'client' },
     });
     assert.equal(client.response.status, 201);
-    const signedIn = await login(server.base, 'client-types', 'password1');
+    const signedIn = await login(server.base, 'client-types', 'password1', 'client');
     assert.equal(signedIn.response.status, 200);
     clientCookie = signedIn.cookie;
   });

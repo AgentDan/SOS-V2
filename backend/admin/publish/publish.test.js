@@ -99,7 +99,7 @@ describe('admin publish status', () => {
   it('returns an empty pending list for Dev', async () => {
     const auth = await request(server.base, '/api/auth/login', {
       method: 'POST',
-      body: { login: DEV_LOGIN, password: DEV_PASSWORD },
+      body: { login: DEV_LOGIN, password: DEV_PASSWORD, app: 'admin' },
     });
     assert.equal(auth.response.status, 200);
 
@@ -111,7 +111,7 @@ describe('admin publish status', () => {
   it('returns an empty pending list for Admin', async () => {
     const dev = await request(server.base, '/api/auth/login', {
       method: 'POST',
-      body: { login: DEV_LOGIN, password: DEV_PASSWORD },
+      body: { login: DEV_LOGIN, password: DEV_PASSWORD, app: 'admin' },
     });
     const created = await request(server.base, '/api/admin/users', {
       method: 'POST',
@@ -122,7 +122,7 @@ describe('admin publish status', () => {
 
     const adminAuth = await request(server.base, '/api/auth/login', {
       method: 'POST',
-      body: { login: 'plain-admin', password: 'password1' },
+      body: { login: 'plain-admin', password: 'password1', app: 'admin' },
     });
     const status = await request(server.base, '/api/admin/publish/status', { cookie: adminAuth.cookie });
     assert.equal(status.response.status, 200);
@@ -132,7 +132,7 @@ describe('admin publish status', () => {
   it('rejects Client the same way as other admin routes', async () => {
     const dev = await request(server.base, '/api/auth/login', {
       method: 'POST',
-      body: { login: DEV_LOGIN, password: DEV_PASSWORD },
+      body: { login: DEV_LOGIN, password: DEV_PASSWORD, app: 'admin' },
     });
     const created = await request(server.base, '/api/admin/users', {
       method: 'POST',
@@ -143,7 +143,7 @@ describe('admin publish status', () => {
 
     const clientAuth = await request(server.base, '/api/auth/login', {
       method: 'POST',
-      body: { login: 'plain-client', password: 'password1' },
+      body: { login: 'plain-client', password: 'password1', app: 'client' },
     });
     const status = await request(server.base, '/api/admin/publish/status', { cookie: clientAuth.cookie });
     assert.equal(status.response.status, 403);

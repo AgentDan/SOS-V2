@@ -76,7 +76,7 @@ async function request(base, pathname, { method = 'GET', body, cookie } = {}) {
 async function login(base, loginName, password) {
   return request(base, '/api/auth/login', {
     method: 'POST',
-    body: { login: loginName, password },
+    body: { login: loginName, password, app: 'admin' },
   });
 }
 
@@ -107,7 +107,7 @@ describe('dialogue', () => {
 
   before(async () => {
     server = await startServer();
-    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
+    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
     assert.equal(dev.response.status, 200);
     devCookie = dev.cookie;
   });

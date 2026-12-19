@@ -72,10 +72,10 @@ async function request(base, pathname, { method = 'GET', body, cookie } = {}) {
   return { response, data, cookie: cookieFrom(response) };
 }
 
-async function login(base, loginName, password) {
+async function login(base, loginName, password, app) {
   return request(base, '/api/auth/login', {
     method: 'POST',
-    body: { login: loginName, password },
+    body: { login: loginName, password, app },
   });
 }
 
@@ -91,7 +91,7 @@ describe('admin access and client projects', () => {
 
   before(async () => {
     server = await startServer();
-    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
+    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
     assert.equal(dev.response.status, 200);
     devCookie = dev.cookie;
 
@@ -124,11 +124,11 @@ describe('admin access and client projects', () => {
     assert.equal(clientCreated.response.status, 201);
     clientUser = clientCreated.data.user;
 
-    const adminAuth = await login(server.base, 'plain-admin', 'admin-secret-1');
+    const adminAuth = await login(server.base, 'plain-admin', 'admin-secret-1', 'admin');
     assert.equal(adminAuth.response.status, 200);
     adminCookie = adminAuth.cookie;
 
-    const clientAuth = await login(server.base, 'plain-client', 'client-secret-1');
+    const clientAuth = await login(server.base, 'plain-client', 'client-secret-1', 'client');
     assert.equal(clientAuth.response.status, 200);
     clientCookie = clientAuth.cookie;
 
@@ -313,7 +313,7 @@ describe('admin access and client projects', () => {
     const stored = list.data.users.find((user) => user.id === clientUser.id);
     assert.equal(stored.projectId, null);
 
-    const again = await login(server.base, 'plain-client', 'client-secret-1');
+    const again = await login(server.base, 'plain-client', 'client-secret-1', 'client');
     assert.equal(again.response.status, 200);
     clientCookie = again.cookie;
   });

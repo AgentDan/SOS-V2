@@ -173,10 +173,10 @@ async function request(base, pathname, { method = 'GET', body, cookie } = {}) {
   return { response, data, cookie: cookieFrom(response), text };
 }
 
-async function login(base, loginName, password) {
+async function login(base, loginName, password, app) {
   return request(base, '/api/auth/login', {
     method: 'POST',
-    body: { login: loginName, password },
+    body: { login: loginName, password, app },
   });
 }
 
@@ -239,7 +239,7 @@ describe('admin ai', { concurrency: false }, () => {
     process.env.OPENAI_BASE_URL = probe.baseUrl;
     server = await startServer();
 
-    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
+    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
     assert.equal(dev.response.status, 200);
     devCookie = dev.cookie;
 
@@ -256,10 +256,10 @@ describe('admin ai', { concurrency: false }, () => {
     });
     assert.equal(clientCreated.response.status, 201);
 
-    const adminAuth = await login(server.base, 'plain-admin', 'admin-secret-1');
+    const adminAuth = await login(server.base, 'plain-admin', 'admin-secret-1', 'admin');
     assert.equal(adminAuth.response.status, 200);
     adminCookie = adminAuth.cookie;
-    const clientAuth = await login(server.base, 'plain-client', 'client-secret-1');
+    const clientAuth = await login(server.base, 'plain-client', 'client-secret-1', 'client');
     assert.equal(clientAuth.response.status, 200);
     clientCookie = clientAuth.cookie;
   });
@@ -720,7 +720,7 @@ describe('admin ai', { concurrency: false }, () => {
       body: { login: 'try-runner', password: 'password-try-1', type: 'dev' },
     });
     assert.equal(made.response.status, 201);
-    const auth = await login(server.base, 'try-runner', 'password-try-1');
+    const auth = await login(server.base, 'try-runner', 'password-try-1', 'admin');
     assert.equal(auth.response.status, 200);
 
     for (let index = 0; index < 10; index += 1) {

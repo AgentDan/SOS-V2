@@ -80,10 +80,10 @@ async function request(base, pathname, { method = 'GET', body, cookie } = {}) {
   return { response, data, cookie: cookieFrom(response), text };
 }
 
-async function login(base, loginName, password) {
+async function login(base, loginName, password, app) {
   return request(base, '/api/auth/login', {
     method: 'POST',
-    body: { login: loginName, password },
+    body: { login: loginName, password, app },
   });
 }
 
@@ -109,7 +109,7 @@ describe('admin users api', () => {
 
   before(async () => {
     server = await startServer();
-    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
+    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
     assert.equal(dev.response.status, 200);
     devCookie = dev.cookie;
 
@@ -129,11 +129,11 @@ describe('admin users api', () => {
     assert.equal(clientCreated.response.status, 201);
     clientUser = clientCreated.data.user;
 
-    const adminAuth = await login(server.base, 'plain-admin', 'admin-secret-1');
+    const adminAuth = await login(server.base, 'plain-admin', 'admin-secret-1', 'admin');
     assert.equal(adminAuth.response.status, 200);
     adminCookie = adminAuth.cookie;
 
-    const clientAuth = await login(server.base, 'plain-client', 'client-secret-1');
+    const clientAuth = await login(server.base, 'plain-client', 'client-secret-1', 'client');
     assert.equal(clientAuth.response.status, 200);
     clientCookie = clientAuth.cookie;
 
@@ -317,7 +317,7 @@ describe('admin users api', () => {
     assert.equal(created.response.status, 201);
     const id = created.data.user.id;
 
-    const first = await login(server.base, 'session-user', 'session-secret');
+    const first = await login(server.base, 'session-user', 'session-secret', 'client');
     assert.equal(first.response.status, 200);
     const disabled = await request(server.base, `/api/admin/users/${id}`, {
       method: 'PATCH',
@@ -328,8 +328,8 @@ describe('admin users api', () => {
     const afterDisable = await request(server.base, '/api/auth/me', { cookie: first.cookie });
     assert.equal(afterDisable.response.status, 401);
 
-    const denied = await login(server.base, 'session-user', 'session-secret');
-    const wrong = await login(server.base, 'session-user', 'wrong-password');
+    const denied = await login(server.base, 'session-user', 'session-secret', 'client');
+    const wrong = await login(server.base, 'session-user', 'wrong-password', 'client');
     assert.equal(denied.response.status, 401);
     assert.deepEqual(denied.data, wrong.data);
 
@@ -340,7 +340,7 @@ describe('admin users api', () => {
     });
     assert.equal(enabled.response.status, 200);
 
-    const second = await login(server.base, 'session-user', 'session-secret');
+    const second = await login(server.base, 'session-user', 'session-secret', 'client');
     assert.equal(second.response.status, 200);
     const changed = await request(server.base, `/api/admin/users/${id}/password`, {
       method: 'POST',
@@ -352,7 +352,7 @@ describe('admin users api', () => {
     const afterPassword = await request(server.base, '/api/auth/me', { cookie: second.cookie });
     assert.equal(afterPassword.response.status, 401);
 
-    const third = await login(server.base, 'session-user', 'session-secret-2');
+    const third = await login(server.base, 'session-user', 'session-secret-2', 'client');
     assert.equal(third.response.status, 200);
     const removed = await request(server.base, `/api/admin/users/${id}`, {
       method: 'DELETE',
@@ -362,7 +362,7 @@ describe('admin users api', () => {
     const afterDelete = await request(server.base, '/api/auth/me', { cookie: third.cookie });
     assert.equal(afterDelete.response.status, 401);
 
-    const gone = await login(server.base, 'session-user', 'session-secret-2');
+    const gone = await login(server.base, 'session-user', 'session-secret-2', 'client');
     assert.equal(gone.response.status, 401);
   });
 
@@ -373,7 +373,7 @@ describe('admin users api', () => {
       type: 'dev',
     });
     assert.equal(created.response.status, 201);
-    const other = await login(server.base, 'second-dev', 'second-secret');
+    const other = await login(server.base, 'second-dev', 'second-secret', 'admin');
     assert.equal(other.response.status, 200);
 
     const disabled = await request(server.base, `/api/admin/users/${devUser.id}`, {
@@ -397,7 +397,7 @@ describe('admin users api', () => {
     });
     assert.equal(restored.response.status, 200);
 
-    const again = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
+    const again = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
     assert.equal(again.response.status, 200);
     devCookie = again.cookie;
 

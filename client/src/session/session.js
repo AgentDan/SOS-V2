@@ -12,7 +12,3 @@ export function setUser(user) {
 export function clearUser() {
   currentUser = null;
 }
-
-export function canOpenAdmin(user = currentUser) {
-  return Boolean(user && user.role === 'dev');
-}

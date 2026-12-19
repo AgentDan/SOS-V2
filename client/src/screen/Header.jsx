@@ -4,9 +4,7 @@ export function Header({
   login,
   lang,
   copy,
-  canOpenAdmin,
   onLang,
-  onOpenAdmin,
   onLogout,
 }) {
   return (
@@ -29,15 +27,6 @@ export function Header({
             </span>
           ))}
         </div>
-        {canOpenAdmin ? (
-          <button
-            type="button"
-            className="cursor-pointer rounded-[10px] bg-[#4d6b7c] px-3 py-1.5 text-[#f7fbfc]"
-            onClick={onOpenAdmin}
-          >
-            {copy.admin}
-          </button>
-        ) : null}
         <button
           type="button"
           className="cursor-pointer rounded-[10px] border border-[#c5d3dc] bg-[#e7eef3] px-3 py-1.5 text-[#2d4250]"

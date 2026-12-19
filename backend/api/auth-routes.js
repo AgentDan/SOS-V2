@@ -5,6 +5,13 @@ import { permissionsFor } from '../auth/rights.js';
 
 const LOGIN_ERROR = 'Неверный логин или пароль';
 const LOCK_ERROR = 'Слишком много неудачных попыток входа. Попробуйте позже.';
+const BAD_REQUEST = 'Некорректный запрос';
+
+function roleAllowedForApp(app, role) {
+  if (app === 'client') return role === 'client';
+  if (app === 'admin') return role === 'dev' || role === 'admin';
+  return false;
+}
 
 function clientAddress(req) {
   return req.ip || req.socket?.remoteAddress || 'unknown';
@@ -24,7 +31,13 @@ export function createAuthRoutes({
     try {
       const login = typeof req.body?.login === 'string' ? req.body.login : '';
       const password = typeof req.body?.password === 'string' ? req.body.password : '';
+      const app = req.body?.app;
       const ip = clientAddress(req);
+
+      if (app !== 'client' && app !== 'admin') {
+        res.status(400).json({ error: BAD_REQUEST });
+        return;
+      }
 
       if (guard.isLocked(ip, login)) {
         res.status(429).json({ error: LOCK_ERROR });
@@ -40,6 +53,12 @@ export function createAuthRoutes({
       }
 
       if (!user || !passwordOk || user.disabled) {
+        guard.recordFailure(ip, login);
+        res.status(401).json({ error: LOGIN_ERROR });
+        return;
+      }
+
+      if (!roleAllowedForApp(app, user.role)) {
         guard.recordFailure(ip, login);
         res.status(401).json({ error: LOGIN_ERROR });
         return;

@@ -89,10 +89,10 @@ async function request(base, pathname, { method = 'GET', body, cookie } = {}) {
   return { response, data, cookie: cookieFrom(response), setCookie: response.headers.get('set-cookie') || '' };
 }
 
-async function login(base, loginName, password) {
+async function login(base, loginName, password, app) {
   return request(base, '/api/auth/login', {
     method: 'POST',
-    body: { login: loginName, password },
+    body: { login: loginName, password, app },
   });
 }
 
@@ -125,7 +125,7 @@ describe('auth api', () => {
   });
 
   it('sets a cookie on successful login and returns login and role from me', async () => {
-    const auth = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
+    const auth = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
     assert.equal(auth.response.status, 200);
     assert.ok(auth.cookie);
     assert.match(auth.setCookie, /HttpOnly/i);
@@ -142,8 +142,8 @@ describe('auth api', () => {
   });
 
   it('returns the same 401 for a wrong password and an unknown login', async () => {
-    const wrong = await login(server.base, DEV_LOGIN, 'definitely-wrong');
-    const missing = await login(server.base, 'nobody-here', 'definitely-wrong');
+    const wrong = await login(server.base, DEV_LOGIN, 'definitely-wrong', 'admin');
+    const missing = await login(server.base, 'nobody-here', 'definitely-wrong', 'admin');
     assert.equal(wrong.response.status, 401);
     assert.equal(missing.response.status, 401);
     assert.deepEqual(wrong.data, missing.data);
@@ -151,7 +151,7 @@ describe('auth api', () => {
   });
 
   it('does not allow a disabled user to log in', async () => {
-    const auth = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
+    const auth = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
     const created = await request(server.base, '/api/admin/users', {
       method: 'POST',
       cookie: auth.cookie,
@@ -166,7 +166,7 @@ describe('auth api', () => {
     });
     assert.equal(patched.response.status, 200);
 
-    const denied = await login(server.base, 'disabled-user', 'password1');
+    const denied = await login(server.base, 'disabled-user', 'password1', 'client');
     assert.equal(denied.response.status, 401);
     assert.equal(denied.data.error, 'Неверный логин или пароль');
   });
@@ -209,10 +209,10 @@ describe('login lock and sessions', () => {
     try {
       let last;
       for (let i = 0; i < config.auth.maxFailures; i += 1) {
-        last = await login(server.base, DEV_LOGIN, 'wrong-password');
+        last = await login(server.base, DEV_LOGIN, 'wrong-password', 'admin');
         assert.equal(last.response.status, 401);
       }
-      const locked = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
+      const locked = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
       assert.equal(locked.response.status, 429);
       assert.ok(locked.data.error);
     } finally {
@@ -224,7 +224,7 @@ describe('login lock and sessions', () => {
     const sessionDir = await makeTempDir();
     const server = await startServer({ sessionDir, keepDir: true });
     try {
-      const auth = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
+      const auth = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
       assert.equal(auth.response.status, 200);
       assert.ok(auth.cookie);
 
@@ -248,5 +248,154 @@ describe('login lock and sessions', () => {
       await server.close();
       await fs.promises.rm(sessionDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('login app and role', () => {
+  let server;
+  let clientLogin;
+  let adminLogin;
+
+  before(async () => {
+    server = await startServer();
+    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
+    assert.equal(dev.response.status, 200);
+
+    const project = await request(server.base, '/api/admin/projects', {
+      method: 'POST',
+      cookie: dev.cookie,
+      body: { name: 'Dialog studio' },
+    });
+    assert.equal(project.response.status, 201);
+
+    clientLogin = 'role-client';
+    const clientCreated = await request(server.base, '/api/admin/users', {
+      method: 'POST',
+      cookie: dev.cookie,
+      body: {
+        login: clientLogin,
+        password: 'password1',
+        role: 'client',
+        projectId: project.data.project.id,
+      },
+    });
+    assert.equal(clientCreated.response.status, 201);
+
+    adminLogin = 'role-admin';
+    const adminCreated = await request(server.base, '/api/admin/users', {
+      method: 'POST',
+      cookie: dev.cookie,
+      body: { login: adminLogin, password: 'password1', role: 'admin' },
+    });
+    assert.equal(adminCreated.response.status, 201);
+  });
+
+  after(async () => {
+    if (server) await server.close();
+  });
+
+  it('rejects a missing or unknown app with 400 and does not set a cookie', async () => {
+    const missing = await request(server.base, '/api/auth/login', {
+      method: 'POST',
+      body: { login: DEV_LOGIN, password: DEV_PASSWORD },
+    });
+    const other = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'other');
+    assert.equal(missing.response.status, 400);
+    assert.deepEqual(missing.data, { error: 'Некорректный запрос' });
+    assert.equal(missing.cookie, '');
+    assert.equal(other.response.status, 400);
+    assert.deepEqual(other.data, { error: 'Некорректный запрос' });
+    assert.equal(other.cookie, '');
+  });
+
+  it('lets each role sign in only to its own app', async () => {
+    const clientOk = await login(server.base, clientLogin, 'password1', 'client');
+    const devOk = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
+    const adminOk = await login(server.base, adminLogin, 'password1', 'admin');
+    assert.equal(clientOk.response.status, 200);
+    assert.equal(devOk.response.status, 200);
+    assert.equal(adminOk.response.status, 200);
+    assert.ok(clientOk.cookie);
+    assert.ok(devOk.cookie);
+    assert.ok(adminOk.cookie);
+  });
+
+  it('treats a wrong role like a wrong password and sets no cookie', async () => {
+    const wrongPassword = await login(server.base, clientLogin, 'definitely-wrong', 'client');
+    const clientAsAdmin = await login(server.base, clientLogin, 'password1', 'admin');
+    const devAsClient = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'client');
+    const adminAsClient = await login(server.base, adminLogin, 'password1', 'client');
+
+    assert.equal(wrongPassword.response.status, 401);
+    assert.equal(clientAsAdmin.response.status, 401);
+    assert.equal(devAsClient.response.status, 401);
+    assert.equal(adminAsClient.response.status, 401);
+    assert.deepEqual(clientAsAdmin.data, wrongPassword.data);
+    assert.deepEqual(devAsClient.data, wrongPassword.data);
+    assert.deepEqual(adminAsClient.data, wrongPassword.data);
+    assert.equal(clientAsAdmin.data.error, 'Неверный логин или пароль');
+    assert.equal(clientAsAdmin.cookie, '');
+    assert.equal(devAsClient.cookie, '');
+    assert.equal(adminAsClient.cookie, '');
+    assert.equal(clientAsAdmin.setCookie.includes('sos_session='), false);
+    assert.equal(devAsClient.setCookie.includes('sos_session='), false);
+    assert.equal(adminAsClient.setCookie.includes('sos_session='), false);
+  });
+
+  it('does not update lastLoginAt when the role does not match the app', async () => {
+    const signedIn = await login(server.base, clientLogin, 'password1', 'client');
+    assert.equal(signedIn.response.status, 200);
+    const listed = await request(server.base, '/api/admin/users', {
+      cookie: (await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin')).cookie,
+    });
+    const before = listed.data.users.find((user) => user.login === clientLogin);
+    assert.ok(before.lastLoginAt);
+
+    const denied = await login(server.base, clientLogin, 'password1', 'admin');
+    assert.equal(denied.response.status, 401);
+
+    const listedAgain = await request(server.base, '/api/admin/users', {
+      cookie: (await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin')).cookie,
+    });
+    const afterUser = listedAgain.data.users.find((user) => user.login === clientLogin);
+    assert.equal(afterUser.lastLoginAt, before.lastLoginAt);
+  });
+
+  it('counts a wrong-role attempt toward the lock like a wrong password', async () => {
+    const isolated = await startServer();
+    try {
+      const dev = await login(isolated.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
+      const created = await request(isolated.base, '/api/admin/users', {
+        method: 'POST',
+        cookie: dev.cookie,
+        body: { login: 'lock-client', password: 'password1', role: 'client' },
+      });
+      assert.equal(created.response.status, 201);
+
+      let last;
+      for (let i = 0; i < config.auth.maxFailures; i += 1) {
+        last = await login(isolated.base, 'lock-client', 'password1', 'admin');
+        assert.equal(last.response.status, 401);
+        assert.equal(last.data.error, 'Неверный логин или пароль');
+      }
+      const locked = await login(isolated.base, 'lock-client', 'password1', 'client');
+      assert.equal(locked.response.status, 429);
+      assert.ok(locked.data.error);
+    } finally {
+      await isolated.close();
+    }
+  });
+
+  it('allows /api/dialog/start for a client session and forbids a dev session', async () => {
+    const clientAuth = await login(server.base, clientLogin, 'password1', 'client');
+    assert.equal(clientAuth.response.status, 200);
+    const started = await request(server.base, '/api/dialog/start', { cookie: clientAuth.cookie });
+    assert.equal(started.response.status, 200);
+
+    const devAuth = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
+    assert.equal(devAuth.response.status, 200);
+    const denied = await request(server.base, '/api/dialog/start', { cookie: devAuth.cookie });
+    assert.equal(denied.response.status, 403);
+    assert.deepEqual(denied.data, { error: 'Недостаточно прав' });
   });
 });

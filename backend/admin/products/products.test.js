@@ -106,10 +106,10 @@ async function request(base, pathname, { method = 'GET', body, cookie, raw = fal
   return { response, data, cookie: cookieFrom(response) };
 }
 
-async function login(base, loginName, password) {
+async function login(base, loginName, password, app) {
   return request(base, '/api/auth/login', {
     method: 'POST',
-    body: { login: loginName, password },
+    body: { login: loginName, password, app },
   });
 }
 
@@ -166,7 +166,7 @@ describe('products', () => {
 
   before(async () => {
     server = await startServer();
-    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
+    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
     assert.equal(dev.response.status, 200);
     devCookie = dev.cookie;
     const client = await request(server.base, '/api/admin/users', {
@@ -175,7 +175,7 @@ describe('products', () => {
       body: { login: 'client-products', password: 'password1', type: 'client' },
     });
     assert.equal(client.response.status, 201);
-    const signedIn = await login(server.base, 'client-products', 'password1');
+    const signedIn = await login(server.base, 'client-products', 'password1', 'client');
     assert.equal(signedIn.response.status, 200);
     clientCookie = signedIn.cookie;
   });
@@ -635,7 +635,7 @@ describe('products without storage', () => {
   it('creates and updates products from model cards when storage is not configured', async () => {
     const server = await startServer(createStorage({}));
     try {
-      const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD);
+      const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
       assert.equal(dev.response.status, 200);
       const project = await request(server.base, '/api/admin/projects', {
         method: 'POST',
@@ -796,7 +796,7 @@ describe('product type migration', () => {
     try {
       assert.ok(firstLogs.some((line) => line === 'SOS: migrated 2 product(s) to typeId; created 1 type(s)'));
       assert.ok(firstLogs.some((line) => line === 'SOS: skipped 1 product(s) with neither typeId nor type'));
-      const dev = await login(first.base, DEV_LOGIN, DEV_PASSWORD);
+      const dev = await login(first.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
       assert.equal(dev.response.status, 200);
       const listed = await request(first.base, productsPath(projectId), { cookie: dev.cookie });
       assert.equal(listed.response.status, 200);

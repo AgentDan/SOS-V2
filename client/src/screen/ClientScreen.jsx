@@ -8,7 +8,7 @@ import { InputBar } from './InputBar.jsx';
 import { ReplyWindow } from './ReplyWindow.jsx';
 import { createSpeechSession, isVoiceSupported, mergeTranscript } from './voice.js';
 
-export function ClientScreen({ user, canOpenAdmin, onOpenAdmin, onLogout }) {
+export function ClientScreen({ user, onLogout }) {
   const [lang, setLang] = useState(getInitialLang);
   const [question, setQuestion] = useState(null);
   const [reply, setReply] = useState('');
@@ -126,9 +126,7 @@ export function ClientScreen({ user, canOpenAdmin, onOpenAdmin, onLogout }) {
         login={user.login}
         lang={lang}
         copy={copy}
-        canOpenAdmin={canOpenAdmin}
         onLang={changeLang}
-        onOpenAdmin={onOpenAdmin}
         onLogout={onLogout}
       />
       <ReplyWindow copy={copy} reply={reply} error={voiceError} />
