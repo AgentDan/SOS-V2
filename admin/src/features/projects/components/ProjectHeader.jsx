@@ -1,5 +1,6 @@
 import { Button } from '../../../shared/ui/Button.jsx';
 import { Field } from '../../../shared/ui/Field.jsx';
+import { FrameBand } from '../../../shared/ui/FrameBand.jsx';
 import { TextInput } from '../../../shared/ui/TextInput.jsx';
 import { ProjectSwitcher } from './ProjectSwitcher.jsx';
 
@@ -22,7 +23,7 @@ export function ProjectHeader({
   onDelete,
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-card bg-charcoal px-4 py-3.5 text-white">
+    <FrameBand>
       <div className="relative min-w-0">
         <p className="m-0 text-cap font-semibold tracking-[0.08em] text-rail-muted uppercase">Project</p>
         {renaming ? (
@@ -91,6 +92,6 @@ export function ProjectHeader({
           Delete
         </Button>
       </div>
-    </div>
+    </FrameBand>
   );
 }

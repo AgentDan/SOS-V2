@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
+import { FrameBand } from '../../../shared/ui/FrameBand.jsx';
+import { FrameBody } from '../../../shared/ui/FrameBody.jsx';
+import { Sheet } from '../../../shared/ui/Sheet.jsx';
 import { getUser, setUser } from '../../../shared/lib/session.js';
 import { useUsers } from '../hooks.js';
 import { deleteBlock, generatePassword, userType } from '../model.js';
@@ -220,11 +223,17 @@ export function UsersPage() {
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
-        <p className="mt-2 max-w-3xl text-muted">
-          Register people, change their type or password, disable or delete them. Three types: Dev, Admin, Client.
-          Nobody enters without logging in.
-        </p>
+      <FrameBand>
+        <div className="min-w-0">
+          <p className="m-0 text-cap font-semibold tracking-[0.08em] text-rail-muted uppercase">Users</p>
+          {loading ? null : (
+            <p className="m-0 font-display text-xl font-semibold text-white">{users.length} users</p>
+          )}
+          <p className="m-0 mt-0.5 max-w-3xl text-ui text-rail-muted">
+            Register people, change their type or password, disable or delete them. Three types: Dev, Admin, Client.
+            Nobody enters without logging in.
+          </p>
+        </div>
         <Button
           onClick={() => {
             setMode('new');
@@ -237,42 +246,46 @@ export function UsersPage() {
         >
           + New user
         </Button>
-      </div>
-      <p className="sr-only" role="status">
-        {notice}
-      </p>
-      {notice ? (
-        <p className="mb-3 text-sm text-ok" role="status">
-          {notice}
-        </p>
-      ) : null}
-      {error ? (
-        <div className="mb-3 flex items-center justify-between gap-3 rounded-ctl bg-danger-soft px-3.5 py-3 text-danger" role="alert">
-          <p className="m-0">{error}</p>
-          <Button kind="secondary" onClick={() => load()}>
-            Try again
-          </Button>
-        </div>
-      ) : null}
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <UsersList
-          users={users}
-          query={query}
-          filter={filter}
-          selectedId={selectedId}
-          actor={actor}
-          loading={loading}
-          projects={projects}
-          onQuery={setQuery}
-          onFilter={setFilter}
-          onClear={() => {
-            setQuery('');
-            setFilter('all');
-          }}
-          onOpen={openEdit}
-        />
-        {loading ? null : panel}
-      </div>
+      </FrameBand>
+      <FrameBody>
+        <Sheet>
+          <p className="sr-only" role="status">
+            {notice}
+          </p>
+          {notice ? (
+            <p className="mb-3 text-sm text-ok" role="status">
+              {notice}
+            </p>
+          ) : null}
+          {error ? (
+            <div className="mb-3 flex items-center justify-between gap-3 rounded-ctl bg-danger-soft px-3.5 py-3 text-danger" role="alert">
+              <p className="m-0">{error}</p>
+              <Button kind="secondary" onClick={() => load()}>
+                Try again
+              </Button>
+            </div>
+          ) : null}
+          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+            <UsersList
+              users={users}
+              query={query}
+              filter={filter}
+              selectedId={selectedId}
+              actor={actor}
+              loading={loading}
+              projects={projects}
+              onQuery={setQuery}
+              onFilter={setFilter}
+              onClear={() => {
+                setQuery('');
+                setFilter('all');
+              }}
+              onOpen={openEdit}
+            />
+            {loading ? null : panel}
+          </div>
+        </Sheet>
+      </FrameBody>
       {dialog === 'delete' && selectedUser ? (
         <DeleteUserDialog user={selectedUser} typed={confirmText} error={dialogError} onTyped={setConfirmText} onConfirm={confirmDelete} onClose={closeDialog} />
       ) : null}

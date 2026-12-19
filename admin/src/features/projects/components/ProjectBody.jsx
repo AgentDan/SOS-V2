@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
 import { Card } from '../../../shared/ui/Card.jsx';
+import { FrameBody } from '../../../shared/ui/FrameBody.jsx';
+import { Sheet } from '../../../shared/ui/Sheet.jsx';
 import { CatalogTabs } from './CatalogTabs.jsx';
 import { TypesPanel } from './TypesPanel.jsx';
 import { ProductsSection } from './ProductsSection.jsx';
@@ -89,9 +91,9 @@ export function ProjectBody({
           onDelete={onDelete}
         />
       </div>
-      <div className="rounded-b-card bg-sand px-4 pt-3.5 pb-4">
+      <FrameBody>
         <ProjectTabs mainTab={mainTab} onSelect={onMainTab} />
-        <div className={`rounded-card rounded-tl-none border border-line bg-white px-5 pb-5 ${mainTab === 'catalog' ? '' : 'pt-5'}`}>
+        <Sheet attached tabsInside={mainTab === 'catalog'}>
           {mainTab === 'catalog' ? (
             <>
               <CatalogTabs counts={project.counts} section={section} onSelect={onSection} />
@@ -117,8 +119,8 @@ export function ProjectBody({
           ) : (
             <p className="mt-4 text-muted">Not built yet</p>
           )}
-        </div>
-      </div>
+        </Sheet>
+      </FrameBody>
     </>
   );
 }

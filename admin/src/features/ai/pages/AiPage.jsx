@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
+import { FrameBand } from '../../../shared/ui/FrameBand.jsx';
+import { FrameBody } from '../../../shared/ui/FrameBody.jsx';
+import { Sheet } from '../../../shared/ui/Sheet.jsx';
 import { ConnectionCard } from '../components/ConnectionCard.jsx';
 import { ThresholdsCard } from '../components/ThresholdsCard.jsx';
 import { TryCard } from '../components/TryCard.jsx';
@@ -151,84 +154,98 @@ export function AiPage() {
     }
   }
 
-  if (loading) {
-    return (
-      <p className="text-ui text-muted" role="status">
-        Loading…
-      </p>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-ctl bg-danger-soft px-3.5 py-3 text-danger" role="alert">
-        <p className="m-0">{error}</p>
-        <Button kind="secondary" onClick={load}>
-          Try again
-        </Button>
-      </div>
-    );
-  }
-
   return (
-    <div className="grid max-w-3xl gap-4">
-      <ConnectionCard
-        keyConfigured={keyConfigured}
-        model={model}
-        modelError={modelError}
-        enabled={enabled}
-        enabledError={enabledError}
-        saving={saving}
-        checking={checking}
-        checkResult={checkResult}
-        onModel={(value) => {
-          setModel(value);
-          setModelError('');
-        }}
-        onSave={saveModel}
-        onToggle={toggleEnabled}
-        onCheck={checkConnection}
-      />
-      <ThresholdsCard
-        high={high}
-        medium={medium}
-        wait={wait}
-        errors={thresholdErrors}
-        saving={savingThresholds}
-        onHigh={(value) => {
-          setHigh(value);
-          setThresholdErrors(emptyThresholdErrors);
-        }}
-        onMedium={(value) => {
-          setMedium(value);
-          setThresholdErrors(emptyThresholdErrors);
-        }}
-        onWait={(value) => {
-          setWait(value);
-          setThresholdErrors(emptyThresholdErrors);
-        }}
-        onSave={saveThresholds}
-      />
-      <TryCard
-        phrase={phrase}
-        options={options}
-        phraseError={phraseFieldError}
-        optionsError={optionsFieldError}
-        canTry={keyConfigured && Boolean(savedModel)}
-        trying={trying}
-        result={tryResult}
-        high={appliedHigh}
-        medium={appliedMedium}
-        onPhrase={(value) => {
-          setPhrase(value);
-          setPhraseFieldError('');
-        }}
-        onOptions={(value) => {
-          setOptions(value);
-          setOptionsFieldError('');
-        }}
-        onTry={tryPhrase}
-      />
+    <div>
+      <FrameBand>
+        <div className="min-w-0">
+          <p className="m-0 text-cap font-semibold tracking-[0.08em] text-rail-muted uppercase">AI</p>
+          {loading ? null : (
+            <>
+              <p className="m-0 font-display text-xl font-semibold text-white">{model ? model : 'No model yet'}</p>
+              <p className="m-0 mt-0.5 text-cap text-rail-muted">
+                {enabled ? 'Enabled' : 'Disabled'}
+                {keyConfigured ? '' : ' · Key not set'}
+              </p>
+            </>
+          )}
+        </div>
+      </FrameBand>
+      <FrameBody>
+        <Sheet>
+          {loading ? (
+            <p className="text-ui text-muted" role="status">
+              Loading…
+            </p>
+          ) : error ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-ctl bg-danger-soft px-3.5 py-3 text-danger" role="alert">
+              <p className="m-0">{error}</p>
+              <Button kind="secondary" onClick={load}>
+                Try again
+              </Button>
+            </div>
+          ) : (
+            <div className="grid max-w-3xl gap-4">
+              <ConnectionCard
+                keyConfigured={keyConfigured}
+                model={model}
+                modelError={modelError}
+                enabled={enabled}
+                enabledError={enabledError}
+                saving={saving}
+                checking={checking}
+                checkResult={checkResult}
+                onModel={(value) => {
+                  setModel(value);
+                  setModelError('');
+                }}
+                onSave={saveModel}
+                onToggle={toggleEnabled}
+                onCheck={checkConnection}
+              />
+              <ThresholdsCard
+                high={high}
+                medium={medium}
+                wait={wait}
+                errors={thresholdErrors}
+                saving={savingThresholds}
+                onHigh={(value) => {
+                  setHigh(value);
+                  setThresholdErrors(emptyThresholdErrors);
+                }}
+                onMedium={(value) => {
+                  setMedium(value);
+                  setThresholdErrors(emptyThresholdErrors);
+                }}
+                onWait={(value) => {
+                  setWait(value);
+                  setThresholdErrors(emptyThresholdErrors);
+                }}
+                onSave={saveThresholds}
+              />
+              <TryCard
+                phrase={phrase}
+                options={options}
+                phraseError={phraseFieldError}
+                optionsError={optionsFieldError}
+                canTry={keyConfigured && Boolean(savedModel)}
+                trying={trying}
+                result={tryResult}
+                high={appliedHigh}
+                medium={appliedMedium}
+                onPhrase={(value) => {
+                  setPhrase(value);
+                  setPhraseFieldError('');
+                }}
+                onOptions={(value) => {
+                  setOptions(value);
+                  setOptionsFieldError('');
+                }}
+                onTry={tryPhrase}
+              />
+            </div>
+          )}
+        </Sheet>
+      </FrameBody>
     </div>
   );
 }
