@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { setUnauthorizedHandler } from '../shared/api/client.js';
-import { canOpenAdmin, clearUser, getUser, setUser } from '../shared/lib/session.js';
+import { clearUser, getUser, setUser } from '../shared/lib/session.js';
 import { resolveAdminScreen, SECTION_DENIED_MESSAGE } from './auth/access.js';
 import { AuthProvider } from './auth/AuthProvider.js';
 import { RequireAuth } from './auth/RequireAuth.js';
 import { RequireRole } from './auth/RequireRole.js';
 import { AppShell } from './layout/AppShell.jsx';
 import { sectionById } from './sections.js';
-import { loadDenied, loadLogin, loadSection, loadSectionIcons } from './router.js';
+import { loadDenied, loadSection, loadSectionIcons } from './router.js';
 
 function replaceHash(next) {
   if (location.hash !== next) {
@@ -15,12 +15,15 @@ function replaceHash(next) {
   }
 }
 
+function goToClientSignIn() {
+  location.replace('/');
+}
+
 export function App() {
   const auth = AuthProvider();
   const [user, setUserState] = useState(() => getUser());
   const [hash, setHash] = useState(() => location.hash);
   const [ready, setReady] = useState(false);
-  const [loginMessage, setLoginMessage] = useState('');
   const [pageModule, setPageModule] = useState(null);
   const [icons, setIcons] = useState({});
 
@@ -30,9 +33,7 @@ export function App() {
     setUnauthorizedHandler(() => {
       clearUser();
       setUserState(null);
-      setLoginMessage('Sign in is required.');
-      replaceHash('#/login');
-      setHash('#/login');
+      goToClientSignIn();
     });
     auth
       .loadCurrentUser()
@@ -49,33 +50,30 @@ export function App() {
   }, []);
 
   const view = resolveAdminScreen(user, hash);
-  const needsLogin = !ready || view.screen === 'login' || !RequireAuth(user);
-  const denied = ready && !needsLogin && view.screen === 'denied';
+  const needsSignIn = !ready || view.screen === 'signin' || !RequireAuth(user);
+  const denied = ready && !needsSignIn && view.screen === 'denied';
   const sectionDenied =
     ready &&
-    !needsLogin &&
+    !needsSignIn &&
     !denied &&
     (view.screen === 'section-denied' || !RequireRole(user, view.page === 'denied' ? null : view.page));
 
   useEffect(() => {
     const root = document.querySelector('#app');
     if (!root) return;
-    if (!ready) root.className = 'app-login';
-    else if (needsLogin) root.className = 'app-login';
+    if (!ready || needsSignIn) root.className = '';
     else if (denied) root.className = 'app-denied';
     else root.className = 'app-admin';
-  }, [ready, needsLogin, denied, sectionDenied]);
+  }, [ready, needsSignIn, denied, sectionDenied]);
 
   useEffect(() => {
-    if (!ready || needsLogin) {
-      if (ready && user) {
+    if (!ready) return;
+    if (needsSignIn) {
+      if (user) {
         clearUser();
         setUserState(null);
       }
-      if (ready && location.hash && location.hash !== '#/login') {
-        replaceHash('#/login');
-        setHash('#/login');
-      }
+      goToClientSignIn();
       return;
     }
     if (denied || sectionDenied) return;
@@ -96,10 +94,10 @@ export function App() {
       replaceHash('#/home');
       setHash('#/home');
     }
-  }, [ready, needsLogin, denied, sectionDenied, view.page, hash, user]);
+  }, [ready, needsSignIn, denied, sectionDenied, view.page, hash, user]);
 
   useEffect(() => {
-    if (!ready || needsLogin || denied) {
+    if (!ready || needsSignIn || denied) {
       setPageModule(null);
       return undefined;
     }
@@ -118,39 +116,15 @@ export function App() {
     return () => {
       alive = false;
     };
-  }, [ready, needsLogin, denied, sectionDenied, view.page]);
+  }, [ready, needsSignIn, denied, sectionDenied, view.page]);
 
   async function logout() {
     await auth.logout();
     setUserState(null);
-    setLoginMessage('');
-    replaceHash('#/login');
-    setHash('#/login');
+    goToClientSignIn();
   }
 
-  if (!ready) return null;
-
-  if (needsLogin) {
-    const LoginPage = pageModule?.page?.LoginPage;
-    return (
-      <LoginGate
-        message={loginMessage}
-        onSuccess={async (next) => {
-          const me = canOpenAdmin(next) ? await auth.loadCurrentUser() : next;
-          setUser(me);
-          setUserState(me);
-          setLoginMessage('');
-          if (canOpenAdmin(me)) {
-            replaceHash('#/home');
-            setHash('#/home');
-          } else {
-            setHash(location.hash);
-          }
-          return me;
-        }}
-      />
-    );
-  }
+  if (!ready || needsSignIn) return null;
 
   if (denied) {
     return <DeniedGate onLogout={logout} />;
@@ -174,21 +148,6 @@ export function App() {
       <Page />
     </AppShell>
   );
-}
-
-function LoginGate({ message, onSuccess }) {
-  const [Page, setPage] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    loadLogin().then((loaded) => {
-      if (alive) setPage(() => loaded.page.LoginPage);
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
-  if (!Page) return null;
-  return <Page message={message} onSuccess={onSuccess} />;
 }
 
 function DeniedGate({ onLogout }) {

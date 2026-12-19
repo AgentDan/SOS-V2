@@ -8,14 +8,12 @@ export { canOpenAdmin };
 export const SECTION_DENIED_MESSAGE = 'You do not have access to this section';
 
 export function pageFromHash(hash = '') {
-  const value = String(hash || '').replace(/^#/, '');
-  if (value === '/login' || value === 'login') return 'login';
   return sectionFromHash(hash).id;
 }
 
 export function resolveAdminScreen(user, hash = '') {
   if (!user) {
-    return { screen: 'login', page: 'login' };
+    return { screen: 'signin', page: 'signin' };
   }
   if (!canOpenAdmin(user)) {
     return {
@@ -36,7 +34,7 @@ export function resolveAdminScreen(user, hash = '') {
   if (page === 'catalog') {
     return { screen: 'catalog', page: 'catalog' };
   }
-  if (page !== 'home' && page !== 'login') {
+  if (page !== 'home') {
     return { screen: page, page };
   }
   return { screen: 'home', page: 'home' };
