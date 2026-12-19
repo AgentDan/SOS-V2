@@ -2,6 +2,7 @@ import { Button } from '../../../shared/ui/Button.jsx';
 import { Field } from '../../../shared/ui/Field.jsx';
 import { FrameBand } from '../../../shared/ui/FrameBand.jsx';
 import { TextInput } from '../../../shared/ui/TextInput.jsx';
+import { ProjectActionsMenu } from './ProjectActionsMenu.jsx';
 import { ProjectSwitcher } from './ProjectSwitcher.jsx';
 
 export function ProjectHeader({
@@ -12,6 +13,7 @@ export function ProjectHeader({
   renameError,
   switcherOpen,
   switcherQuery,
+  switcherRef,
   onToggleSwitcher,
   onSwitcherQuery,
   onSwitch,
@@ -28,7 +30,7 @@ export function ProjectHeader({
 }) {
   return (
     <FrameBand>
-      <div className="relative min-w-0">
+      <div ref={switcherRef} className="relative min-w-0">
         <p className="m-0 text-cap font-semibold tracking-[0.08em] text-rail-muted uppercase">Project</p>
         {renaming ? (
           <>
@@ -85,23 +87,16 @@ export function ProjectHeader({
           />
         ) : null}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={onNew}>
-          + New project
-        </Button>
-        <Button kind="secondary" onDark disabled={loadingProject} onClick={onLoad}>
-          {loadingProject ? 'Loading…' : 'Load project'}
-        </Button>
-        <Button kind="secondary" onDark disabled={exporting} onClick={onExport}>
-          {exporting ? 'Exporting…' : 'Export project'}
-        </Button>
-        <Button kind="secondary" onDark onClick={onRename}>
-          Rename
-        </Button>
-        <Button kind="danger" onDark onClick={onDelete}>
-          Delete
-        </Button>
-      </div>
+      <ProjectActionsMenu
+        renaming={renaming}
+        loadingProject={loadingProject}
+        exporting={exporting}
+        onNew={onNew}
+        onLoad={onLoad}
+        onExport={onExport}
+        onRename={onRename}
+        onDelete={onDelete}
+      />
     </FrameBand>
   );
 }

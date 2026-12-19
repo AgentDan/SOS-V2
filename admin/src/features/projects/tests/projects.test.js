@@ -82,7 +82,7 @@ describe('project file names', () => {
 });
 
 describe('project header actions', () => {
-  it('shows Load project and Export project', () => {
+  it('shows the project actions menu button', () => {
     const html = renderToStaticMarkup(createElement(ProjectHeader, {
       project: { id: 'office-desks', name: 'Office Desks', changedLabel: 'Created' },
       projects,
@@ -103,7 +103,7 @@ describe('project header actions', () => {
       onRename() {},
       onDelete() {},
     }));
-    assert.match(html, /Load project/);
-    assert.match(html, /Export project/);
+    assert.match(html, /aria-label="Project actions"/);
+    assert.match(html, /aria-haspopup="menu"/);
   });
 });

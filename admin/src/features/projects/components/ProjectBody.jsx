@@ -89,7 +89,7 @@ export function ProjectBody({
           {actionError}
         </div>
       ) : null}
-      <div ref={switcherRef} className="relative z-20">
+      <div className="relative z-20">
         <ProjectHeader
           project={project}
           projects={projects}
@@ -98,6 +98,7 @@ export function ProjectBody({
           renameError={renameError}
           switcherOpen={switcherOpen}
           switcherQuery={switcherQuery}
+          switcherRef={switcherRef}
           loadingProject={loadingProject}
           exporting={exporting}
           onToggleSwitcher={onToggleSwitcher}
