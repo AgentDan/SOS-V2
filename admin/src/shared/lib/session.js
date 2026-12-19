@@ -5,7 +5,13 @@ export function getUser() {
 }
 
 export function setUser(user) {
-  currentUser = user ? { login: user.login, role: user.role } : null;
+  currentUser = user
+    ? {
+        login: user.login,
+        role: user.role,
+        permissions: Array.isArray(user.permissions) ? [...user.permissions] : [],
+      }
+    : null;
   return currentUser;
 }
 

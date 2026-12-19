@@ -8,6 +8,8 @@ import {
   generatePassword,
 } from './model.js';
 
+const staffPermissions = ['projects', 'users', 'ai'];
+
 const users = [
   { id: '1', login: 'danil', type: 'dev', active: true },
   { id: '2', login: 'anna', type: 'admin', active: true },
@@ -17,7 +19,7 @@ const users = [
 
 describe('users permission mirror', () => {
   it('lets a Dev disable and delete other accounts, but not their own', () => {
-    const actor = { login: 'danil', role: 'dev' };
+    const actor = { login: 'danil', role: 'dev', permissions: staffPermissions };
     assert.equal(disableBlock(actor, users[2], users).blocked, false);
     assert.equal(deleteBlock(actor, users[2], users).blocked, false);
     assert.equal(disableBlock(actor, users[0], users).blocked, true);
@@ -31,22 +33,22 @@ describe('users permission mirror', () => {
       { id: '4', login: 'other-dev', type: 'dev', active: false },
       { id: '2', login: 'anna', type: 'admin', active: true },
     ];
-    const actor = { login: 'anna', role: 'dev' };
+    const actor = { login: 'anna', role: 'dev', permissions: staffPermissions };
     const last = onlyOneDev[0];
     assert.equal(disableBlock(actor, last, onlyOneDev).blocked, true);
     assert.equal(deleteBlock(actor, last, onlyOneDev).blocked, true);
     assert.match(deleteBlock(actor, last, onlyOneDev).reason, /last active Dev/);
   });
 
-  it('lets anyone with users:manage create Dev, Admin and Client accounts', () => {
-    const actor = { login: 'anna', role: 'admin' };
+  it('lets anyone with users create Dev, Admin and Client accounts', () => {
+    const actor = { login: 'anna', role: 'admin', permissions: staffPermissions };
     assert.equal(disableBlock(actor, users[0], users).blocked, false);
     assert.equal(deleteBlock(actor, users[0], users).blocked, false);
     assert.equal(disableBlock(actor, users[2], users).blocked, false);
     assert.equal(deleteBlock(actor, users[2], users).blocked, false);
     assert.deepEqual(creatableTypes(actor), ['dev', 'admin', 'client']);
-    assert.deepEqual(creatableTypes({ login: 'danil', role: 'dev' }), ['dev', 'admin', 'client']);
-    assert.deepEqual(creatableTypes({ login: 'shop-01', role: 'client' }), []);
+    assert.deepEqual(creatableTypes({ login: 'danil', role: 'dev', permissions: staffPermissions }), ['dev', 'admin', 'client']);
+    assert.deepEqual(creatableTypes({ login: 'shop-01', role: 'client', permissions: [] }), []);
   });
 });
 

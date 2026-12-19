@@ -94,7 +94,7 @@ async function resolveProjectId(projects, type, raw) {
 
 export function createUsersRoutes({ users, projects, sessions, authConfig, requirePermission }) {
   const router = Router();
-  router.use(requirePermission('users:manage'));
+  router.use(requirePermission('users'));
 
   router.get('/users', async (_req, res, next) => {
     try {

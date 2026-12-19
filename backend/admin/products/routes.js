@@ -75,7 +75,7 @@ function fileNameFromQuery(filename) {
 export function createProductsRoutes({ projects, products, requirePermission }) {
   const router = Router();
   const projectProducts = Router({ mergeParams: true });
-  projectProducts.use(requirePermission('catalog:manage'));
+  projectProducts.use(requirePermission('projects'));
 
   projectProducts.use(async (req, res, next) => {
     try {

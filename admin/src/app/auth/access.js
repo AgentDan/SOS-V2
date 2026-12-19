@@ -1,9 +1,11 @@
 import { canOpenAdmin } from '../../shared/lib/session.js';
-import { sectionFromHash } from '../sections.js';
+import { sectionById, sectionFromHash, userHasSectionAccess } from '../sections.js';
 import { CLIENT_DENIED_MESSAGE } from '../../features/_legacy/index.js';
 
 export { CLIENT_DENIED_MESSAGE };
 export { canOpenAdmin };
+
+export const SECTION_DENIED_MESSAGE = 'You do not have access to this section';
 
 export function pageFromHash(hash = '') {
   const value = String(hash || '').replace(/^#/, '');
@@ -23,6 +25,14 @@ export function resolveAdminScreen(user, hash = '') {
     };
   }
   const page = pageFromHash(hash);
+  const section = sectionById(page);
+  if (section && !userHasSectionAccess(user, section)) {
+    return {
+      screen: 'section-denied',
+      page,
+      message: SECTION_DENIED_MESSAGE,
+    };
+  }
   if (page === 'catalog') {
     return { screen: 'catalog', page: 'catalog' };
   }

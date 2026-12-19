@@ -1,28 +1,7 @@
 export const USER_TYPES = ['dev', 'admin', 'client'];
 
-// Mirror of backend/auth/rights.js. Dev and Admin are equal for now; split here later.
-const STAFF_PERMISSIONS = [
-  'users:manage',
-  'projects:manage',
-  'catalog:manage',
-  'publish:view',
-  'ai:manage',
-  'clientData:read',
-];
-
-const RIGHTS = {
-  dev: STAFF_PERMISSIONS,
-  admin: STAFF_PERMISSIONS,
-  client: [],
-};
-
-export function permissionsFor(role) {
-  const list = RIGHTS[String(role || '').trim().toLowerCase()];
-  return list ? [...list] : [];
-}
-
-export function hasPermission(role, permission) {
-  return permissionsFor(role).includes(permission);
+export function hasPermission(actor, permission) {
+  return Array.isArray(actor?.permissions) && actor.permissions.includes(permission);
 }
 
 export function normalizeType(value) {
@@ -54,17 +33,17 @@ export function isSelf(actor, target) {
   return String(actor.login || '').toLowerCase() === String(target.login || '').toLowerCase();
 }
 
-export function actorMayManageType(actorRole, targetType) {
-  return hasPermission(actorRole, 'users:manage') && USER_TYPES.includes(normalizeType(targetType));
+export function actorMayManageType(actor, targetType) {
+  return hasPermission(actor, 'users') && USER_TYPES.includes(normalizeType(targetType));
 }
 
 export function canManageUser(actor, target) {
   if (!actor || !target) return false;
-  return actorMayManageType(actor.role, userType(target));
+  return actorMayManageType(actor, userType(target));
 }
 
 export function creatableTypes(actor) {
-  if (!hasPermission(actor?.role, 'users:manage')) return [];
+  if (!hasPermission(actor, 'users')) return [];
   return [...USER_TYPES];
 }
 

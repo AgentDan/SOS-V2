@@ -3,7 +3,7 @@ import { Router } from 'express';
 export function createPublishRoutes({ requirePermission }) {
   const router = Router();
 
-  router.get('/publish/status', requirePermission('publish:view'), (_req, res) => {
+  router.get('/publish/status', requirePermission('projects'), (_req, res) => {
     res.json({ pending: [] });
   });
 

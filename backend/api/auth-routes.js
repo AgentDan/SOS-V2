@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { hashPassword, verifyPassword, verifyPasswordAgainstDummy } from '../auth/passwords.js';
 import { clearSessionCookie, readCookie, setSessionCookie } from '../auth/cookies.js';
+import { permissionsFor } from '../auth/rights.js';
 
 const LOGIN_ERROR = 'Неверный логин или пароль';
 const LOCK_ERROR = 'Слишком много неудачных попыток входа. Попробуйте позже.';
@@ -66,7 +67,11 @@ export function createAuthRoutes({
   });
 
   router.get('/me', requireLogin, (req, res) => {
-    res.json({ login: req.user.login, role: req.user.role });
+    res.json({
+      login: req.user.login,
+      role: req.user.role,
+      permissions: permissionsFor(req.user.role),
+    });
   });
 
   return router;

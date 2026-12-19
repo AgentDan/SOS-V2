@@ -1,8 +1,8 @@
 import { Logo } from '../../shared/ui/Logo.jsx';
-import { sections } from '../sections.js';
+import { sectionsForPermissions } from '../sections.js';
 
-export function Sidebar({ page, icons = {} }) {
-  const rail = sections.filter((section) => section.rail);
+export function Sidebar({ page, icons = {}, permissions = [] }) {
+  const rail = sectionsForPermissions(permissions).filter((section) => section.rail);
 
   return (
     <aside className="flex bg-charcoal text-white max-[390px]:w-full max-[390px]:flex-row max-[390px]:items-center max-[390px]:gap-2 max-[390px]:overflow-x-auto max-[390px]:px-3 max-[390px]:py-2 min-[391px]:min-h-screen min-[391px]:w-[84px] min-[391px]:flex-col min-[391px]:items-center min-[391px]:gap-4 min-[391px]:py-5">

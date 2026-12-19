@@ -1,10 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { sections, sectionFromHash } from './sections.js';
+import { sections, sectionFromHash, sectionsForPermissions } from './sections.js';
 import { breadcrumbFor } from './router.js';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Sidebar } from './layout/Sidebar.jsx';
+
+const staffPermissions = ['projects', 'users', 'ai'];
 
 describe('admin menu', () => {
   it('puts Catalog first in System and does not render an empty group', () => {
@@ -18,11 +20,11 @@ describe('admin menu', () => {
       false,
     );
     assert.equal(breadcrumbFor(system[0]), 'System / Catalog');
-    assert.deepEqual(sections.find((section) => section.id === 'catalog').roles, ['dev', 'admin']);
+    assert.equal(sections.find((section) => section.id === 'catalog').permission, 'projects');
     assert.equal(sections.find((section) => section.id === 'users').rail, true);
     assert.equal(sections.find((section) => section.id === 'projects').rail, true);
     assert.equal(sections.find((section) => section.id === 'ai').rail, true);
-    assert.deepEqual(sections.find((section) => section.id === 'ai').roles, ['dev', 'admin']);
+    assert.equal(sections.find((section) => section.id === 'ai').permission, 'ai');
     assert.equal(sections.find((section) => section.id === 'ai').path, '#/ai');
     assert.deepEqual(
       sections.filter((section) => section.rail).map((section) => section.id),
@@ -30,7 +32,11 @@ describe('admin menu', () => {
     );
 
     const html = renderToStaticMarkup(
-      createElement(Sidebar, { page: 'projects', icons: { users: '', projects: '' } }),
+      createElement(Sidebar, {
+        page: 'projects',
+        icons: { users: '', projects: '' },
+        permissions: staffPermissions,
+      }),
     );
     assert.equal(html.includes('>Shop<'), false);
     assert.equal(html.includes('>System<'), false);
@@ -51,5 +57,24 @@ describe('admin menu', () => {
     assert.equal(sectionFromHash('#/users').id, 'users');
     assert.equal(sectionFromHash('#/ai').id, 'ai');
     assert.equal(sectionFromHash('#/').id, 'home');
+  });
+
+  it('selects left-panel sections from permissions', () => {
+    const staff = sectionsForPermissions(staffPermissions);
+    assert.deepEqual(
+      staff.filter((section) => section.rail).map((section) => section.id),
+      ['users', 'projects', 'ai'],
+    );
+    assert.equal(staff.some((section) => section.id === 'home'), true);
+
+    const empty = sectionsForPermissions([]);
+    assert.deepEqual(
+      empty.map((section) => section.id),
+      ['home'],
+    );
+    assert.equal(
+      empty.some((section) => section.permission),
+      false,
+    );
   });
 });

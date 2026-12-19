@@ -71,7 +71,7 @@ function fileNameFromQuery(filename) {
 export function createModelsRoutes({ projects, models, requirePermission }) {
   const router = Router();
   const projectModels = Router({ mergeParams: true });
-  projectModels.use(requirePermission('catalog:manage'));
+  projectModels.use(requirePermission('projects'));
 
   projectModels.use(async (req, res, next) => {
     try {

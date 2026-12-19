@@ -1,12 +1,6 @@
 // Dev and Admin are equal for now; split here later
-const STAFF_PERMISSIONS = Object.freeze([
-  'users:manage',
-  'projects:manage',
-  'catalog:manage',
-  'publish:view',
-  'ai:manage',
-  'clientData:read',
-]);
+// Admin will get read-only access to client data (profile, scene, answers, journal) later; it will be part of the Users section; nobody gets write access to client data
+const STAFF_PERMISSIONS = Object.freeze(['projects', 'users', 'ai']);
 
 const RIGHTS = Object.freeze({
   dev: STAFF_PERMISSIONS,

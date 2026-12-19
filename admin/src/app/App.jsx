@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { setUnauthorizedHandler } from '../shared/api/client.js';
 import { canOpenAdmin, clearUser, getUser, setUser } from '../shared/lib/session.js';
-import { resolveAdminScreen } from './auth/access.js';
+import { resolveAdminScreen, SECTION_DENIED_MESSAGE } from './auth/access.js';
 import { AuthProvider } from './auth/AuthProvider.js';
 import { RequireAuth } from './auth/RequireAuth.js';
 import { RequireRole } from './auth/RequireRole.js';
@@ -50,7 +50,12 @@ export function App() {
 
   const view = resolveAdminScreen(user, hash);
   const needsLogin = !ready || view.screen === 'login' || !RequireAuth(user);
-  const denied = ready && !needsLogin && (view.screen === 'denied' || !RequireRole(user, view.page === 'denied' ? null : view.page));
+  const denied = ready && !needsLogin && view.screen === 'denied';
+  const sectionDenied =
+    ready &&
+    !needsLogin &&
+    !denied &&
+    (view.screen === 'section-denied' || !RequireRole(user, view.page === 'denied' ? null : view.page));
 
   useEffect(() => {
     const root = document.querySelector('#app');
@@ -59,7 +64,7 @@ export function App() {
     else if (needsLogin) root.className = 'app-login';
     else if (denied) root.className = 'app-denied';
     else root.className = 'app-admin';
-  }, [ready, needsLogin, denied]);
+  }, [ready, needsLogin, denied, sectionDenied]);
 
   useEffect(() => {
     if (!ready || needsLogin) {
@@ -73,7 +78,7 @@ export function App() {
       }
       return;
     }
-    if (denied) return;
+    if (denied || sectionDenied) return;
 
     const requestedId = sectionById(view.page)?.id || 'home';
     const section = sectionById(requestedId);
@@ -91,7 +96,7 @@ export function App() {
       replaceHash('#/home');
       setHash('#/home');
     }
-  }, [ready, needsLogin, denied, view.page, hash, user]);
+  }, [ready, needsLogin, denied, sectionDenied, view.page, hash, user]);
 
   useEffect(() => {
     if (!ready || needsLogin || denied) {
@@ -99,17 +104,21 @@ export function App() {
       return undefined;
     }
     let alive = true;
-    const requestedId = sectionById(view.page)?.id || 'home';
-    loadSection(requestedId).then((loaded) => {
-      if (alive) setPageModule(loaded);
-    });
+    if (!sectionDenied) {
+      const requestedId = sectionById(view.page)?.id || 'home';
+      loadSection(requestedId).then((loaded) => {
+        if (alive) setPageModule(loaded);
+      });
+    } else {
+      setPageModule(null);
+    }
     loadSectionIcons().then((next) => {
       if (alive) setIcons(next);
     });
     return () => {
       alive = false;
     };
-  }, [ready, needsLogin, denied, view.page]);
+  }, [ready, needsLogin, denied, sectionDenied, view.page]);
 
   async function logout() {
     await auth.logout();
@@ -127,16 +136,17 @@ export function App() {
       <LoginGate
         message={loginMessage}
         onSuccess={async (next) => {
-          setUser(next);
-          setUserState(next);
+          const me = canOpenAdmin(next) ? await auth.loadCurrentUser() : next;
+          setUser(me);
+          setUserState(me);
           setLoginMessage('');
-          if (canOpenAdmin(next)) {
+          if (canOpenAdmin(me)) {
             replaceHash('#/home');
             setHash('#/home');
           } else {
             setHash(location.hash);
           }
-          return next;
+          return me;
         }}
       />
     );
@@ -144,6 +154,14 @@ export function App() {
 
   if (denied) {
     return <DeniedGate onLogout={logout} />;
+  }
+
+  if (sectionDenied) {
+    return (
+      <AppShell user={user} page={view.page} onLogout={logout} icons={icons}>
+        <p className="m-0 text-muted">{view.message || SECTION_DENIED_MESSAGE}</p>
+      </AppShell>
+    );
   }
 
   const Page = pageModule?.page?.Page;

@@ -185,7 +185,17 @@ describe('admin access and client projects', () => {
     assert.deepEqual(status.data, { pending: [] });
   });
 
-  it('gives Client 403 on projects, models, types, products, users and publish status', async () => {
+  it('returns permissions from GET /api/auth/me', async () => {
+    const adminMe = await request(server.base, '/api/auth/me', { cookie: adminCookie });
+    assert.equal(adminMe.response.status, 200);
+    assert.deepEqual([...adminMe.data.permissions].sort(), ['ai', 'projects', 'users']);
+
+    const clientMe = await request(server.base, '/api/auth/me', { cookie: clientCookie });
+    assert.equal(clientMe.response.status, 200);
+    assert.deepEqual(clientMe.data.permissions, []);
+  });
+
+  it('gives Client 403 on projects, models, types, products, users, AI and publish status', async () => {
     const missing = randomUUID();
     const routes = [
       { method: 'GET', path: '/api/admin/projects' },
@@ -193,6 +203,7 @@ describe('admin access and client projects', () => {
       { method: 'GET', path: `/api/admin/projects/${projectId}/types` },
       { method: 'GET', path: `/api/admin/projects/${projectId}/products` },
       { method: 'GET', path: '/api/admin/users' },
+      { method: 'GET', path: '/api/admin/ai' },
       { method: 'GET', path: '/api/admin/publish/status' },
       { method: 'POST', path: '/api/admin/projects', body: { name: 'Nope' } },
       { method: 'GET', path: `/api/admin/projects/${missing}/models` },

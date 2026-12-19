@@ -3,7 +3,6 @@ export const sections = [
     id: 'home',
     title: 'Home',
     group: null,
-    roles: ['dev', 'admin'],
     path: '#/home',
     load: () => import('../features/home/index.js'),
   },
@@ -11,7 +10,7 @@ export const sections = [
     id: 'catalog',
     title: 'Catalog',
     group: 'System',
-    roles: ['dev', 'admin'],
+    permission: 'projects',
     path: '#/catalog',
     load: () => import('../features/catalog/index.js'),
   },
@@ -19,7 +18,7 @@ export const sections = [
     id: 'users',
     title: 'Users',
     group: 'System',
-    roles: ['dev', 'admin'],
+    permission: 'users',
     path: '#/users',
     rail: true,
     load: () => import('../features/users/index.js'),
@@ -28,7 +27,7 @@ export const sections = [
     id: 'projects',
     title: 'Projects',
     group: 'System',
-    roles: ['dev', 'admin'],
+    permission: 'projects',
     path: '#/projects',
     rail: true,
     load: () => import('../features/projects/index.js'),
@@ -37,7 +36,7 @@ export const sections = [
     id: 'ai',
     title: 'AI',
     group: 'System',
-    roles: ['dev', 'admin'],
+    permission: 'ai',
     path: '#/ai',
     rail: true,
     load: () => import('../features/ai/index.js'),
@@ -56,4 +55,15 @@ export function sectionFromHash(hash = '') {
     (section) => path === `/${section.id}` || path.startsWith(`/${section.id}/`),
   );
   return match || sectionById('home');
+}
+
+export function sectionsForPermissions(permissions) {
+  const granted = new Set(Array.isArray(permissions) ? permissions : []);
+  return sections.filter((section) => !section.permission || granted.has(section.permission));
+}
+
+export function userHasSectionAccess(user, section) {
+  if (!section) return true;
+  if (!section.permission) return true;
+  return Array.isArray(user?.permissions) && user.permissions.includes(section.permission);
 }

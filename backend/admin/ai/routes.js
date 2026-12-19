@@ -20,7 +20,7 @@ function sendKnown(res, err) {
 
 export function createAiRoutes({ ai, requirePermission }) {
   const router = Router();
-  router.use(requirePermission('ai:manage'));
+  router.use(requirePermission('ai'));
 
   router.get('/ai', async (_req, res, next) => {
     try {

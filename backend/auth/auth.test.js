@@ -134,7 +134,11 @@ describe('auth api', () => {
 
     const me = await request(server.base, '/api/auth/me', { cookie: auth.cookie });
     assert.equal(me.response.status, 200);
-    assert.deepEqual(me.data, { login: DEV_LOGIN, role: 'dev' });
+    assert.deepEqual(me.data, {
+      login: DEV_LOGIN,
+      role: 'dev',
+      permissions: ['projects', 'users', 'ai'],
+    });
   });
 
   it('returns the same 401 for a wrong password and an unknown login', async () => {
