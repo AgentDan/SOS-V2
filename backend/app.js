@@ -19,6 +19,10 @@ import { createAuthMiddleware } from './auth/middleware.js';
 import { bootstrapFirstDev } from './auth/bootstrap.js';
 import { createAuthRoutes } from './api/auth-routes.js';
 import { createAdminRoutes } from './admin/index.js';
+import { createProfilesStore } from './dialog/store.js';
+import { createQuestionsReader } from './dialog/questions.js';
+import { createDialogService } from './dialog/service.js';
+import { createDialogRoutes } from './dialog/routes.js';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -58,6 +62,9 @@ export async function createApp(options = {}) {
   const productCards = createProductsStore(db.collection('products'));
   const typeCards = createTypesStore(db.collection('types'));
   const dialogueCards = createDialogueStore(db.collection('dialogue_questions'));
+  const clientProfiles = createProfilesStore(db.collection('client_profiles'));
+  const dialogQuestions = createQuestionsReader(db.collection('dialogue_questions'));
+  const dialog = createDialogService({ profiles: clientProfiles, questions: dialogQuestions });
   await migrateProductTypes({
     products: productCards,
     findTypeByName: (projectId, name) => typeCards.findByName(projectId, name),
@@ -185,6 +192,8 @@ export async function createApp(options = {}) {
       requirePermission,
     }),
   );
+
+  app.use('/api/dialog', createDialogRoutes({ service: dialog }));
 
   app.use((req, res, next) => {
     if (req.path.startsWith('/api/') || req.path === '/api') {

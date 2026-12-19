@@ -1,23 +1,47 @@
-import questions from './stub-script.js';
+import { api as defaultApi } from '../api/client.js';
 
-const CLOSING_REPLY = 'Спасибо, на этом всё.';
-
-let index = 0;
-
-function turnAt(nextIndex) {
-  if (nextIndex >= questions.length) {
-    return { reply: CLOSING_REPLY, question: null };
-  }
-  const question = questions[nextIndex];
-  return { reply: question.text, question };
+function failedTurn(error) {
+  return {
+    reply: error?.message || 'Не удалось выполнить запрос',
+    question: null,
+    done: false,
+  };
 }
+
+function asTurn(data) {
+  return {
+    reply: typeof data?.reply === 'string' ? data.reply : '',
+    question: data?.question || null,
+    done: data?.done === true,
+  };
+}
+
+export function createDialogSource(api = defaultApi) {
+  async function startDialog() {
+    try {
+      return asTurn(await api('/api/dialog/start'));
+    } catch (error) {
+      return failedTurn(error);
+    }
+  }
+
+  async function sendAnswer(answer) {
+    try {
+      return asTurn(await api('/api/dialog/answer', { method: 'POST', body: answer }));
+    } catch (error) {
+      return failedTurn(error);
+    }
+  }
+
+  return { startDialog, sendAnswer };
+}
+
+const dialog = createDialogSource();
 
 export function startDialog() {
-  index = 0;
-  return turnAt(0);
+  return dialog.startDialog();
 }
 
-export function sendAnswer(_answer) {
-  index += 1;
-  return turnAt(index);
+export function sendAnswer(answer) {
+  return dialog.sendAnswer(answer);
 }

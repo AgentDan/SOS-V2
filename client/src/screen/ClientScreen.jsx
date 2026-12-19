@@ -28,7 +28,7 @@ export function ClientScreen({ user, canOpenAdmin, onOpenAdmin, onLogout }) {
     let cancelled = false;
     Promise.resolve(startDialog()).then((turn) => {
       if (cancelled) return;
-      setReply(turn.reply || '');
+      setReply(turn.done ? copy.dialogDone : (turn.reply || ''));
       setQuestion(turn.question || null);
     });
     return () => {
@@ -55,7 +55,7 @@ export function ClientScreen({ user, canOpenAdmin, onOpenAdmin, onLogout }) {
     setQuestion(null);
     try {
       const turn = await Promise.resolve(sendAnswer(answer));
-      setReply(turn.reply || '');
+      setReply(turn.done ? copy.dialogDone : (turn.reply || ''));
       setQuestion(turn.question || null);
     } finally {
       busyRef.current = false;

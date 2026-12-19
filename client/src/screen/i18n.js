@@ -17,6 +17,7 @@ export const dictionary = {
     consultant: 'Consultant',
     admin: 'Admin',
     logout: 'Log out',
+    dialogDone: 'The questionnaire is complete.',
   },
   sr: {
     send: 'Pošalji',
@@ -32,6 +33,7 @@ export const dictionary = {
     consultant: 'Konsultant',
     admin: 'Admin',
     logout: 'Odjava',
+    dialogDone: 'Upitnik je završen.',
   },
   ru: {
     send: 'Отправить',
@@ -47,6 +49,7 @@ export const dictionary = {
     consultant: 'Консультант',
     admin: 'Админка',
     logout: 'Выйти',
+    dialogDone: 'Анкета закончена.',
   },
 };
 

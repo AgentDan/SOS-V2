@@ -10,10 +10,10 @@ const staff = { login: 'dev', role: 'dev', permissions: ['projects', 'users', 'a
 const admin = { login: 'boss', role: 'admin', permissions: ['projects', 'users', 'ai'] };
 
 describe('admin access', () => {
-  it('sends visitors without a session to the client sign-in', () => {
-    assert.equal(resolveAdminScreen(null, '#/home').screen, 'signin');
-    assert.equal(resolveAdminScreen(null, '#/catalog').screen, 'signin');
-    assert.equal(resolveAdminScreen(undefined, '#/').screen, 'signin');
+  it('sends visitors without a session to Log in', () => {
+    assert.equal(resolveAdminScreen(null, '#/home').screen, 'login');
+    assert.equal(resolveAdminScreen(null, '#/catalog').screen, 'login');
+    assert.equal(resolveAdminScreen(undefined, '#/').screen, 'login');
   });
 
   it('shows the Client-denied message', () => {

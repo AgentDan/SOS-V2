@@ -8,6 +8,12 @@ export async function loadSection(id) {
   return { section, feature, page };
 }
 
+export async function loadLogin() {
+  const feature = await import('../features/login/index.js');
+  const page = await feature.loadPage();
+  return { feature, page };
+}
+
 export async function loadDenied() {
   const feature = await import('../features/_legacy/index.js');
   const page = await feature.loadPage();

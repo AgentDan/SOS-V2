@@ -1,33 +1,58 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { sendAnswer, startDialog } from './dialog-source.js';
-import questions from './stub-script.js';
+import { createDialogSource } from './dialog-source.js';
 
-const FORMS = ['buttons', 'slider', 'catalog', 'compare', 'styles', 'chips', 'scale', 'rank', 'show'];
-
-describe('dialog source stub', () => {
-  it('has nine questions, one per form, with unique ids', () => {
-    assert.equal(questions.length, 9);
-    assert.deepEqual(questions.map((question) => question.form), FORMS);
-    const ids = questions.map((question) => question.id);
-    assert.equal(new Set(ids).size, ids.length);
+describe('dialog source', () => {
+  it('starts the dialog through the server route', async () => {
+    const calls = [];
+    const api = async (path, options) => {
+      calls.push({ path, options });
+      return {
+        reply: 'Для кого?',
+        question: { id: 'Q-01', form: 'buttons', text: 'Для кого?', options: [] },
+        done: false,
+      };
+    };
+    const { startDialog } = createDialogSource(api);
+    const turn = await startDialog();
+    assert.deepEqual(calls, [{ path: '/api/dialog/start', options: undefined }]);
+    assert.equal(turn.reply, 'Для кого?');
+    assert.equal(turn.question.id, 'Q-01');
+    assert.equal(turn.done, false);
   });
 
-  it('starts with the first question and walks to a closing reply', () => {
-    const first = startDialog();
-    assert.equal(first.question.id, questions[0].id);
-    assert.equal(first.reply, questions[0].text);
+  it('sends an answer to the server and returns the next turn', async () => {
+    const calls = [];
+    const api = async (path, options) => {
+      calls.push({ path, options });
+      return { reply: '', question: null, done: true };
+    };
+    const { sendAnswer } = createDialogSource(api);
+    const answer = { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'a1' };
+    const turn = await sendAnswer(answer);
+    assert.deepEqual(calls, [{
+      path: '/api/dialog/answer',
+      options: { method: 'POST', body: answer },
+    }]);
+    assert.deepEqual(turn, { reply: '', question: null, done: true });
+  });
 
-    let turn = first;
-    for (let i = 1; i < questions.length; i += 1) {
-      turn = sendAnswer({ type: 'form', questionId: questions[i - 1].id, form: questions[i - 1].form, value: 'x' });
-      assert.equal(turn.question.id, questions[i].id);
-      assert.equal(turn.reply, questions[i].text);
-    }
-
-    turn = sendAnswer({ type: 'form', questionId: questions[8].id, form: 'show', value: 'yes' });
-    assert.equal(turn.question, null);
-    assert.equal(typeof turn.reply, 'string');
-    assert.ok(turn.reply.length > 0);
+  it('returns the server error message when a request fails', async () => {
+    const api = async () => {
+      const error = new Error('Пользователь не привязан к проекту');
+      error.status = 409;
+      throw error;
+    };
+    const { startDialog, sendAnswer } = createDialogSource(api);
+    assert.deepEqual(await startDialog(), {
+      reply: 'Пользователь не привязан к проекту',
+      question: null,
+      done: false,
+    });
+    assert.deepEqual(await sendAnswer({ type: 'text', text: 'да' }), {
+      reply: 'Пользователь не привязан к проекту',
+      question: null,
+      done: false,
+    });
   });
 });

@@ -16,7 +16,7 @@ export function AuthProvider() {
       try {
         await api('/api/auth/logout', { method: 'POST' });
       } catch {
-        // Session may already be gone; the app still leaves the admin.
+        // Session may already be gone; still return to the login form.
       }
       clearUser();
     },

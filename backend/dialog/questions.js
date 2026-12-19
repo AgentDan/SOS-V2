@@ -1,0 +1,27 @@
+function toQuestion(doc) {
+  if (!doc) return null;
+  return {
+    projectId: doc.projectId,
+    id: doc.id,
+    position: doc.position,
+    text: doc.text,
+    hint: doc.hint,
+    answerForm: doc.answerForm,
+    answers: Array.isArray(doc.answers) ? doc.answers.map((answer) => ({
+      id: answer.id,
+      label: answer.label,
+      synonyms: answer.synonyms,
+      does: answer.does,
+      next: answer.next,
+    })) : [],
+  };
+}
+
+export function createQuestionsReader(collection) {
+  return {
+    async list(projectId) {
+      const docs = await collection.find({ projectId }).sort({ position: 1, id: 1 }).toArray();
+      return docs.map(toQuestion);
+    },
+  };
+}
