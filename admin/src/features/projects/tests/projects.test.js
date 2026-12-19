@@ -1,5 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { CatalogTabs } from '../components/CatalogTabs.jsx';
 import {
   filterProjects,
   nextProjectId,
@@ -30,6 +33,18 @@ describe('project abbreviation', () => {
     assert.equal(projectAbbreviation('Home Office Pro'), 'HO');
     assert.equal(projectAbbreviation('Showroom Berlin'), 'SB');
     assert.equal(projectAbbreviation('Studio'), 'ST');
+  });
+});
+
+describe('catalog tabs', () => {
+  it('lists Products, Types, Kits and 3D models', () => {
+    const html = renderToStaticMarkup(createElement(CatalogTabs, {
+      counts: { products: 1, types: 2, kits: 0, models: 3 },
+      section: 'products',
+      onSelect() {},
+    }));
+    const labels = [...html.matchAll(/role="tab"[^>]*>([^<]+) <span>/g)].map((match) => match[1]);
+    assert.deepEqual(labels, ['Products', 'Types', 'Kits', '3D models']);
   });
 });
 

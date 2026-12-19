@@ -26,10 +26,6 @@ export function DeleteProjectDialog({ project, typed, onTyped, onConfirm, onClos
           <strong className="font-semibold">{counts.models || 0}</strong>
           <span>3D models</span>
         </li>
-        <li>
-          <strong className="font-semibold">{counts.rooms || 0}</strong>
-          <span>rooms</span>
-        </li>
       </ul>
       <p className="mb-3 rounded-lg bg-amber-soft px-2.5 py-2 text-amber-ink">Clients assigned to this project lose access to it.</p>
       <Field id="delete-confirm" label={`Type "${project.name}" to confirm`}>

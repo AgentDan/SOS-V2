@@ -3,7 +3,6 @@ const TABS = [
   { id: 'types', label: 'Types', countKey: 'types' },
   { id: 'kits', label: 'Kits', countKey: 'kits' },
   { id: 'models', label: '3D models', countKey: 'models' },
-  { id: 'rooms', label: 'Rooms', countKey: 'rooms' },
 ];
 
 export function CatalogTabs({ counts, section, onSelect }) {

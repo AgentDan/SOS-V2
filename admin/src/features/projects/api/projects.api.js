@@ -14,7 +14,6 @@ function present(project) {
       types: Number(counts.types) || 0,
       kits: 0,
       models: Number(counts.models) || 0,
-      rooms: 0,
     },
   };
 }
