@@ -45,8 +45,8 @@ export function ProductsSection({ projectId, onCount, epoch = 0 }) {
     await modelOptions.reload();
   }
 
-  async function uploadModel(file) {
-    await list.uploadModel(selected.id, { filename: file.name, file });
+  async function uploadModel(file, onProgress) {
+    await list.uploadModel(selected.id, { filename: file.name, file, onProgress });
     await refreshModels();
   }
 

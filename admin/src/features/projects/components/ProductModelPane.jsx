@@ -3,11 +3,13 @@ import { Button } from '../../../shared/ui/Button.jsx';
 import { Dialog } from '../../../shared/ui/Dialog.jsx';
 import { modelFileError } from '../model/models.js';
 import { productModelMeta, removeModelMessage } from '../model/products.js';
+import { ModelLoadProgress } from './ModelLoadProgress.jsx';
 import { ModelViewer } from './ModelViewer.jsx';
 
 export function ProductModelPane({ projectId, product, storageOff, onUpload, onDownload, onRemove }) {
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(null);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -29,9 +31,11 @@ export function ProductModelPane({ projectId, product, storageOff, onUpload, onD
       return;
     }
     setUploading(true);
+    setUploadProgress(null);
     setError('');
     try {
-      await onUpload(file);
+      await onUpload(file, (value) => setUploadProgress(value));
+      setUploadProgress(1);
     } catch (err) {
       if (err.status === 503) setUploadBlocked(true);
       setError(err.message || 'Could not upload the model');
@@ -103,11 +107,12 @@ export function ProductModelPane({ projectId, product, storageOff, onUpload, onD
         </Button>
         {model ? (
           <>
-            <Button kind="secondary" onClick={download}>Download</Button>
-            <Button kind="danger" onClick={() => { setError(''); setConfirm(true); }}>Remove model</Button>
+            <Button kind="secondary" disabled={uploading} onClick={download}>Download</Button>
+            <Button kind="danger" disabled={uploading} onClick={() => { setError(''); setConfirm(true); }}>Remove model</Button>
           </>
         ) : null}
       </div>
+      {uploading ? <ModelLoadProgress label="Uploading…" value={uploadProgress} /> : null}
       {error && !confirm ? <p className="mt-2 text-danger" role="alert">{error}</p> : null}
       {confirm ? (
         <Dialog title="Remove model" onClose={() => { if (!removing) setConfirm(false); }}>

@@ -23,13 +23,14 @@ export function deleteProduct(projectId, productId) {
   return api(`${productsPath(projectId)}/${encodeURIComponent(productId)}`, { method: 'DELETE' });
 }
 
-export function uploadProductModel(projectId, productId, { filename, file }) {
+export function uploadProductModel(projectId, productId, { filename, file, onProgress }) {
   const query = new URLSearchParams({ filename: filename || '' });
   return api(`${productsPath(projectId)}/${encodeURIComponent(productId)}/model?${query}`, {
     method: 'PUT',
     raw: true,
     body: file,
     headers: { 'Content-Type': 'model/gltf-binary' },
+    onUploadProgress: onProgress,
   });
 }
 
