@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CatalogTabs } from '../components/CatalogTabs.jsx';
+import { ProjectHeader } from '../components/ProjectHeader.jsx';
 import {
+  exportFileName,
   filterProjects,
   nextProjectId,
   projectAbbreviation,
@@ -68,5 +70,40 @@ describe('switching projects', () => {
       ['showroom-berlin'],
     );
     assert.deepEqual(filterProjects(projects, 'no-such'), []);
+  });
+});
+
+describe('project file names', () => {
+  it('turns a project name into a download file name', () => {
+    assert.equal(exportFileName('Office Desks'), 'Office-Desks.json');
+    assert.equal(exportFileName('a/b'), 'ab.json');
+    assert.equal(exportFileName(''), 'project.json');
+  });
+});
+
+describe('project header actions', () => {
+  it('shows Load project and Export project', () => {
+    const html = renderToStaticMarkup(createElement(ProjectHeader, {
+      project: { id: 'office-desks', name: 'Office Desks', changedLabel: 'Created' },
+      projects,
+      renaming: false,
+      renameValue: '',
+      renameError: '',
+      switcherOpen: false,
+      switcherQuery: '',
+      onToggleSwitcher() {},
+      onSwitcherQuery() {},
+      onSwitch() {},
+      onRenameValue() {},
+      onRenameSubmit() {},
+      onRenameCancel() {},
+      onNew() {},
+      onLoad() {},
+      onExport() {},
+      onRename() {},
+      onDelete() {},
+    }));
+    assert.match(html, /Load project/);
+    assert.match(html, /Export project/);
   });
 });

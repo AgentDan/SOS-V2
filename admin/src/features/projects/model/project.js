@@ -54,6 +54,15 @@ export function filterProjects(projects, query) {
   return projects.filter((project) => project.name.toLowerCase().includes(needle));
 }
 
+export function exportFileName(name) {
+  const base = String(name || 'project')
+    .trim()
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '')
+    .replace(/\s+/g, '-')
+    .slice(0, 60);
+  return `${base || 'project'}.json`;
+}
+
 export function projectIdFromHash(hash = '') {
   const path = String(hash || '').replace(/^#/, '').split('?')[0];
   const match = path.match(/^\/projects\/([^/]+)$/);

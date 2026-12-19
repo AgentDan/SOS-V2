@@ -148,6 +148,14 @@ export function createModelsService({ models, storage, findProductsByModel }) {
       return models.countByProject(projectId);
     },
 
+    storageReady() {
+      return storage.isConfigured();
+    },
+
+    listRecords(projectId) {
+      return models.list(projectId);
+    },
+
     async signedUrl(projectId, modelId) {
       ensureStorage();
       const current = await models.get(projectId, modelId);

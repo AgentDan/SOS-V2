@@ -11,6 +11,7 @@ import { ProjectBody } from '../components/ProjectBody.jsx';
 export function ProjectWorkspacePage() {
   const api = useProjects();
   const switcherRef = useRef(null);
+  const fileRef = useRef(null);
   const rename = useRenameProject();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -24,6 +25,9 @@ export function ProjectWorkspacePage() {
   const [newName, setNewName] = useState('');
   const [newError, setNewError] = useState('');
   const [deleteText, setDeleteText] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [loadingProject, setLoadingProject] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const project = useProject(projects, currentId);
 
@@ -116,6 +120,47 @@ export function ProjectWorkspacePage() {
     }
   }
 
+  function openLoad() {
+    setActionError('');
+    setSwitcherOpen(false);
+    fileRef.current?.click();
+  }
+
+  async function exportCurrent() {
+    if (!project) return;
+    setActionError('');
+    setExporting(true);
+    try {
+      await api.exportOne(project.id, project.name);
+    } catch (err) {
+      setActionError(err.message || 'Could not export the project');
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function importFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setActionError('');
+    setLoadingProject(true);
+    try {
+      const text = await file.text();
+      const created = await api.importOne(text);
+      const data = await api.load();
+      setProjects(data.projects);
+      setCurrentId(created.id);
+      setMainTab('catalog');
+      setSection('products');
+      writeProjectHash(created.id);
+    } catch (err) {
+      setActionError(err.message || 'Could not load the project');
+    } finally {
+      setLoadingProject(false);
+    }
+  }
+
   async function submitDelete() {
     if (!project || deleteText !== project.name) return;
     try {
@@ -144,9 +189,19 @@ export function ProjectWorkspacePage() {
 
   return (
     <div className="min-h-full text-ink">
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={importFile}
+      />
       <ProjectBody
         loading={loading}
         error={error}
+        actionError={actionError}
+        loadingProject={loadingProject}
+        exporting={exporting}
         project={project}
         projects={projects}
         renaming={rename.renaming}
@@ -159,6 +214,8 @@ export function ProjectWorkspacePage() {
         section={section}
         onRetry={load}
         onOpenNew={openNew}
+        onLoad={openLoad}
+        onExport={exportCurrent}
         onToggleSwitcher={() => setSwitcherOpen((open) => !open)}
         onSwitcherQuery={setSwitcherQuery}
         onSwitch={(id) => {

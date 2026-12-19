@@ -19,8 +19,12 @@ export function ProjectHeader({
   onRenameSubmit,
   onRenameCancel,
   onNew,
+  onLoad,
+  onExport,
   onRename,
   onDelete,
+  loadingProject = false,
+  exporting = false,
 }) {
   return (
     <FrameBand>
@@ -84,6 +88,12 @@ export function ProjectHeader({
       <div className="flex flex-wrap gap-2">
         <Button onClick={onNew}>
           + New project
+        </Button>
+        <Button kind="secondary" onDark disabled={loadingProject} onClick={onLoad}>
+          {loadingProject ? 'Loading…' : 'Load project'}
+        </Button>
+        <Button kind="secondary" onDark disabled={exporting} onClick={onExport}>
+          {exporting ? 'Exporting…' : 'Export project'}
         </Button>
         <Button kind="secondary" onDark onClick={onRename}>
           Rename

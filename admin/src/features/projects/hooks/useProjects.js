@@ -1,6 +1,8 @@
 import {
   createProject,
   deleteProject,
+  exportProject,
+  importProject,
   listProjects,
   rememberProject,
   renameProject,
@@ -13,5 +15,7 @@ export function useProjects() {
     create: createProject,
     rename: renameProject,
     remove: deleteProject,
+    exportOne: exportProject,
+    importOne: importProject,
   };
 }

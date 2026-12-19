@@ -1,5 +1,5 @@
 import { api } from '../../../shared/api/client.js';
-import { createdLabel, nextProjectId } from '../model/project.js';
+import { createdLabel, exportFileName, nextProjectId } from '../model/project.js';
 
 let rememberedId = null;
 
@@ -47,6 +47,31 @@ export async function renameProject(id, name) {
   });
   rememberedId = id;
   return present(updated.project);
+}
+
+export async function exportProject(id, name) {
+  const bundle = await api(`/api/admin/projects/${encodeURIComponent(id)}/export`);
+  const blob = new Blob([`${JSON.stringify(bundle, null, 2)}\n`], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = exportFileName(name);
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  return bundle;
+}
+
+export async function importProject(text) {
+  const created = await api('/api/admin/projects/import', {
+    method: 'POST',
+    raw: true,
+    body: text,
+    headers: { 'Content-Type': 'application/json' },
+  });
+  rememberedId = created.project.id;
+  return present(created.project);
 }
 
 export async function deleteProject(id) {

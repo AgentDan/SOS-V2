@@ -23,8 +23,13 @@ export function ProjectBody({
   switcherRef,
   mainTab,
   section,
+  actionError,
+  loadingProject,
+  exporting,
   onRetry,
   onOpenNew,
+  onLoad,
+  onExport,
   onToggleSwitcher,
   onSwitcherQuery,
   onSwitch,
@@ -62,15 +67,28 @@ export function ProjectBody({
     return (
       <Card as="section" className="p-7">
         <h2 className="m-0 font-display text-xl font-semibold">No projects yet</h2>
-        <Button className="mt-3" onClick={onOpenNew}>
-          + New project
-        </Button>
+        {actionError ? (
+          <p className="mt-3 text-danger" role="alert">{actionError}</p>
+        ) : null}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button onClick={onOpenNew}>
+            + New project
+          </Button>
+          <Button kind="secondary" disabled={loadingProject} onClick={onLoad}>
+            {loadingProject ? 'Loading…' : 'Load project'}
+          </Button>
+        </div>
       </Card>
     );
   }
 
   return (
     <>
+      {actionError ? (
+        <div className="mb-3 rounded-ctl bg-danger-soft px-3.5 py-3 text-danger" role="alert">
+          {actionError}
+        </div>
+      ) : null}
       <div ref={switcherRef} className="relative z-20">
         <ProjectHeader
           project={project}
@@ -80,6 +98,8 @@ export function ProjectBody({
           renameError={renameError}
           switcherOpen={switcherOpen}
           switcherQuery={switcherQuery}
+          loadingProject={loadingProject}
+          exporting={exporting}
           onToggleSwitcher={onToggleSwitcher}
           onSwitcherQuery={onSwitcherQuery}
           onSwitch={onSwitch}
@@ -87,6 +107,8 @@ export function ProjectBody({
           onRenameSubmit={onRenameSubmit}
           onRenameCancel={onRenameCancel}
           onNew={onOpenNew}
+          onLoad={onLoad}
+          onExport={onExport}
           onRename={onRename}
           onDelete={onDelete}
         />

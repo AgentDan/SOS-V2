@@ -141,7 +141,11 @@ export async function createApp(options = {}) {
 
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: authConfig.jsonLimit }));
+  const jsonParser = express.json({ limit: authConfig.jsonLimit });
+  app.use((req, res, next) => {
+    if (req.method === 'POST' && req.path === '/api/admin/projects/import') return next();
+    return jsonParser(req, res, next);
+  });
 
   app.get(healthPath, (_req, res) => {
     res.json({ ok: true });
