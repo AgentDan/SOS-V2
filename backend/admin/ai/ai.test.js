@@ -39,19 +39,38 @@ function closeServer(server) {
   });
 }
 
+function completionBody(content) {
+  return JSON.stringify({
+    leak: BODY_MARKER,
+    choices: [{ message: { content } }],
+  });
+}
+
 function startProbe() {
   const seen = { hits: 0 };
   let status = 200;
   let delayMs = 0;
+  let content = null;
   const server = http.createServer((req, res) => {
     seen.hits += 1;
-    const send = () => {
-      if (res.writableEnded) return;
-      res.writeHead(status, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: { message: BODY_MARKER } }));
-    };
-    if (delayMs > 0) setTimeout(send, delayMs);
-    else send();
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      const send = () => {
+        try {
+          if (res.writableEnded || res.destroyed) return;
+          res.writeHead(status, { 'Content-Type': 'application/json' });
+          if (content == null) res.end(JSON.stringify({ error: { message: BODY_MARKER } }));
+          else res.end(completionBody(content));
+        } catch {
+          // The caller already stopped waiting.
+        }
+      };
+      req.on('error', () => {});
+      res.on('error', () => {});
+      if (delayMs > 0) setTimeout(send, delayMs);
+      else send();
+    });
   });
   return listen(server).then((port) => ({
     baseUrl: `http://127.0.0.1:${port}`,
@@ -59,10 +78,17 @@ function startProbe() {
     setStatus(next) {
       status = next;
       delayMs = 0;
+      content = null;
     },
     setDelay(next) {
       delayMs = next;
       status = 200;
+      content = null;
+    },
+    setContent(next) {
+      content = next;
+      status = 200;
+      delayMs = 0;
     },
     close: () => closeServer(server),
   }));
@@ -183,6 +209,7 @@ async function captureLogs(fn) {
     console.warn = original.warn;
   }
   for (const line of lines) assertNoKey(line);
+  return lines;
 }
 
 async function clearSettings(dbName) {
@@ -254,6 +281,9 @@ describe('admin ai', { concurrency: false }, () => {
     assert.equal(result.data.ai.model, '');
     assert.equal(result.data.ai.enabled, false);
     assert.equal(result.data.ai.keyConfigured, false);
+    assert.equal(result.data.ai.highConfidence, 0.8);
+    assert.equal(result.data.ai.mediumConfidence, 0.5);
+    assert.equal(result.data.ai.waitSeconds, 5);
     assert.equal(result.data.ai.updatedBy, null);
     assert.equal(result.data.ai.updatedAt, null);
     assert.equal(Object.hasOwn(result.data.ai, 'key'), false);
@@ -412,7 +442,8 @@ describe('admin ai', { concurrency: false }, () => {
     await viewer.connect();
     try {
       const doc = await viewer.db(server.dbName).collection('settings').findOne({ _id: 'ai' });
-      assert.deepEqual(Object.keys(doc).sort(), ['_id', 'enabled', 'model', 'updatedAt', 'updatedBy']);
+      const allowed = ['_id', 'enabled', 'highConfidence', 'mediumConfidence', 'model', 'updatedAt', 'updatedBy', 'waitSeconds'];
+      for (const key of Object.keys(doc)) assert.equal(allowed.includes(key), true, key);
       assert.equal(JSON.stringify(doc).includes(FIXTURE_KEY), false);
     } finally {
       await viewer.close();
@@ -431,11 +462,293 @@ describe('admin ai', { concurrency: false }, () => {
     assert.equal(result.data.field, undefined);
   });
 
+  it('stores thresholds and wait time, and rejects an impossible pair', async () => {
+    await clearSettings(server.dbName);
+    const viewer = new MongoClient(TEST_MONGO_URI, { serverSelectionTimeoutMS: 5000 });
+    await viewer.connect();
+    try {
+      await viewer.db(server.dbName).collection('settings').insertOne({
+        _id: 'ai',
+        model: 'pack.v1',
+        enabled: false,
+        updatedBy: DEV_LOGIN,
+        updatedAt: '2020-01-01T00:00:00.000Z',
+      });
+    } finally {
+      await viewer.close();
+    }
+
+    const defaults = await request(server.base, '/api/admin/ai', { cookie: devCookie });
+    assert.equal(defaults.data.ai.model, 'pack.v1');
+    assert.equal(defaults.data.ai.highConfidence, 0.8);
+    assert.equal(defaults.data.ai.mediumConfidence, 0.5);
+    assert.equal(defaults.data.ai.waitSeconds, 5);
+
+    const saved = await request(server.base, '/api/admin/ai', {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { highConfidence: 0.9, mediumConfidence: 0.4, waitSeconds: 8 },
+    });
+    assert.equal(saved.response.status, 200);
+    assert.equal(saved.data.ai.highConfidence, 0.9);
+    assert.equal(saved.data.ai.mediumConfidence, 0.4);
+    assert.equal(saved.data.ai.waitSeconds, 8);
+    assert.equal(saved.data.ai.model, 'pack.v1');
+
+    const level = await request(server.base, '/api/admin/ai', {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { mediumConfidence: 0.9 },
+    });
+    assert.equal(level.response.status, 400);
+    assert.equal(level.data.field, 'mediumConfidence');
+    assert.equal(level.data.error, 'Medium must be lower than high');
+
+    const wait = await request(server.base, '/api/admin/ai', {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { waitSeconds: 31 },
+    });
+    assert.equal(wait.response.status, 400);
+    assert.equal(wait.data.field, 'waitSeconds');
+
+    const tooSmall = await request(server.base, '/api/admin/ai', {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { waitSeconds: 0 },
+    });
+    assert.equal(tooSmall.response.status, 400);
+    assert.equal(tooSmall.data.field, 'waitSeconds');
+
+    const restored = await request(server.base, '/api/admin/ai', {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { highConfidence: 0.8, mediumConfidence: 0.5, waitSeconds: 5 },
+    });
+    assert.equal(restored.response.status, 200);
+    assert.equal(restored.data.ai.waitSeconds, 5);
+  });
+
+  it('tries a phrase for every outcome and every failure without logging the phrase', async () => {
+    const phrase = 'client-phrase-marker-for-try';
+    const saved = await request(server.base, '/api/admin/ai', {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { model: 'pack.v1', enabled: false },
+    });
+    assert.equal(saved.response.status, 200);
+    assert.equal(saved.data.ai.enabled, false);
+    process.env.OPENAI_API_KEY = FIXTURE_KEY;
+    process.env.OPENAI_BASE_URL = probe.baseUrl;
+
+    function content(fields) {
+      return JSON.stringify({
+        outcome: 'unclear',
+        optionIndex: null,
+        number: null,
+        commandAction: null,
+        commandObject: null,
+        confidence: 0,
+        ...fields,
+      });
+    }
+
+    const lines = await captureLogs(async () => {
+      const cases = [
+        {
+          fields: { outcome: 'option', optionIndex: 3, confidence: 0.91 },
+          options: ['1 monitor', '2 monitors', '3 monitors'],
+          outcome: 'option',
+          optionIndex: 3,
+          optionText: '3 monitors',
+          decision: 'accept',
+          decisionText: 'The system accepts this answer',
+        },
+        {
+          fields: { outcome: 'number', number: 3, confidence: 0.6 },
+          options: [],
+          outcome: 'number',
+          number: 3,
+          decision: 'confirm',
+          decisionText: 'The system asks the client: “Did I understand correctly: 3?” with Yes and No buttons',
+        },
+        {
+          fields: { outcome: 'command', commandAction: 'add', commandObject: 'lamp', confidence: 0.9 },
+          options: [],
+          outcome: 'command',
+          command: { action: 'add', object: 'lamp' },
+          decision: 'accept',
+          decisionText: 'The system accepts this answer',
+        },
+        {
+          fields: { outcome: 'question', confidence: 0.55 },
+          options: [],
+          outcome: 'question',
+          decision: 'confirm',
+          decisionText: 'The system asks the client: “Did I understand correctly: a question?” with Yes and No buttons',
+        },
+        {
+          fields: { outcome: 'unclear', confidence: 0.99 },
+          options: [],
+          outcome: 'unclear',
+          decision: 'buttons',
+          decisionText: 'The system shows the answer buttons',
+        },
+      ];
+
+      for (const item of cases) {
+        probe.setContent(content(item.fields));
+        const result = await request(server.base, '/api/admin/ai/try', {
+          method: 'POST',
+          cookie: devCookie,
+          body: { phrase, options: item.options },
+        });
+        assert.equal(result.response.status, 200, item.outcome);
+        assert.equal(result.data.ok, true, item.outcome);
+        assert.equal(result.data.outcome, item.outcome);
+        assert.equal(result.data.decision, item.decision);
+        assert.equal(result.data.decisionText, item.decisionText);
+        assert.equal(result.text.includes(phrase), false);
+        if (item.optionIndex) {
+          assert.equal(result.data.optionIndex, item.optionIndex);
+          assert.equal(result.data.optionText, item.optionText);
+        }
+        if (item.number) assert.equal(result.data.number, item.number);
+        if (item.command) assert.deepEqual(result.data.command, item.command);
+        if (item.outcome === 'unclear') assert.equal(result.data.confidence, 0.99);
+      }
+    });
+    assert.equal(lines.some((line) => line.includes(phrase)), false);
+
+    const badPhrase = await request(server.base, '/api/admin/ai/try', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { phrase: '   ', options: [] },
+    });
+    assert.equal(badPhrase.response.status, 400);
+    assert.equal(badPhrase.data.field, 'phrase');
+
+    const longPhrase = await request(server.base, '/api/admin/ai/try', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { phrase: 'a'.repeat(301), options: [] },
+    });
+    assert.equal(longPhrase.response.status, 400);
+    assert.equal(longPhrase.data.field, 'phrase');
+
+    const badOptions = await request(server.base, '/api/admin/ai/try', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { phrase: 'hello', options: Array.from({ length: 11 }, (_, index) => `opt-${index}`) },
+    });
+    assert.equal(badOptions.response.status, 400);
+    assert.equal(badOptions.data.field, 'options');
+
+    const longOption = await request(server.base, '/api/admin/ai/try', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { phrase: 'hello', options: ['x'.repeat(81)] },
+    });
+    assert.equal(longOption.response.status, 400);
+    assert.equal(longOption.data.field, 'options');
+
+    await clearSettings(server.dbName);
+    const noModel = await request(server.base, '/api/admin/ai/try', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { phrase: 'hello', options: [] },
+    });
+    assert.equal(noModel.response.status, 400);
+    assert.equal(noModel.data.error, 'Set a model name first');
+
+    await request(server.base, '/api/admin/ai', {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { model: 'pack.v1', enabled: false, waitSeconds: 1 },
+    });
+
+    const failures = [
+      ['no_key', () => { delete process.env.OPENAI_API_KEY; }, 'The API key is not set on the server'],
+      ['unauthorized', () => { process.env.OPENAI_API_KEY = FIXTURE_KEY; probe.setStatus(401); }, 'OpenAI rejected the API key'],
+      ['model_not_found', () => probe.setStatus(404), 'This model was not found for your account'],
+      ['rate_limited', () => probe.setStatus(429), 'OpenAI is limiting requests, try again later'],
+      ['provider_error', () => probe.setStatus(400), 'OpenAI returned an error'],
+      ['provider_error_body', () => probe.setContent('not-json'), 'OpenAI returned an error'],
+      ['timeout', () => probe.setDelay(2000), 'OpenAI did not answer within 1 seconds'],
+      ['unreachable', async () => { process.env.OPENAI_BASE_URL = await closedBaseUrl(); }, 'Could not reach OpenAI'],
+    ];
+
+    for (const [reason, prepare, message] of failures) {
+      await prepare();
+      const hits = probe.seen.hits;
+      const result = await request(server.base, '/api/admin/ai/try', {
+        method: 'POST',
+        cookie: adminCookie,
+        body: { phrase: 'hello', options: [] },
+      });
+      assert.equal(result.response.status, 200, reason);
+      assert.equal(result.data.ok, false, reason);
+      assert.equal(result.data.message, message, reason);
+      assert.equal(result.data.decision, 'buttons', reason);
+      assert.equal(result.data.decisionText, 'AI is unavailable: the system shows the answer buttons', reason);
+      if (reason === 'no_key') assert.equal(probe.seen.hits, hits);
+    }
+
+    process.env.OPENAI_API_KEY = FIXTURE_KEY;
+    process.env.OPENAI_BASE_URL = probe.baseUrl;
+    await request(server.base, '/api/admin/ai', {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { waitSeconds: 5 },
+    });
+  });
+
+  it('stops the 11th try within a minute', async () => {
+    process.env.OPENAI_API_KEY = FIXTURE_KEY;
+    process.env.OPENAI_BASE_URL = probe.baseUrl;
+    probe.setContent(JSON.stringify({
+      outcome: 'unclear',
+      optionIndex: null,
+      number: null,
+      commandAction: null,
+      commandObject: null,
+      confidence: 0.1,
+    }));
+    const made = await request(server.base, '/api/admin/users', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { login: 'try-runner', password: 'password-try-1', type: 'dev' },
+    });
+    assert.equal(made.response.status, 201);
+    const auth = await login(server.base, 'try-runner', 'password-try-1');
+    assert.equal(auth.response.status, 200);
+
+    for (let index = 0; index < 10; index += 1) {
+      const result = await request(server.base, '/api/admin/ai/try', {
+        method: 'POST',
+        cookie: auth.cookie,
+        body: { phrase: 'hello', options: [] },
+      });
+      assert.equal(result.response.status, 200, `try ${index + 1}`);
+      assert.equal(result.data.ok, true, `try ${index + 1}`);
+    }
+    const hits = probe.seen.hits;
+    const blocked = await request(server.base, '/api/admin/ai/try', {
+      method: 'POST',
+      cookie: auth.cookie,
+      body: { phrase: 'hello', options: [] },
+    });
+    assert.equal(blocked.response.status, 429);
+    assert.equal(blocked.data.error, 'Too many tries, wait a minute');
+    assert.equal(probe.seen.hits, hits);
+  });
+
   it('gives a client 403 and a visitor 401 on every AI route', async () => {
     const routes = [
       { method: 'GET', path: '/api/admin/ai' },
       { method: 'PATCH', path: '/api/admin/ai', body: { model: 'pack.v1' } },
       { method: 'POST', path: '/api/admin/ai/check' },
+      { method: 'POST', path: '/api/admin/ai/try', body: { phrase: 'hello', options: [] } },
     ];
     for (const route of routes) {
       const anonymous = await request(server.base, route.path, { method: route.method, body: route.body });

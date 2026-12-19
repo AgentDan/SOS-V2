@@ -108,6 +108,27 @@ describe('admin publish status', () => {
     assert.deepEqual(status.data, { pending: [] });
   });
 
+  it('returns an empty pending list for Admin', async () => {
+    const dev = await request(server.base, '/api/auth/login', {
+      method: 'POST',
+      body: { login: DEV_LOGIN, password: DEV_PASSWORD },
+    });
+    const created = await request(server.base, '/api/admin/users', {
+      method: 'POST',
+      cookie: dev.cookie,
+      body: { login: 'plain-admin', password: 'password1', role: 'admin' },
+    });
+    assert.equal(created.response.status, 201);
+
+    const adminAuth = await request(server.base, '/api/auth/login', {
+      method: 'POST',
+      body: { login: 'plain-admin', password: 'password1' },
+    });
+    const status = await request(server.base, '/api/admin/publish/status', { cookie: adminAuth.cookie });
+    assert.equal(status.response.status, 200);
+    assert.deepEqual(status.data, { pending: [] });
+  });
+
   it('rejects Client the same way as other admin routes', async () => {
     const dev = await request(server.base, '/api/auth/login', {
       method: 'POST',

@@ -23,7 +23,7 @@ export function ConnectionCard({
   const checkText = checkResult ? checkResultText(checkResult) : '';
 
   return (
-    <Card as="section" className="max-w-3xl p-4 sm:p-5" aria-labelledby="ai-connection-title">
+    <Card as="section" className="p-4 sm:p-5" aria-labelledby="ai-connection-title">
       <h2 id="ai-connection-title" className="m-0 font-display text-xl font-semibold">
         Connection
       </h2>

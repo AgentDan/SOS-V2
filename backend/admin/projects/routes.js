@@ -23,9 +23,9 @@ async function countsFor(projectId, products, models, types) {
   return { products: productCount, models: modelCount, types: typeCount };
 }
 
-export function createProjectsRoutes({ projects, users, models, products, types, requireRole }) {
+export function createProjectsRoutes({ projects, users, models, products, types, requirePermission }) {
   const router = Router();
-  router.use(requireRole('dev', 'admin'));
+  router.use(requirePermission('projects:manage'));
 
   router.get('/projects', async (_req, res, next) => {
     try {

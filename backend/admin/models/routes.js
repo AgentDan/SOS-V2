@@ -68,10 +68,10 @@ function fileNameFromQuery(filename) {
   return raw.split(/[/\\]/).pop() || '';
 }
 
-export function createModelsRoutes({ projects, models, requireRole }) {
+export function createModelsRoutes({ projects, models, requirePermission }) {
   const router = Router();
   const projectModels = Router({ mergeParams: true });
-  projectModels.use(requireRole('dev', 'admin'));
+  projectModels.use(requirePermission('catalog:manage'));
 
   projectModels.use(async (req, res, next) => {
     try {

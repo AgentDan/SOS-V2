@@ -11,3 +11,7 @@ export function saveAi(body) {
 export function checkAi() {
   return api('/api/admin/ai/check', { method: 'POST' });
 }
+
+export function tryPhrase(body) {
+  return api('/api/admin/ai/try', { method: 'POST', body });
+}

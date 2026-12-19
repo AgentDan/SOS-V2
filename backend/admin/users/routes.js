@@ -47,10 +47,10 @@ function validateType(type) {
   return null;
 }
 
-function actorMayManageType(actorRole, targetType) {
-  if (actorRole === 'dev') return USER_ROLES.includes(targetType);
-  if (actorRole === 'admin') return targetType === 'admin' || targetType === 'client';
-  return false;
+const ROLE_RANK = { client: 1, admin: 2, dev: 3 };
+
+function isDemotion(fromRole, toRole) {
+  return (ROLE_RANK[toRole] || 0) < (ROLE_RANK[fromRole] || 0);
 }
 
 function isLastActiveDev(target, list) {
@@ -92,9 +92,9 @@ async function resolveProjectId(projects, type, raw) {
   return { value: project.id };
 }
 
-export function createUsersRoutes({ users, projects, sessions, authConfig, requireRole }) {
+export function createUsersRoutes({ users, projects, sessions, authConfig, requirePermission }) {
   const router = Router();
-  router.use(requireRole('dev', 'admin'));
+  router.use(requirePermission('users:manage'));
 
   router.get('/users', async (_req, res, next) => {
     try {
@@ -127,11 +127,6 @@ export function createUsersRoutes({ users, projects, sessions, authConfig, requi
         sendError(res, 400, typeError, 'type');
         return;
       }
-      if (!actorMayManageType(req.user.role, type)) {
-        sendError(res, 403, 'Admins can create only Admin and Client accounts');
-        return;
-      }
-
       const projectChoice = await resolveProjectId(projects, type, body.projectId);
       if (projectChoice.error) {
         sendError(res, 400, projectChoice.error, projectChoice.field);
@@ -176,11 +171,6 @@ export function createUsersRoutes({ users, projects, sessions, authConfig, requi
         return;
       }
 
-      if (!actorMayManageType(req.user.role, target.role)) {
-        sendError(res, 403, 'Admins cannot change a Dev account');
-        return;
-      }
-
       const body = req.body && typeof req.body === 'object' ? req.body : {};
       const hasType =
         Object.prototype.hasOwnProperty.call(body, 'type') ||
@@ -208,16 +198,16 @@ export function createUsersRoutes({ users, projects, sessions, authConfig, requi
           sendError(res, 400, typeError, 'type');
           return;
         }
-        if (!actorMayManageType(req.user.role, type)) {
-          sendError(res, 403, 'Admins can assign only Admin or Client');
-          return;
-        }
         if (target.role === 'dev' && type !== 'dev') {
           const list = await users.list();
           if (isLastActiveDev(target, list)) {
             sendError(res, 409, 'You cannot demote the last active Dev');
             return;
           }
+        }
+        if (target.id === req.user.id && isDemotion(target.role, type)) {
+          sendError(res, 409, 'You cannot demote your own account');
+          return;
         }
         patch.role = type;
         nextType = type;
@@ -270,11 +260,6 @@ export function createUsersRoutes({ users, projects, sessions, authConfig, requi
         sendError(res, 404, 'User not found');
         return;
       }
-      if (!actorMayManageType(req.user.role, target.role)) {
-        sendError(res, 403, 'Admins cannot change a Dev account');
-        return;
-      }
-
       const password = req.body?.password;
       const passwordError = validatePasswordValue(password, authConfig);
       if (passwordError) {
@@ -297,10 +282,6 @@ export function createUsersRoutes({ users, projects, sessions, authConfig, requi
       const target = await users.findById(req.params.id);
       if (!target) {
         sendError(res, 404, 'User not found');
-        return;
-      }
-      if (!actorMayManageType(req.user.role, target.role)) {
-        sendError(res, 403, 'Admins cannot delete a Dev account');
         return;
       }
       if (target.id === req.user.id) {

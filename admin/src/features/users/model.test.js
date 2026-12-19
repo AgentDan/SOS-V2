@@ -38,15 +38,15 @@ describe('users permission mirror', () => {
     assert.match(deleteBlock(actor, last, onlyOneDev).reason, /last active Dev/);
   });
 
-  it('blocks an Admin from changing a Dev and allows Admin and Client accounts', () => {
+  it('lets anyone with users:manage create Dev, Admin and Client accounts', () => {
     const actor = { login: 'anna', role: 'admin' };
-    assert.equal(disableBlock(actor, users[0], users).blocked, true);
-    assert.equal(deleteBlock(actor, users[0], users).blocked, true);
-    assert.match(deleteBlock(actor, users[0], users).reason, /Dev/);
+    assert.equal(disableBlock(actor, users[0], users).blocked, false);
+    assert.equal(deleteBlock(actor, users[0], users).blocked, false);
     assert.equal(disableBlock(actor, users[2], users).blocked, false);
     assert.equal(deleteBlock(actor, users[2], users).blocked, false);
-    assert.deepEqual(creatableTypes(actor), ['admin', 'client']);
+    assert.deepEqual(creatableTypes(actor), ['dev', 'admin', 'client']);
     assert.deepEqual(creatableTypes({ login: 'danil', role: 'dev' }), ['dev', 'admin', 'client']);
+    assert.deepEqual(creatableTypes({ login: 'shop-01', role: 'client' }), []);
   });
 });
 

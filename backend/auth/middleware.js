@@ -1,5 +1,6 @@
 import { config } from '../config/index.js';
 import { readCookie } from './cookies.js';
+import { hasPermission } from './rights.js';
 
 export function createAuthMiddleware({ sessions, users, authConfig = config.auth }) {
   async function resolveUser(req) {
@@ -37,5 +38,19 @@ export function createAuthMiddleware({ sessions, users, authConfig = config.auth
     };
   }
 
-  return { requireLogin, requireRole, resolveUser };
+  function requirePermission(permission) {
+    return (req, res, next) => {
+      if (!req.user) {
+        res.status(401).json({ error: 'Требуется вход' });
+        return;
+      }
+      if (!hasPermission(req.user.role, permission)) {
+        res.status(403).json({ error: 'Недостаточно прав' });
+        return;
+      }
+      next();
+    };
+  }
+
+  return { requireLogin, requireRole, requirePermission, resolveUser };
 }

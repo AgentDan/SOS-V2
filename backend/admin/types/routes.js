@@ -26,10 +26,10 @@ function sendKnown(res, err) {
   return false;
 }
 
-export function createTypesRoutes({ projects, types, requireRole }) {
+export function createTypesRoutes({ projects, types, requirePermission }) {
   const router = Router();
   const projectTypes = Router({ mergeParams: true });
-  projectTypes.use(requireRole('dev', 'admin'));
+  projectTypes.use(requirePermission('catalog:manage'));
 
   projectTypes.use(async (req, res, next) => {
     try {

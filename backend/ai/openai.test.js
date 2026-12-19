@@ -1,6 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createOpenAiClient } from './openai.js';
 
 const FIXTURE_KEY = 'fixture-key-for-openai-client-test';
@@ -180,6 +183,157 @@ describe('openai client', () => {
         if (previous === undefined) delete process.env.OPENAI_API_KEY;
         else process.env.OPENAI_API_KEY = previous;
       }
+    } finally {
+      await probe.close();
+    }
+  });
+});
+
+function startChatProbe() {
+  const seen = { hits: 0, bearer: false, body: null };
+  let status = 200;
+  let delayMs = 0;
+  let content = JSON.stringify({
+    outcome: 'option',
+    optionIndex: 1,
+    number: null,
+    commandAction: null,
+    commandObject: null,
+    confidence: 0.91,
+  });
+  const server = http.createServer((req, res) => {
+    seen.hits += 1;
+    seen.bearer = (req.headers.authorization || '') === `Bearer ${FIXTURE_KEY}`;
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      try {
+        seen.body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      } catch {
+        seen.body = null;
+      }
+      const send = () => {
+        if (res.writableEnded) return;
+        res.writeHead(status, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          leak: BODY_MARKER,
+          choices: [{ message: { content } }],
+        }));
+      };
+      if (delayMs > 0) setTimeout(send, delayMs);
+      else send();
+    });
+  });
+  return listen(server).then((port) => ({
+    baseUrl: `http://127.0.0.1:${port}`,
+    seen,
+    setStatus(next) {
+      status = next;
+      delayMs = 0;
+    },
+    setContent(next) {
+      content = next;
+      status = 200;
+      delayMs = 0;
+    },
+    setDelay(next) {
+      delayMs = next;
+      status = 200;
+    },
+    close: () => closeServer(server),
+  }));
+}
+
+describe('chooseOutcome', () => {
+  it('sends a strict schema, keeps the phrase out of the system message, and reads a normal reply', async () => {
+    const probe = await startChatProbe();
+    const phrase = 'client-phrase-marker-for-choose';
+    try {
+      const client = createOpenAiClient({
+        getKey: () => FIXTURE_KEY,
+        baseUrl: probe.baseUrl,
+        timeoutMs: 1000,
+      });
+      const result = await client.chooseOutcome({
+        model: 'pack.v1',
+        phrase,
+        options: ['one monitor', 'two monitors'],
+        timeoutMs: 1000,
+      });
+      assert.equal(result.ok, true);
+      assert.equal(result.reply.outcome, 'option');
+      assert.equal(result.reply.optionIndex, 1);
+      assert.equal(probe.seen.bearer, true);
+      assert.equal(probe.seen.body.response_format.type, 'json_schema');
+      assert.equal(probe.seen.body.response_format.json_schema.strict, true);
+      assert.equal(Object.hasOwn(probe.seen.body, 'temperature'), false);
+      assert.equal(Object.hasOwn(probe.seen.body, 'max_tokens'), false);
+      const system = probe.seen.body.messages.find((message) => message.role === 'system').content;
+      const user = probe.seen.body.messages.find((message) => message.role === 'user').content;
+      const file = fs.readFileSync(
+        path.join(path.dirname(fileURLToPath(import.meta.url)), 'prompts', 'choose-outcome.txt'),
+        'utf8',
+      ).trim();
+      assert.equal(system, file);
+      assert.equal(system.includes(phrase), false);
+      assert.equal(user.includes(phrase), true);
+      assert.match(user, /1\. one monitor/);
+      assert.match(user, /<<<PHRASE/);
+      assertNoMarker(result);
+    } finally {
+      await probe.close();
+    }
+  });
+
+  it('returns provider_error for a bad body, missing fields, or HTTP 400', async () => {
+    const probe = await startChatProbe();
+    try {
+      const client = createOpenAiClient({
+        getKey: () => FIXTURE_KEY,
+        baseUrl: probe.baseUrl,
+      });
+      probe.setContent('not-json');
+      const broken = await client.chooseOutcome({ model: 'pack.v1', phrase: 'hi', options: [], timeoutMs: 1000 });
+      assert.equal(broken.reason, 'provider_error');
+      assertNoMarker(broken);
+
+      probe.setContent(JSON.stringify({ outcome: 'option' }));
+      const partial = await client.chooseOutcome({ model: 'pack.v1', phrase: 'hi', options: [], timeoutMs: 1000 });
+      assert.equal(partial.reason, 'provider_error');
+      assertNoMarker(partial);
+
+      probe.setStatus(400);
+      const rejected = await client.chooseOutcome({ model: 'pack.v1', phrase: 'hi', options: [], timeoutMs: 1000 });
+      assert.equal(rejected.ok, false);
+      assert.equal(rejected.reason, 'provider_error');
+      assertNoMarker(rejected);
+    } finally {
+      await probe.close();
+    }
+  });
+
+  it('returns timeout when the completion is slower than timeoutMs, and no_key without a request', async () => {
+    const probe = await startChatProbe();
+    try {
+      probe.setDelay(1000);
+      const client = createOpenAiClient({
+        getKey: () => FIXTURE_KEY,
+        baseUrl: probe.baseUrl,
+      });
+      const slow = await client.chooseOutcome({ model: 'pack.v1', phrase: 'hi', options: [], timeoutMs: 40 });
+      assert.equal(slow.reason, 'timeout');
+      assert.ok(slow.ms < 700);
+      assertNoMarker(slow);
+
+      const hits = probe.seen.hits;
+      const empty = createOpenAiClient({
+        getKey: () => '',
+        baseUrl: probe.baseUrl,
+      });
+      const missing = await empty.chooseOutcome({ model: 'pack.v1', phrase: 'hi', options: [] });
+      assert.equal(missing.reason, 'no_key');
+      assert.equal(probe.seen.hits, hits);
+      assertNoMarker(missing);
     } finally {
       await probe.close();
     }

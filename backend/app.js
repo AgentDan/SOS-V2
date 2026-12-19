@@ -111,7 +111,7 @@ export async function createApp(options = {}) {
     lockMinutes: authConfig.lockMinutes,
     now: options.now,
   });
-  const { requireLogin, requireRole } = createAuthMiddleware({
+  const { requireLogin, requireRole, requirePermission } = createAuthMiddleware({
     sessions,
     users,
     authConfig,
@@ -174,6 +174,7 @@ export async function createApp(options = {}) {
       sessions,
       authConfig,
       requireRole,
+      requirePermission,
     }),
   );
 

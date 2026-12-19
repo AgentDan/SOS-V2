@@ -190,27 +190,44 @@ describe('admin users api', () => {
       password: 'password1',
       type: 'dev',
     });
-    assert.equal(adminCreateDev.response.status, 403);
+    assert.equal(adminCreateDev.response.status, 201);
+    assert.equal(adminCreateDev.data.user.type, 'dev');
 
-    const adminPatchDev = await request(server.base, `/api/admin/users/${devUser.id}`, {
+    const adminPatchDev = await request(server.base, `/api/admin/users/${adminCreateDev.data.user.id}`, {
       method: 'PATCH',
       cookie: adminCookie,
-      body: { active: false },
+      body: { type: 'admin' },
     });
-    assert.equal(adminPatchDev.response.status, 403);
+    assert.equal(adminPatchDev.response.status, 200);
+    assert.equal(adminPatchDev.data.user.type, 'admin');
 
-    const adminPasswordDev = await request(server.base, `/api/admin/users/${devUser.id}/password`, {
+    const adminPromoteDev = await request(server.base, `/api/admin/users/${adminCreateDev.data.user.id}`, {
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { type: 'dev' },
+    });
+    assert.equal(adminPromoteDev.response.status, 200);
+
+    const adminPasswordDev = await request(server.base, `/api/admin/users/${adminCreateDev.data.user.id}/password`, {
       method: 'POST',
       cookie: adminCookie,
       body: { password: 'password9' },
     });
-    assert.equal(adminPasswordDev.response.status, 403);
+    assert.equal(adminPasswordDev.response.status, 200);
+    assertNoPassword(adminPasswordDev.data, 'password9');
 
-    const adminDeleteDev = await request(server.base, `/api/admin/users/${devUser.id}`, {
+    const adminDisableDev = await request(server.base, `/api/admin/users/${adminCreateDev.data.user.id}`, {
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { active: false },
+    });
+    assert.equal(adminDisableDev.response.status, 200);
+
+    const adminDeleteDev = await request(server.base, `/api/admin/users/${adminCreateDev.data.user.id}`, {
       method: 'DELETE',
       cookie: adminCookie,
     });
-    assert.equal(adminDeleteDev.response.status, 403);
+    assert.equal(adminDeleteDev.response.status, 200);
 
     const adminCreateClient = await createUser(server.base, adminCookie, {
       login: 'from-admin',

@@ -1,5 +1,30 @@
 export const USER_TYPES = ['dev', 'admin', 'client'];
 
+// Mirror of backend/auth/rights.js. Dev and Admin are equal for now; split here later.
+const STAFF_PERMISSIONS = [
+  'users:manage',
+  'projects:manage',
+  'catalog:manage',
+  'publish:view',
+  'ai:manage',
+  'clientData:read',
+];
+
+const RIGHTS = {
+  dev: STAFF_PERMISSIONS,
+  admin: STAFF_PERMISSIONS,
+  client: [],
+};
+
+export function permissionsFor(role) {
+  const list = RIGHTS[String(role || '').trim().toLowerCase()];
+  return list ? [...list] : [];
+}
+
+export function hasPermission(role, permission) {
+  return permissionsFor(role).includes(permission);
+}
+
 export function normalizeType(value) {
   return String(value || '').trim().toLowerCase();
 }
@@ -30,11 +55,7 @@ export function isSelf(actor, target) {
 }
 
 export function actorMayManageType(actorRole, targetType) {
-  const role = normalizeType(actorRole);
-  const type = normalizeType(targetType);
-  if (role === 'dev') return USER_TYPES.includes(type);
-  if (role === 'admin') return type === 'admin' || type === 'client';
-  return false;
+  return hasPermission(actorRole, 'users:manage') && USER_TYPES.includes(normalizeType(targetType));
 }
 
 export function canManageUser(actor, target) {
@@ -43,9 +64,8 @@ export function canManageUser(actor, target) {
 }
 
 export function creatableTypes(actor) {
-  if (normalizeType(actor?.role) === 'dev') return [...USER_TYPES];
-  if (normalizeType(actor?.role) === 'admin') return ['admin', 'client'];
-  return [];
+  if (!hasPermission(actor?.role, 'users:manage')) return [];
+  return [...USER_TYPES];
 }
 
 export function activeDevCount(users) {
@@ -60,7 +80,7 @@ export function isLastActiveDev(target, users) {
 export function disableBlock(actor, target, users) {
   if (!target) return { blocked: true, reason: 'No user selected' };
   if (!canManageUser(actor, target)) {
-    return { blocked: true, reason: 'Admins cannot change a Dev account' };
+    return { blocked: true, reason: 'You cannot change this account' };
   }
   if (isSelf(actor, target) && isUserActive(target)) {
     return { blocked: true, reason: 'You cannot disable your own account' };
@@ -74,7 +94,7 @@ export function disableBlock(actor, target, users) {
 export function deleteBlock(actor, target, users) {
   if (!target) return { blocked: true, reason: 'No user selected' };
   if (!canManageUser(actor, target)) {
-    return { blocked: true, reason: 'Admins cannot delete a Dev account' };
+    return { blocked: true, reason: 'You cannot delete this account' };
   }
   if (isSelf(actor, target)) {
     return { blocked: true, reason: 'You cannot delete your own account' };
@@ -87,7 +107,7 @@ export function deleteBlock(actor, target, users) {
 
 export function typeChangeBlock(actor, target) {
   if (!canManageUser(actor, target)) {
-    return { blocked: true, reason: 'Admins cannot change a Dev account' };
+    return { blocked: true, reason: 'You cannot change this account' };
   }
   return { blocked: false, reason: '' };
 }
@@ -95,7 +115,6 @@ export function typeChangeBlock(actor, target) {
 export const DELETE_REASONS = [
   'You cannot delete your own account',
   'You cannot delete the last active Dev',
-  'An Admin cannot delete a Dev account',
 ];
 
 export function deleteConfirmEnabled(typed, login) {
