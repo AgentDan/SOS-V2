@@ -43,7 +43,7 @@ describe('catalog tabs', () => {
       section: 'products',
       onSelect() {},
     }));
-    const labels = [...html.matchAll(/role="tab"[^>]*>([^<]+) <span>/g)].map((match) => match[1]);
+    const labels = [...html.matchAll(/role="tab"[^>]*>([^<]+)<span/g)].map((match) => match[1]);
     assert.deepEqual(labels, ['Products', 'Types']);
   });
 });

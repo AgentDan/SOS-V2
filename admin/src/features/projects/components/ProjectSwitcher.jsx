@@ -8,7 +8,7 @@ export function ProjectSwitcher({ projects, currentId, query, onQuery, onSelect 
   const visible = filterProjects(projects, showSearch ? query : '');
 
   return (
-    <Menu className="top-[calc(100%-8px)] left-0 min-w-[280px] p-2" role="listbox" aria-label="Switch project">
+    <Menu className="top-[calc(100%-8px)] left-0 min-w-[280px] p-2 text-ink" role="listbox" aria-label="Switch project">
       <p className="mx-2 mt-1 mb-2 text-cap font-semibold tracking-[0.08em] text-muted uppercase">Switch project</p>
       {showSearch ? (
         <Field id="project-find" label="Find a project" labelHidden className="mb-2">

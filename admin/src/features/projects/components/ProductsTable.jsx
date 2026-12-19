@@ -1,5 +1,6 @@
 import { Button } from '../../../shared/ui/Button.jsx';
 import { Field } from '../../../shared/ui/Field.jsx';
+import { FilterChips } from '../../../shared/ui/FilterChips.jsx';
 import { Pill } from '../../../shared/ui/Pill.jsx';
 import { Table, Td, Th } from '../../../shared/ui/Table.jsx';
 import { TextInput } from '../../../shared/ui/TextInput.jsx';
@@ -34,18 +35,13 @@ export function ProductsTable({
         <Button className="ml-auto" onClick={onAdd}>+ Add product</Button>
       </div>
       {products.length ? (
-        <div className="mb-3.5 flex flex-wrap gap-2" role="group" aria-label="Filter by type">
-          {chips.map((chip) => (
-            <button
-              key={chip.id}
-              type="button"
-              className={`min-h-9 cursor-pointer rounded-full px-3 font-semibold ${chip.id === typeId ? 'border border-charcoal bg-charcoal text-white' : 'border border-line-strong bg-white'}`}
-              aria-pressed={chip.id === typeId}
-              onClick={() => onType(chip.id)}
-            >
-              {chip.label} · {chip.count}
-            </button>
-          ))}
+        <div className="mb-3.5">
+          <FilterChips
+            label="Filter by type"
+            items={chips}
+            selected={typeId}
+            onSelect={onType}
+          />
         </div>
       ) : null}
       <Table>

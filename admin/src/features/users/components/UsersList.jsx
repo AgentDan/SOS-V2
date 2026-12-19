@@ -1,6 +1,7 @@
 import { Button } from '../../../shared/ui/Button.jsx';
 import { Card } from '../../../shared/ui/Card.jsx';
 import { Field } from '../../../shared/ui/Field.jsx';
+import { FilterChips } from '../../../shared/ui/FilterChips.jsx';
 import { Pill } from '../../../shared/ui/Pill.jsx';
 import { Table, Td, Th } from '../../../shared/ui/Table.jsx';
 import { TextInput } from '../../../shared/ui/TextInput.jsx';
@@ -46,10 +47,10 @@ export function UsersList({ users, query, filter, selectedId, actor, loading, pr
   const counts = typeCounts(users);
   const visible = filterUsers(users, { query, type: filter });
   const chips = [
-    ['all', 'All', counts.all],
-    ['dev', 'Dev', counts.dev],
-    ['admin', 'Admin', counts.admin],
-    ['client', 'Client', counts.client],
+    { id: 'all', label: 'All', count: counts.all },
+    { id: 'dev', label: 'Dev', count: counts.dev },
+    { id: 'admin', label: 'Admin', count: counts.admin },
+    { id: 'client', label: 'Client', count: counts.client },
   ];
 
   return (
@@ -64,19 +65,12 @@ export function UsersList({ users, query, filter, selectedId, actor, loading, pr
             onChange={(event) => onQuery(event.target.value)}
           />
         </Field>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by type">
-          {chips.map(([id, label, count]) => (
-            <button
-              key={id}
-              type="button"
-              className={`h-9 cursor-pointer rounded-full px-3 text-sm font-semibold ${filter === id ? 'bg-charcoal text-white' : 'border border-line-strong bg-white'}`}
-              aria-pressed={filter === id}
-              onClick={() => onFilter(id)}
-            >
-              {label} · {count}
-            </button>
-          ))}
-        </div>
+        <FilterChips
+          label="Filter by type"
+          items={chips}
+          selected={filter}
+          onSelect={onFilter}
+        />
       </div>
       {visible.length ? (
         <>

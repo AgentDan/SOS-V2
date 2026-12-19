@@ -69,7 +69,7 @@ export function ProjectBody({
 
   return (
     <>
-      <div ref={switcherRef}>
+      <div ref={switcherRef} className="relative z-20">
         <ProjectHeader
           project={project}
           projects={projects}
@@ -89,32 +89,36 @@ export function ProjectBody({
           onDelete={onDelete}
         />
       </div>
-      <ProjectTabs mainTab={mainTab} onSelect={onMainTab} />
-      {mainTab === 'catalog' ? (
-        <>
-          <CatalogTabs counts={project.counts} section={section} onSelect={onSection} />
-          <div hidden={section === 'types'}>
-            <ProductsSection
-              key={project.id}
-              projectId={project.id}
-              epoch={catalogEpoch}
-              onCount={onProductsCount}
-            />
-          </div>
-          <div hidden={section !== 'types'}>
-            <TypesPanel
-              key={project.id}
-              projectId={project.id}
-              onCount={onTypesCount}
-              onRenamed={() => setCatalogEpoch((value) => value + 1)}
-            />
-          </div>
-        </>
-      ) : mainTab === 'dialogue' ? (
-        <DialoguePanel />
-      ) : (
-        <p className="mt-4 text-muted">Not built yet</p>
-      )}
+      <div className="rounded-b-card bg-sand px-4 pt-3.5 pb-4">
+        <ProjectTabs mainTab={mainTab} onSelect={onMainTab} />
+        <div className={`rounded-card rounded-tl-none border border-line bg-white px-5 pb-5 ${mainTab === 'catalog' ? '' : 'pt-5'}`}>
+          {mainTab === 'catalog' ? (
+            <>
+              <CatalogTabs counts={project.counts} section={section} onSelect={onSection} />
+              <div hidden={section === 'types'}>
+                <ProductsSection
+                  key={project.id}
+                  projectId={project.id}
+                  epoch={catalogEpoch}
+                  onCount={onProductsCount}
+                />
+              </div>
+              <div hidden={section !== 'types'}>
+                <TypesPanel
+                  key={project.id}
+                  projectId={project.id}
+                  onCount={onTypesCount}
+                  onRenamed={() => setCatalogEpoch((value) => value + 1)}
+                />
+              </div>
+            </>
+          ) : mainTab === 'dialogue' ? (
+            <DialoguePanel key={project.id} projectId={project.id} />
+          ) : (
+            <p className="mt-4 text-muted">Not built yet</p>
+          )}
+        </div>
+      </div>
     </>
   );
 }

@@ -5,6 +5,7 @@ import { createProjectsRoutes } from './projects/index.js';
 import { createModelsRoutes } from './models/index.js';
 import { createProductsRoutes } from './products/index.js';
 import { createTypesRoutes } from './types/index.js';
+import { createDialogueRoutes } from './dialogue/index.js';
 import { createAiRoutes } from './ai/index.js';
 
 export function createAdminRoutes(deps) {
@@ -14,6 +15,7 @@ export function createAdminRoutes(deps) {
   router.use(createModelsRoutes(deps));
   router.use(createProductsRoutes(deps));
   router.use(createTypesRoutes(deps));
+  router.use(createDialogueRoutes(deps));
   router.use(createUsersRoutes(deps));
   router.use(createAiRoutes(deps));
   return router;

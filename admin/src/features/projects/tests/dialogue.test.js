@@ -1,21 +1,151 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { dialogueSample } from '../model/dialogueSample.js';
+import {
+  answerFormId,
+  answerFormLabel,
+  cardErrors,
+  comesFrom,
+  createQuestionError,
+  filterQuestions,
+  goesTo,
+  importanceId,
+  importanceLabel,
+  nextAnswerId,
+  phaseId,
+  phaseLabel,
+  questionChecks,
+} from '../model/dialogue.js';
 
-describe('dialogue sample', () => {
-  it('has 21 unique question ids in phases of 6, 14 and 1', () => {
-    const ids = dialogueSample.questions.map((question) => question.id);
-    assert.equal(ids.length, 21);
-    assert.equal(new Set(ids).size, 21);
-    assert.equal(dialogueSample.questions.filter((question) => question.phase === 'situation').length, 6);
-    assert.equal(dialogueSample.questions.filter((question) => question.phase === 'needs').length, 14);
-    assert.equal(dialogueSample.questions.filter((question) => question.phase === 'confirmation').length, 1);
+const questions = [
+  {
+    id: 'Q-01',
+    position: 1,
+    text: 'Who is it for?',
+    phase: 'situation',
+    answers: [
+      { id: 'a1', label: 'Me', synonyms: '', does: 'need', next: 'Q-02' },
+      { id: 'a2', label: 'Us', synonyms: '', does: 'need', next: 'Q-02' },
+    ],
+    rejectNext: 'END',
+  },
+  {
+    id: 'Q-02',
+    position: 2,
+    text: 'How many monitors?',
+    phase: 'needs',
+    answers: [
+      { id: 'a1', label: 'One', synonyms: '', does: 'need', next: 'SHOW' },
+      { id: 'a2', label: 'Two', synonyms: '', does: 'need', next: 'Q-02' },
+    ],
+    rejectNext: 'Q-01',
+  },
+  {
+    id: 'SHOW',
+    position: 3,
+    text: 'Is everything right?',
+    phase: 'confirmation',
+    answers: [
+      { id: 'a1', label: 'Yes', synonyms: '', does: 'need', next: 'END' },
+      { id: 'a2', label: 'No', synonyms: '', does: 'need', next: 'Q-02' },
+    ],
+    rejectNext: 'END',
+  },
+  {
+    id: 'Q-09',
+    position: 4,
+    text: 'Unused extra',
+    phase: 'needs',
+    answers: [{ id: 'a1', label: 'Only', synonyms: '', does: 'need', next: '' }],
+    rejectNext: 'END',
+  },
+];
+
+describe('dialogue labels', () => {
+  it('maps codes and captions both ways', () => {
+    assert.equal(phaseLabel('situation'), 'Situation');
+    assert.equal(phaseId('Needs'), 'needs');
+    assert.equal(importanceLabel('high'), 'High');
+    assert.equal(importanceId('Low'), 'low');
+    assert.equal(answerFormLabel('catalog'), 'Catalog');
+    assert.equal(answerFormId('Buttons'), 'buttons');
+  });
+});
+
+describe('dialogue checks', () => {
+  it('marks reachability, a path to END, two answers and a missing next step', () => {
+    const start = questionChecks(questions[0], questions);
+    assert.equal(start.find((check) => check.id === 'reachable').status, 'ok');
+    assert.equal(start.find((check) => check.id === 'path-end').status, 'ok');
+    assert.equal(start.find((check) => check.id === 'two-answers').status, 'ok');
+
+    const isolated = questionChecks(questions[3], questions);
+    assert.equal(isolated.find((check) => check.id === 'reachable').label, 'Reachable from Q-01');
+    assert.equal(isolated.find((check) => check.id === 'reachable').status, 'warning');
+    assert.equal(isolated.find((check) => check.id === 'two-answers').status, 'warning');
+    assert.equal(isolated.find((check) => check.id === 'next-step').status, 'warning');
   });
 
-  it('points every Q-04P answer next step at an existing question or END', () => {
-    const ids = new Set(dialogueSample.questions.map((question) => question.id));
-    for (const answer of dialogueSample.card.answers) {
-      assert.ok(ids.has(answer.next) || answer.next === 'END', answer.next);
-    }
+  it('does not hang on a cycle and still finds END', () => {
+    const loop = questionChecks(questions[1], questions);
+    assert.equal(loop.find((check) => check.id === 'path-end').status, 'ok');
+    const trapped = [
+      {
+        id: 'Q-01',
+        position: 1,
+        text: 'Loop',
+        phase: 'situation',
+        answers: [
+          { id: 'a1', label: 'A', next: 'Q-02' },
+          { id: 'a2', label: 'B', next: 'Q-02' },
+        ],
+        rejectNext: 'Q-02',
+      },
+      {
+        id: 'Q-02',
+        position: 2,
+        text: 'Back',
+        phase: 'needs',
+        answers: [
+          { id: 'a1', label: 'A', next: 'Q-01' },
+          { id: 'a2', label: 'B', next: 'Q-01' },
+        ],
+        rejectNext: 'Q-01',
+      },
+    ];
+    const stuck = questionChecks(trapped[0], trapped);
+    assert.equal(stuck.find((check) => check.id === 'path-end').status, 'warning');
+  });
+});
+
+describe('dialogue relations and filter', () => {
+  it('lists comes from and goes to without END', () => {
+    assert.deepEqual(comesFrom('Q-02', questions), ['Q-01', 'Q-02', 'SHOW']);
+    assert.deepEqual(goesTo(questions[1]), ['SHOW', 'Q-02', 'Q-01']);
+  });
+
+  it('filters by code, text and phase', () => {
+    assert.deepEqual(filterQuestions(questions, { query: 'q-02' }).map((item) => item.id), ['Q-02']);
+    assert.deepEqual(filterQuestions(questions, { query: 'monitors' }).map((item) => item.id), ['Q-02']);
+    assert.deepEqual(
+      filterQuestions(questions, { phase: 'needs' }).map((item) => item.id),
+      ['Q-02', 'Q-09'],
+    );
+    assert.deepEqual(filterQuestions(questions, { query: 'zzz' }), []);
+  });
+
+  it('builds the next answer id from the current maximum', () => {
+    assert.equal(nextAnswerId([]), 'a1');
+    assert.equal(nextAnswerId([{ id: 'a1' }, { id: 'a3' }]), 'a4');
+  });
+
+  it('uses the same create and card rules as the stored fields', () => {
+    assert.equal(createQuestionError({ id: 'q-01', text: 'Hi', phase: 'situation' }).id.includes('A-Z'), true);
+    assert.equal(cardErrors({ ...questions[0], answers: questions[0].answers }, questions).text, undefined);
+    const bad = cardErrors({
+      ...questions[0],
+      answers: [{ id: 'a1', label: '', synonyms: '', does: 'need', next: 'MISSING' }],
+    }, questions);
+    assert.equal(bad['answers.0.label'], 'Answer label is required');
+    assert.equal(bad['answers.0.next'], 'Next step must be END or an existing question in this project');
   });
 });

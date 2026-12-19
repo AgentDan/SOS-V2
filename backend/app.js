@@ -9,6 +9,7 @@ import { createProjectsStore } from './admin/projects/store.js';
 import { createModelsService, createModelsStore } from './admin/models/index.js';
 import { createProductsService, createProductsStore, migrateProductTypes } from './admin/products/index.js';
 import { createTypesService, createTypesStore } from './admin/types/index.js';
+import { createDialogueService, createDialogueStore } from './admin/dialogue/index.js';
 import { createAiService, createAiStore } from './admin/ai/index.js';
 import { createOpenAiClient } from './ai/openai.js';
 import { createStorage } from './storage/index.js';
@@ -56,6 +57,7 @@ export async function createApp(options = {}) {
   const modelCards = createModelsStore(db.collection('models'));
   const productCards = createProductsStore(db.collection('products'));
   const typeCards = createTypesStore(db.collection('types'));
+  const dialogueCards = createDialogueStore(db.collection('dialogue_questions'));
   await migrateProductTypes({
     products: productCards,
     findTypeByName: (projectId, name) => typeCards.findByName(projectId, name),
@@ -95,6 +97,7 @@ export async function createApp(options = {}) {
     findProductsByType: (projectId, typeId) => productCards.listByType(projectId, typeId),
     countProductsByType: (projectId, typeId) => productCards.countByType(projectId, typeId),
   });
+  const dialogue = createDialogueService({ questions: dialogueCards });
   const openai = Object.prototype.hasOwnProperty.call(options, 'openai')
     ? options.openai
     : createOpenAiClient();
@@ -170,6 +173,7 @@ export async function createApp(options = {}) {
       models,
       products,
       types,
+      dialogue,
       ai,
       sessions,
       authConfig,
