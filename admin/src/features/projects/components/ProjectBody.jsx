@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
 import { Card } from '../../../shared/ui/Card.jsx';
 import { CatalogTabs } from './CatalogTabs.jsx';
-import { ModelsPanel } from './ModelsPanel.jsx';
 import { TypesPanel } from './TypesPanel.jsx';
 import { ProductsSection } from './ProductsSection.jsx';
 import { ProjectHeader } from './ProjectHeader.jsx';
@@ -33,7 +32,6 @@ export function ProjectBody({
   onDelete,
   onMainTab,
   onSection,
-  onModelsCount,
   onProductsCount,
   onTypesCount,
 }) {
@@ -94,31 +92,22 @@ export function ProjectBody({
       {mainTab === 'catalog' ? (
         <>
           <CatalogTabs counts={project.counts} section={section} onSelect={onSection} />
-          {section === 'products' || section === 'types' ? (
-            <>
-              <div hidden={section !== 'products'}>
-                <ProductsSection
-                  key={project.id}
-                  projectId={project.id}
-                  epoch={catalogEpoch}
-                  onCount={onProductsCount}
-                  onModelsCount={onModelsCount}
-                />
-              </div>
-              <div hidden={section !== 'types'}>
-                <TypesPanel
-                  key={project.id}
-                  projectId={project.id}
-                  onCount={onTypesCount}
-                  onRenamed={() => setCatalogEpoch((value) => value + 1)}
-                />
-              </div>
-            </>
-          ) : section === 'models' ? (
-            <ModelsPanel projectId={project.id} onCount={onModelsCount} />
-          ) : (
-            <p className="mt-4 text-muted">Not built yet</p>
-          )}
+          <div hidden={section === 'types'}>
+            <ProductsSection
+              key={project.id}
+              projectId={project.id}
+              epoch={catalogEpoch}
+              onCount={onProductsCount}
+            />
+          </div>
+          <div hidden={section !== 'types'}>
+            <TypesPanel
+              key={project.id}
+              projectId={project.id}
+              onCount={onTypesCount}
+              onRenamed={() => setCatalogEpoch((value) => value + 1)}
+            />
+          </div>
         </>
       ) : (
         <p className="mt-4 text-muted">Not built yet</p>

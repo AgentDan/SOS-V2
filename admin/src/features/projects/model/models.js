@@ -11,11 +11,6 @@ export function formatSizeMm(size) {
   return `${size.x}×${size.y}×${size.z}`;
 }
 
-export function nameFromFile(filename) {
-  const base = String(filename || '').split(/[/\\]/).pop();
-  return base.replace(/\.glb$/i, '');
-}
-
 export function modelFileError(file) {
   if (!file) return 'Choose a .glb file';
   const name = String(file.name || '');

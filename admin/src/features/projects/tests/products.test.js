@@ -2,7 +2,6 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { formatModelDate } from '../model/models.js';
 import {
-  countWithoutModel,
   filterProducts,
   formatPriceEur,
   formatProductSize,
@@ -10,6 +9,7 @@ import {
   productFieldErrors,
   productHasErrors,
   productModelMeta,
+  productTypeChips,
   removeModelMessage,
 } from '../model/products.js';
 
@@ -20,16 +20,30 @@ const products = [
 ];
 
 describe('filterProducts', () => {
-  it('searches sku and name and keeps products with no model on the no-3d chip', () => {
+  it('searches sku and name', () => {
     assert.deepEqual(filterProducts(products, { query: 'desk' }).map((product) => product.id), ['1']);
     assert.deepEqual(filterProducts(products, { query: 'LAMP' }).map((product) => product.id), ['2']);
     assert.deepEqual(filterProducts(products, { query: 'oak' }).map((product) => product.id), ['1']);
-    assert.deepEqual(
-      filterProducts(products, { chip: 'no-3d' }).map((product) => product.id),
-      ['2', '3'],
-    );
-    assert.equal(countWithoutModel(products), 2);
     assert.equal(filterProducts(products, { query: 'missing' }).length, 0);
+  });
+
+  it('keeps products of the selected type and combines that with search', () => {
+    assert.deepEqual(filterProducts(products, { typeId: 'desk' }).map((product) => product.id), ['1', '3']);
+    assert.deepEqual(filterProducts(products, { typeId: 'light' }).map((product) => product.id), ['2']);
+    assert.deepEqual(filterProducts(products, { typeId: 'all' }).map((product) => product.id), ['1', '2', '3']);
+    assert.deepEqual(filterProducts(products, { query: 'cup', typeId: 'desk' }).map((product) => product.id), ['3']);
+    assert.equal(filterProducts(products, { query: 'cup', typeId: 'light' }).length, 0);
+  });
+});
+
+describe('productTypeChips', () => {
+  it('lists All and each type that products use', () => {
+    assert.deepEqual(productTypeChips(products), [
+      { id: 'all', label: 'All', count: 3 },
+      { id: 'desk', label: 'Desk', count: 2 },
+      { id: 'light', label: 'Light', count: 1 },
+    ]);
+    assert.deepEqual(productTypeChips([]), [{ id: 'all', label: 'All', count: 0 }]);
   });
 });
 

@@ -21,6 +21,9 @@ function unconfigured() {
     async remove() {
       unavailable();
     },
+    async get() {
+      unavailable();
+    },
     async signedGetUrl() {
       unavailable();
     },

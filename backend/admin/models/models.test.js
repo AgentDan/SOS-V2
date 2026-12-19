@@ -219,6 +219,13 @@ describe('model cards', () => {
     assert.equal(link.response.status, 200);
     assert.equal(typeof link.data.url, 'string');
     assert.equal(trace.signed.at(-1), 300);
+
+    const file = await fetch(`${server.base}/api/admin/projects/${projectId}/models/${created.data.model.id}/file`, {
+      headers: { Cookie: `sos_session=${devCookie}` },
+    });
+    assert.equal(file.status, 200);
+    assert.equal(file.headers.get('content-type'), 'model/gltf-binary');
+    assert.equal((await file.arrayBuffer()).byteLength, unit.length);
   });
 
   it('refuses a client on every model route', async () => {
@@ -235,6 +242,7 @@ describe('model cards', () => {
       ['PATCH', `/api/admin/projects/${projectId}/models/missing`],
       ['DELETE', `/api/admin/projects/${projectId}/models/missing`],
       ['GET', `/api/admin/projects/${projectId}/models/missing/url`],
+      ['GET', `/api/admin/projects/${projectId}/models/missing/file`],
     ];
     for (const [method, pathname] of paths) {
       const denied = await request(server.base, pathname, {

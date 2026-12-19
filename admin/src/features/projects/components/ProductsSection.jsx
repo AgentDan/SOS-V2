@@ -1,23 +1,30 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
+import { Card } from '../../../shared/ui/Card.jsx';
 import { useModelOptions } from '../hooks/useModelOptions.js';
 import { useTypeOptions } from '../hooks/useTypeOptions.js';
 import { useProductList } from '../hooks/useProductList.js';
-import { filterProducts } from '../model/products.js';
+import { filterProducts, productTypeChips } from '../model/products.js';
 import { AddProductDialog, DeleteProductDialog } from './ProductDialogs.jsx';
 import { ProductCard } from './ProductCard.jsx';
 import { ProductsTable } from './ProductsTable.jsx';
 
-export function ProductsSection({ projectId, onCount, onModelsCount, epoch = 0 }) {
+export function ProductsSection({ projectId, onCount, epoch = 0 }) {
   const list = useProductList(projectId);
   const modelOptions = useModelOptions(projectId);
   const typeOptions = useTypeOptions(projectId);
   const [query, setQuery] = useState('');
-  const [chip, setChip] = useState('all');
+  const [typeId, setTypeId] = useState('all');
   const [selectedId, setSelectedId] = useState(null);
   const [dialog, setDialog] = useState(null);
-  const visible = filterProducts(list.products, { query, chip });
+  const typeChips = productTypeChips(list.products);
+  const activeTypeId = typeChips.some((chip) => chip.id === typeId) ? typeId : 'all';
+  const visible = filterProducts(list.products, { query, typeId: activeTypeId });
   const selected = list.products.find((product) => product.id === selectedId) || null;
+
+  useEffect(() => {
+    if (activeTypeId !== typeId) setTypeId(activeTypeId);
+  }, [activeTypeId, typeId]);
 
   useEffect(() => {
     if (!list.loading && !list.error) onCount?.(list.products.length);
@@ -35,8 +42,7 @@ export function ProductsSection({ projectId, onCount, onModelsCount, epoch = 0 }
   }
 
   async function refreshModels() {
-    const next = await modelOptions.reload();
-    if (next) onModelsCount?.(next.length);
+    await modelOptions.reload();
   }
 
   async function uploadModel(file) {
@@ -63,22 +69,23 @@ export function ProductsSection({ projectId, onCount, onModelsCount, epoch = 0 }
   }
 
   return (
-    <div className={selected ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]' : ''}>
+    <div className="grid items-start gap-4 grid-cols-2">
       <div>
         <ProductsTable
           products={list.products}
           visible={visible}
           query={query}
-          chip={chip}
+          typeId={activeTypeId}
           selectedId={selectedId}
           onQuery={setQuery}
-          onChip={setChip}
+          onType={setTypeId}
           onOpen={setSelectedId}
           onAdd={() => setDialog('add')}
         />
       </div>
       {selected ? (
         <ProductCard
+          projectId={projectId}
           product={selected}
           models={modelOptions.models}
           modelsUnavailable={modelOptions.unavailable}
@@ -91,7 +98,9 @@ export function ProductsSection({ projectId, onCount, onModelsCount, epoch = 0 }
           onDownloadModel={() => list.downloadModel(selected.modelId)}
           onRemoveModel={removeModel}
         />
-      ) : null}
+      ) : (
+        <Card as="aside" className="min-h-[240px] p-4" aria-label="Product details" />
+      )}
       {dialog === 'add' ? (
         <AddProductDialog
           models={modelOptions.models}

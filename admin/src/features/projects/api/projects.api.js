@@ -12,8 +12,6 @@ function present(project) {
     counts: {
       products: Number(counts.products) || 0,
       types: Number(counts.types) || 0,
-      kits: 0,
-      models: Number(counts.models) || 0,
     },
   };
 }

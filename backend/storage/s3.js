@@ -32,6 +32,14 @@ export function createS3Storage(env) {
       }));
     },
 
+    async get(key) {
+      const result = await client.send(new GetObjectCommand({
+        Bucket: bucket,
+        Key: key,
+      }));
+      return Buffer.from(await result.Body.transformToByteArray());
+    },
+
     async signedGetUrl(key, seconds) {
       const command = new GetObjectCommand({ Bucket: bucket, Key: key });
       return getSignedUrl(client, command, { expiresIn: seconds });

@@ -3,8 +3,9 @@ import { Button } from '../../../shared/ui/Button.jsx';
 import { Dialog } from '../../../shared/ui/Dialog.jsx';
 import { modelFileError } from '../model/models.js';
 import { productModelMeta, removeModelMessage } from '../model/products.js';
+import { ModelViewer } from './ModelViewer.jsx';
 
-export function ProductModelPane({ product, storageOff, onUpload, onDownload, onRemove }) {
+export function ProductModelPane({ projectId, product, storageOff, onUpload, onDownload, onRemove }) {
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -65,6 +66,7 @@ export function ProductModelPane({ product, storageOff, onUpload, onDownload, on
     <div>
       {model && meta ? (
         <div>
+          <ModelViewer projectId={projectId} modelId={model.id} />
           <p className="m-0 font-semibold">{meta.name}</p>
           <p className="m-0 text-ui text-muted">{meta.size}</p>
           <p className="m-0 text-ui text-muted">{meta.file}</p>

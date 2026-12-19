@@ -160,6 +160,18 @@ export function createModelsService({ models, storage, findProductsByModel }) {
       return '';
     },
 
+    async readFile(projectId, modelId) {
+      ensureStorage();
+      const current = await models.get(projectId, modelId);
+      if (!current) fail('Model not found', 'NOT_FOUND');
+      try {
+        return await storage.get(keyFor(current.fileHash));
+      } catch {
+        fail('Could not load the model', 'LINK_FAILED');
+      }
+      return Buffer.alloc(0);
+    },
+
     async removeProject(projectId) {
       const cards = await models.list(projectId);
       await models.removeProject(projectId);

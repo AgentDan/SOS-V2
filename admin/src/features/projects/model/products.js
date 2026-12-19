@@ -7,19 +7,36 @@ export function productHasModel(product) {
   return Boolean(product?.modelId);
 }
 
-export function countWithoutModel(products = []) {
-  return products.filter((product) => !productHasModel(product)).length;
+function productTypeId(product) {
+  return product?.typeId || product?.type?.id || '';
 }
 
-export function filterProducts(products = [], { query = '', chip = 'all' } = {}) {
+export function filterProducts(products = [], { query = '', typeId = 'all' } = {}) {
   const needle = String(query || '').trim().toLowerCase();
+  const selectedType = String(typeId || 'all');
   return products.filter((product) => {
-    if (chip === 'no-3d' && productHasModel(product)) return false;
+    if (selectedType !== 'all' && productTypeId(product) !== selectedType) return false;
     if (!needle) return true;
     const sku = String(product.sku || '').toLowerCase();
     const name = String(product.name || '').toLowerCase();
     return sku.includes(needle) || name.includes(needle);
   });
+}
+
+export function productTypeChips(products = []) {
+  const chips = [{ id: 'all', label: 'All', count: products.length }];
+  const seen = [];
+  for (const product of products) {
+    const id = productTypeId(product);
+    if (!id || seen.includes(id)) continue;
+    seen.push(id);
+    chips.push({
+      id,
+      label: product.type?.name || 'Unknown type',
+      count: products.filter((item) => productTypeId(item) === id).length,
+    });
+  }
+  return chips;
 }
 
 export function formatPriceEur(value) {

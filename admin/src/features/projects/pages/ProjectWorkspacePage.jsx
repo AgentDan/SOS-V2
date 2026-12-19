@@ -130,12 +130,6 @@ export function ProjectWorkspacePage() {
     }
   }
 
-  const onModelsCount = useCallback((count) => {
-    setProjects((list) => list.map((item) => (
-      item.id === currentId ? { ...item, counts: { ...item.counts, models: count } } : item
-    )));
-  }, [currentId]);
-
   const onProductsCount = useCallback((count) => {
     setProjects((list) => list.map((item) => (
       item.id === currentId ? { ...item, counts: { ...item.counts, products: count } } : item
@@ -187,7 +181,6 @@ export function ProjectWorkspacePage() {
         }}
         onMainTab={setMainTab}
         onSection={setSection}
-        onModelsCount={onModelsCount}
         onProductsCount={onProductsCount}
         onTypesCount={onTypesCount}
       />

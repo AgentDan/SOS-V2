@@ -28,7 +28,7 @@ export function NewProjectDialog({
           <input type="radio" name="start-from" value="empty" checked onChange={() => {}} />
           <span className="flex flex-col gap-0.5">
             <strong className="font-semibold">Empty project</strong>
-            <small className="text-muted">A clean catalog: add types, models and kits yourself</small>
+            <small className="text-muted">A clean catalog: add types and products yourself</small>
           </span>
         </label>
         <label className="mt-2 flex gap-2.5 rounded-ctl border border-line-strong p-2.5 opacity-60">

@@ -1,8 +1,6 @@
 const TABS = [
   { id: 'products', label: 'Products', countKey: 'products' },
   { id: 'types', label: 'Types', countKey: 'types' },
-  { id: 'kits', label: 'Kits', countKey: 'kits' },
-  { id: 'models', label: '3D models', countKey: 'models' },
 ];
 
 export function CatalogTabs({ counts, section, onSelect }) {

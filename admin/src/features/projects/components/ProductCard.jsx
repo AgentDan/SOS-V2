@@ -25,6 +25,7 @@ const PRODUCT_TABS = [
 ];
 
 export function ProductCard({
+  projectId,
   product,
   models,
   modelsUnavailable,
@@ -97,6 +98,7 @@ export function ProductCard({
       <Tabs label="Product" tabs={PRODUCT_TABS} selected={tab} onSelect={setTab} />
       {tab === 'model' ? (
         <ProductModelPane
+          projectId={projectId}
           product={product}
           storageOff={modelsUnavailable}
           onUpload={onUploadModel}

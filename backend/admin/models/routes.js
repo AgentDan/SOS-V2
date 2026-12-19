@@ -38,7 +38,7 @@ function sendKnown(res, err) {
     return true;
   }
   if (err.code === 'LINK_FAILED') {
-    sendError(res, 500, 'Could not create a download link');
+    sendError(res, 500, err.message || 'Could not create a download link');
     return true;
   }
   return false;
@@ -150,6 +150,17 @@ export function createModelsRoutes({ projects, models, requirePermission }) {
     try {
       const url = await models.signedUrl(req.params.projectId, req.params.modelId);
       res.json({ url });
+    } catch (err) {
+      if (!sendKnown(res, err)) next(err);
+    }
+  });
+
+  projectModels.get('/:modelId/file', async (req, res, next) => {
+    try {
+      const buffer = await models.readFile(req.params.projectId, req.params.modelId);
+      res.setHeader('Content-Type', 'model/gltf-binary');
+      res.setHeader('Cache-Control', 'private, max-age=60');
+      res.send(buffer);
     } catch (err) {
       if (!sendKnown(res, err)) next(err);
     }

@@ -37,14 +37,14 @@ describe('project abbreviation', () => {
 });
 
 describe('catalog tabs', () => {
-  it('lists Products, Types, Kits and 3D models', () => {
+  it('lists Products and Types', () => {
     const html = renderToStaticMarkup(createElement(CatalogTabs, {
-      counts: { products: 1, types: 2, kits: 0, models: 3 },
+      counts: { products: 1, types: 2 },
       section: 'products',
       onSelect() {},
     }));
     const labels = [...html.matchAll(/role="tab"[^>]*>([^<]+) <span>/g)].map((match) => match[1]);
-    assert.deepEqual(labels, ['Products', 'Types', 'Kits', '3D models']);
+    assert.deepEqual(labels, ['Products', 'Types']);
   });
 });
 
