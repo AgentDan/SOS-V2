@@ -3,6 +3,7 @@ import { api, setUnauthorizedHandler } from './api/client.js';
 import { canOpenAdmin, clearUser, getUser, setUser } from './session/session.js';
 import { startScene } from './scene/scene.js';
 import { Landing } from './landing/Landing.jsx';
+import { ClientScreen } from './screen/ClientScreen.jsx';
 
 export function App() {
   const [user, setUserState] = useState(() => getUser());
@@ -61,36 +62,27 @@ export function App() {
     return next;
   }} />;
 
+  async function logout() {
+    try {
+      await api('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Session may already be gone.
+    }
+    if (location.hash) location.hash = '';
+    started.current = false;
+    clearUser();
+    setUserState(null);
+  }
+
   return (
     <div className="fixed inset-0 bg-[#e7eef3] text-[#24313a]">
       <div ref={roomRef} className="absolute inset-0" />
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-center justify-between gap-3">
-        <span className="pointer-events-auto rounded-full border border-[#d3dee6] bg-white/80 px-3 py-2 text-sm text-[#3d4d58]">{user.login}</span>
-        <div className="pointer-events-auto flex flex-wrap justify-end gap-2">
-          {canOpenAdmin(user) ? (
-            <button type="button" className="cursor-pointer rounded-[10px] bg-[#4d6b7c] px-3.5 py-2.5 text-[#f7fbfc]" onClick={() => { location.href = '/admin/'; }}>
-              Админка
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="cursor-pointer rounded-[10px] border border-[#c5d3dc] bg-[#e7eef3] px-3.5 py-2.5 text-[#2d4250]"
-            onClick={async () => {
-              try {
-                await api('/api/auth/logout', { method: 'POST' });
-              } catch {
-                // Session may already be gone.
-              }
-              if (location.hash) location.hash = '';
-              started.current = false;
-              clearUser();
-              setUserState(null);
-            }}
-          >
-            Выйти
-          </button>
-        </div>
-      </div>
+      <ClientScreen
+        user={user}
+        canOpenAdmin={canOpenAdmin(user)}
+        onOpenAdmin={() => { location.href = '/admin/'; }}
+        onLogout={logout}
+      />
     </div>
   );
 }
