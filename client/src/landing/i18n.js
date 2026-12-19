@@ -1,11 +1,11 @@
-export const LANGS = ['en', 'ru', 'sr'];
+export const LANGS = ['en', 'sr', 'ru'];
 export const STORAGE_KEY = 'sos.lang';
 
 export const dictionary = {
   en: {
     headline1: 'SOS.',
     headline2: 'Exactly yours.',
-    sentence: 'A workplace built around a person, not a set of products off the shelf.',
+    sentence: 'A place built around a person, not a set of products off the shelf.',
     footerLeft: 'SALES OPERATION SYSTEM',
     signIn: 'Sign in',
     dialogTitle: 'Sign in',
@@ -19,7 +19,7 @@ export const dictionary = {
   ru: {
     headline1: 'SOS.',
     headline2: 'Точно ваше.',
-    sentence: 'Рабочее место, построенное вокруг человека, а не набор готовых товаров с полки.',
+    sentence: 'Место, построенное вокруг человека, а не набор готовых товаров с полки.',
     footerLeft: 'SALES OPERATION SYSTEM',
     signIn: 'Войти',
     dialogTitle: 'Вход',
@@ -33,7 +33,7 @@ export const dictionary = {
   sr: {
     headline1: 'SOS.',
     headline2: 'Tačno vaše.',
-    sentence: 'Radno mesto izgrađeno oko čoveka, a ne skup gotovih proizvoda sa police.',
+    sentence: 'Mesto izgrađeno oko čoveka, a ne skup gotovih proizvoda sa police.',
     footerLeft: 'SALES OPERATION SYSTEM',
     signIn: 'Prijava',
     dialogTitle: 'Prijava',

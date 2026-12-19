@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { LanguageSwitch } from './LanguageSwitch.jsx';
 import { SignInDialog } from './SignInDialog.jsx';
-import { getInitialLang, saveLang, textsFor } from './i18n.js';
+import { getInitialLang, LANGS, saveLang, textsFor } from './i18n.js';
 import './landing.css';
 
 const SESSION_EXPIRED = 'sessionExpired';
@@ -50,7 +50,12 @@ export function Landing({ message, onSuccess }) {
             className="landing-signin"
             onClick={() => setDialogOpen(true)}
           >
-            {copy.signIn}
+            <span className="landing-signin-sizer" aria-hidden="true">
+              {LANGS.map((code) => (
+                <span key={code}>{textsFor(code).signIn}</span>
+              ))}
+            </span>
+            <span className="landing-signin-label">{copy.signIn}</span>
           </button>
         </div>
       </header>
