@@ -160,3 +160,28 @@ export function formatCreatedByLine(user, now = new Date()) {
   const last = formatLastLogin(user?.lastLoginAt, now);
   return `Created ${created} by ${by} · last login ${last}`;
 }
+
+export function dialogStatusLabel(status) {
+  if (status === 'not-started') return 'Not started';
+  if (status === 'in-progress') return 'In progress';
+  if (status === 'done') return 'Done';
+  return '';
+}
+
+export function dialogQuestionLabel(text, id) {
+  if (typeof text === 'string' && text.trim()) return text;
+  return `Question ${id}`;
+}
+
+export function formatDialogDate(value) {
+  if (!value) return 'unknown';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'unknown';
+  return date.toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}

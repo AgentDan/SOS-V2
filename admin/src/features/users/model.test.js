@@ -4,7 +4,10 @@ import {
   creatableTypes,
   deleteBlock,
   deleteConfirmEnabled,
+  dialogQuestionLabel,
+  dialogStatusLabel,
   disableBlock,
+  formatDialogDate,
   generatePassword,
 } from './model.js';
 
@@ -66,5 +69,18 @@ describe('password generator', () => {
   it('creates a password of at least 12 characters', () => {
     const password = generatePassword();
     assert.ok(password.length >= 12);
+  });
+});
+
+describe('client dialog formatting', () => {
+  it('labels dialog status, missing question text and dates', () => {
+    assert.equal(dialogStatusLabel('not-started'), 'Not started');
+    assert.equal(dialogStatusLabel('in-progress'), 'In progress');
+    assert.equal(dialogStatusLabel('done'), 'Done');
+    assert.equal(dialogQuestionLabel('Who is it for?', 'Q-01'), 'Who is it for?');
+    assert.equal(dialogQuestionLabel(null, 'Q-01'), 'Question Q-01');
+    assert.equal(dialogQuestionLabel('', 'Q-02'), 'Question Q-02');
+    assert.equal(formatDialogDate(null), 'unknown');
+    assert.match(formatDialogDate('2026-03-04T15:06:00.000Z'), /2026/);
   });
 });

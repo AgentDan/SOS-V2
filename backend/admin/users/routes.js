@@ -92,14 +92,117 @@ async function resolveProjectId(projects, type, raw) {
   return { value: project.id };
 }
 
-export function createUsersRoutes({ users, projects, sessions, authConfig, requirePermission }) {
+function findQuestion(list, id) {
+  if (!id) return null;
+  return (list || []).find((question) => question.id === id) || null;
+}
+
+function dialogStatus(profile) {
+  if (profile?.done === true) return 'done';
+  if (!profile || !Array.isArray(profile.answers) || profile.answers.length === 0) return 'not-started';
+  return 'in-progress';
+}
+
+function questionTextFor(list, questionId) {
+  const question = findQuestion(list, questionId);
+  if (!question) return null;
+  return typeof question.text === 'string' ? question.text : null;
+}
+
+function currentQuestion(list, profile, status) {
+  if (status === 'done' || status === 'not-started') return null;
+  const id = profile?.currentQuestionId;
+  if (!id) return null;
+  const question = findQuestion(list, id);
+  if (!question) return { id, text: null };
+  return { id: question.id, text: typeof question.text === 'string' ? question.text : null };
+}
+
+function dialogSteps(profile, list) {
+  const answers = Array.isArray(profile?.answers) ? profile.answers : [];
+  return answers.map((answer) => ({
+    questionId: answer.questionId,
+    questionText: questionTextFor(list, answer.questionId),
+    answerId: answer.answerId,
+    answerLabel: answer.label,
+    at: answer.at,
+  }));
+}
+
+export function createUsersRoutes({ users, projects, sessions, authConfig, requirePermission, profiles, questions }) {
   const router = Router();
   router.use(requirePermission('users'));
+
+  async function loadClientTarget(req, res) {
+    const target = await users.findById(req.params.id);
+    if (!target) {
+      sendError(res, 404, 'User not found');
+      return null;
+    }
+    if (target.role !== 'client') {
+      sendError(res, 400, 'Only a Client has a dialog');
+      return null;
+    }
+    return target;
+  }
 
   router.get('/users', async (_req, res, next) => {
     try {
       const list = await users.list();
       res.json({ users: list.map(publicUser) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/users/:id/dialog', async (req, res, next) => {
+    try {
+      const target = await loadClientTarget(req, res);
+      if (!target) return;
+
+      if (!target.projectId) {
+        res.json({
+          projectId: null,
+          projectName: null,
+          status: 'no-project',
+          profile: null,
+        });
+        return;
+      }
+
+      const project = projects ? await projects.findById(target.projectId) : null;
+      const profile = profiles ? await profiles.get(target.id, target.projectId) : null;
+      const list = questions ? await questions.list(target.projectId) : [];
+      const status = dialogStatus(profile);
+      const steps = dialogSteps(profile, list);
+
+      res.json({
+        projectId: target.projectId,
+        projectName: project?.name || null,
+        status,
+        startedAt: profile?.createdAt || null,
+        updatedAt: profile?.updatedAt || null,
+        answeredCount: steps.length,
+        steps,
+        current: currentQuestion(list, profile, status),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/users/:id/dialog/reset', async (req, res, next) => {
+    try {
+      const target = await loadClientTarget(req, res);
+      if (!target) return;
+
+      if (!target.projectId) {
+        sendError(res, 409, 'This client has no project');
+        return;
+      }
+
+      if (profiles) await profiles.reset(target.id, target.projectId);
+      res.json({ ok: true });
     } catch (err) {
       next(err);
     }

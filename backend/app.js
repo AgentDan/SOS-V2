@@ -190,6 +190,8 @@ export async function createApp(options = {}) {
       authConfig,
       requireRole,
       requirePermission,
+      profiles: clientProfiles,
+      questions: dialogQuestions,
     }),
   );
 

@@ -13,6 +13,7 @@ import {
   typeLabel,
   userType,
 } from '../model.js';
+import { ClientProfile } from './ClientProfile.jsx';
 
 const roleTone = {
   dev: 'ok',
@@ -145,7 +146,7 @@ export function NewUserPanel({ actor, draft, errors, created, projects, onDraft,
   );
 }
 
-export function EditUserPanel({ actor, user, users, draft, errors, projects, onDraft, onGenerate, onSave, onClose, onToggle, onDelete }) {
+export function EditUserPanel({ actor, user, users, draft, errors, projects, onDraft, onGenerate, onSave, onClose, onToggle, onDelete, onNotice }) {
   const type = draft.type || userType(user);
   const active = isUserActive(user);
   const disable = disableBlock(actor, user, users);
@@ -218,6 +219,7 @@ export function EditUserPanel({ actor, user, users, draft, errors, projects, onD
           </Button>
         </div>
       </section>
+      {userType(user) === 'client' ? <ClientProfile user={user} onNotice={onNotice} /> : null}
       <section className="mt-4 flex flex-col gap-3">
         <h3 className="m-0 text-sm font-semibold">Password</h3>
         <Field id="edit-password" label="New password" error={errors?.password} hint="Setting a new password ends all sessions of this user">

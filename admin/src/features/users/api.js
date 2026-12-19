@@ -26,6 +26,14 @@ export function deleteUser(id) {
   return api(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
+export function getUserDialog(id) {
+  return api(`/api/admin/users/${encodeURIComponent(id)}/dialog`);
+}
+
+export function resetUserDialog(id) {
+  return api(`/api/admin/users/${encodeURIComponent(id)}/dialog/reset`, { method: 'POST' });
+}
+
 export function fetchCurrentUser() {
   return api('/api/auth/me');
 }

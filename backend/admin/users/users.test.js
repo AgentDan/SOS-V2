@@ -408,3 +408,285 @@ describe('admin users api', () => {
     assert.equal(deleted.response.status, 200);
   });
 });
+
+describe('admin users client dialog', () => {
+  let server;
+  let devCookie;
+  let clientCookie;
+
+  before(async () => {
+    server = await startServer();
+    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
+    assert.equal(dev.response.status, 200);
+    devCookie = dev.cookie;
+  });
+
+  after(async () => {
+    if (server) await server.close();
+  });
+
+  async function makeProject(name) {
+    const created = await request(server.base, '/api/admin/projects', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name },
+    });
+    assert.equal(created.response.status, 201);
+    return created.data.project;
+  }
+
+  async function addQuestion(projectId, body) {
+    const created = await request(server.base, `/api/admin/projects/${projectId}/dialogue/questions`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: { id: body.id, text: body.text, phase: 'situation' },
+    });
+    assert.equal(created.response.status, 201);
+    return created.data.question;
+  }
+
+  async function saveQuestion(projectId, body) {
+    const saved = await request(server.base, `/api/admin/projects/${projectId}/dialogue/questions/${body.id}`, {
+      method: 'PUT',
+      cookie: devCookie,
+      body: {
+        text: body.text,
+        hint: '',
+        why: '',
+        phase: 'situation',
+        importance: 'medium',
+        answerForm: 'buttons',
+        freeText: false,
+        helpButton: false,
+        answers: body.answers,
+        rejectNext: 'END',
+      },
+    });
+    assert.equal(saved.response.status, 200);
+    return saved.data.question;
+  }
+
+  async function makeClient(loginName, projectId) {
+    const created = await createUser(server.base, devCookie, {
+      login: loginName,
+      password: 'client-secret-1',
+      type: 'client',
+      projectId: projectId || null,
+    });
+    assert.equal(created.response.status, 201);
+    return created.data.user;
+  }
+
+  async function signInClient(loginName) {
+    const auth = await login(server.base, loginName, 'client-secret-1', 'client');
+    assert.equal(auth.response.status, 200);
+    return auth.cookie;
+  }
+
+  async function answerAs(cookie, questionId, value) {
+    const started = await request(server.base, '/api/dialog/start', { cookie });
+    assert.equal(started.response.status, 200);
+    const answered = await request(server.base, '/api/dialog/answer', {
+      method: 'POST',
+      cookie,
+      body: { type: 'form', questionId, form: 'buttons', value },
+    });
+    assert.equal(answered.response.status, 200);
+    return answered.data;
+  }
+
+  it('reads a client dialog and resets only that client', async () => {
+    const staff = await createUser(server.base, devCookie, {
+      login: 'dialog-admin',
+      password: 'admin-secret-1',
+      type: 'admin',
+    });
+    assert.equal(staff.response.status, 201);
+
+    const noProject = await makeClient('dialog-noproj');
+    const withProject = await makeProject('Dialog studio');
+    const idle = await makeClient('dialog-idle', withProject.id);
+    const first = await makeClient('dialog-one', withProject.id);
+    const second = await makeClient('dialog-two', withProject.id);
+    const finished = await makeClient('dialog-done', withProject.id);
+    const missingQ = await makeClient('dialog-gone', withProject.id);
+
+    await addQuestion(withProject.id, { id: 'Q-01', text: 'Who is it for?' });
+    await addQuestion(withProject.id, { id: 'Q-02', text: 'Which table?' });
+    await addQuestion(withProject.id, { id: 'Q-03', text: 'Which finish?' });
+    await saveQuestion(withProject.id, {
+      id: 'Q-01',
+      text: 'Who is it for?',
+      answers: [
+        { id: 'self', label: 'For myself', synonyms: '', does: 'need', next: 'Q-02' },
+        { id: 'family', label: 'For family', synonyms: '', does: 'need', next: 'Q-02' },
+      ],
+    });
+    await saveQuestion(withProject.id, {
+      id: 'Q-02',
+      text: 'Which table?',
+      answers: [
+        { id: 'oak', label: 'Oak', synonyms: '', does: 'need', next: 'Q-03' },
+        { id: 'white', label: 'White', synonyms: '', does: 'need', next: 'Q-03' },
+      ],
+    });
+    await saveQuestion(withProject.id, {
+      id: 'Q-03',
+      text: 'Which finish?',
+      answers: [
+        { id: 'matte', label: 'Matte', synonyms: '', does: 'need', next: 'END' },
+        { id: 'gloss', label: 'Gloss', synonyms: '', does: 'need', next: 'END' },
+      ],
+    });
+
+    const asClient = await signInClient('dialog-idle');
+    clientCookie = asClient;
+
+    const deniedGet = await request(server.base, `/api/admin/users/${idle.id}/dialog`, { cookie: clientCookie });
+    assert.equal(deniedGet.response.status, 403);
+    const deniedReset = await request(server.base, `/api/admin/users/${idle.id}/dialog/reset`, {
+      method: 'POST',
+      cookie: clientCookie,
+    });
+    assert.equal(deniedReset.response.status, 403);
+
+    const unknown = await request(server.base, '/api/admin/users/missing-user/dialog', { cookie: devCookie });
+    assert.equal(unknown.response.status, 404);
+    assert.equal(unknown.data.error, 'User not found');
+
+    const staffDialog = await request(server.base, `/api/admin/users/${staff.data.user.id}/dialog`, { cookie: devCookie });
+    assert.equal(staffDialog.response.status, 400);
+    assert.equal(staffDialog.data.error, 'Only a Client has a dialog');
+
+    const staffReset = await request(server.base, `/api/admin/users/${staff.data.user.id}/dialog/reset`, {
+      method: 'POST',
+      cookie: devCookie,
+    });
+    assert.equal(staffReset.response.status, 400);
+    assert.equal(staffReset.data.error, 'Only a Client has a dialog');
+
+    const noProjectDialog = await request(server.base, `/api/admin/users/${noProject.id}/dialog`, { cookie: devCookie });
+    assert.equal(noProjectDialog.response.status, 200);
+    assert.deepEqual(noProjectDialog.data, {
+      projectId: null,
+      projectName: null,
+      status: 'no-project',
+      profile: null,
+    });
+
+    const noProjectReset = await request(server.base, `/api/admin/users/${noProject.id}/dialog/reset`, {
+      method: 'POST',
+      cookie: devCookie,
+    });
+    assert.equal(noProjectReset.response.status, 409);
+    assert.equal(noProjectReset.data.error, 'This client has no project');
+
+    const idleDialog = await request(server.base, `/api/admin/users/${idle.id}/dialog`, { cookie: devCookie });
+    assert.equal(idleDialog.response.status, 200);
+    assert.equal(idleDialog.data.status, 'not-started');
+    assert.deepEqual(idleDialog.data.steps, []);
+    assert.equal(idleDialog.data.current, null);
+    assert.equal(idleDialog.data.projectId, withProject.id);
+    assert.equal(idleDialog.data.projectName, 'Dialog studio');
+    assertNoPassword(idleDialog.data, 'client-secret-1');
+    assert.equal(Object.hasOwn(idleDialog.data, 'passwordHash'), false);
+
+    const idleReset = await request(server.base, `/api/admin/users/${idle.id}/dialog/reset`, {
+      method: 'POST',
+      cookie: devCookie,
+    });
+    assert.equal(idleReset.response.status, 200);
+    assert.deepEqual(idleReset.data, { ok: true });
+
+    const firstCookie = await signInClient('dialog-one');
+    await answerAs(firstCookie, 'Q-01', 'self');
+    await answerAs(firstCookie, 'Q-02', 'oak');
+
+    const secondCookie = await signInClient('dialog-two');
+    await answerAs(secondCookie, 'Q-01', 'family');
+    await answerAs(secondCookie, 'Q-02', 'white');
+
+    const twoAnswers = await makeClient('dialog-twoans', withProject.id);
+    const twoCookie = await signInClient('dialog-twoans');
+    await answerAs(twoCookie, 'Q-01', 'family');
+    const secondAnswer = await request(server.base, '/api/dialog/answer', {
+      method: 'POST',
+      cookie: twoCookie,
+      body: { type: 'form', questionId: 'Q-02', form: 'buttons', value: 'oak' },
+    });
+    assert.equal(secondAnswer.response.status, 200);
+
+    const twoDialog = await request(server.base, `/api/admin/users/${twoAnswers.id}/dialog`, { cookie: devCookie });
+    assert.equal(twoDialog.response.status, 200);
+    assert.equal(twoDialog.data.status, 'in-progress');
+    assert.equal(twoDialog.data.steps.length, 2);
+    assert.equal(twoDialog.data.answeredCount, 2);
+    assert.equal(twoDialog.data.steps[0].questionId, 'Q-01');
+    assert.equal(twoDialog.data.steps[0].questionText, 'Who is it for?');
+    assert.equal(twoDialog.data.steps[0].answerId, 'family');
+    assert.equal(twoDialog.data.steps[0].answerLabel, 'For family');
+    assert.ok(twoDialog.data.steps[0].at);
+    assert.equal(twoDialog.data.steps[1].questionId, 'Q-02');
+    assert.equal(twoDialog.data.steps[1].questionText, 'Which table?');
+    assert.equal(twoDialog.data.steps[1].answerLabel, 'Oak');
+    assert.equal(twoDialog.data.current?.id, 'Q-03');
+    assert.equal(twoDialog.data.current?.text, 'Which finish?');
+    assert.ok(twoDialog.data.startedAt);
+    assert.ok(twoDialog.data.updatedAt);
+    assertNoPassword(twoDialog.data, 'client-secret-1');
+    assert.equal(JSON.stringify(twoDialog.data).includes('passwordHash'), false);
+
+    const finishedCookie = await signInClient('dialog-done');
+    await answerAs(finishedCookie, 'Q-01', 'self');
+    await answerAs(finishedCookie, 'Q-02', 'white');
+    await answerAs(finishedCookie, 'Q-03', 'matte');
+    const doneDialog = await request(server.base, `/api/admin/users/${finished.id}/dialog`, { cookie: devCookie });
+    assert.equal(doneDialog.response.status, 200);
+    assert.equal(doneDialog.data.status, 'done');
+    assert.equal(doneDialog.data.current, null);
+    assert.equal(doneDialog.data.steps.length, 3);
+
+    const goneCookie = await signInClient('dialog-gone');
+    await answerAs(goneCookie, 'Q-01', 'self');
+    await answerAs(goneCookie, 'Q-02', 'oak');
+
+    const removed = await request(server.base, `/api/admin/projects/${withProject.id}/dialogue/questions/Q-01`, {
+      method: 'DELETE',
+      cookie: devCookie,
+    });
+    assert.equal(removed.response.status, 200);
+
+    const goneDialog = await request(server.base, `/api/admin/users/${missingQ.id}/dialog`, { cookie: devCookie });
+    assert.equal(goneDialog.response.status, 200);
+    assert.equal(goneDialog.data.steps[0].questionId, 'Q-01');
+    assert.equal(goneDialog.data.steps[0].questionText, null);
+    assert.equal(goneDialog.data.steps[1].questionText, 'Which table?');
+
+    const otherBefore = await request(server.base, `/api/admin/users/${second.id}/dialog`, { cookie: devCookie });
+    assert.equal(otherBefore.data.steps.length, 2);
+
+    const resetOne = await request(server.base, `/api/admin/users/${first.id}/dialog/reset`, {
+      method: 'POST',
+      cookie: devCookie,
+    });
+    assert.equal(resetOne.response.status, 200);
+    assert.deepEqual(resetOne.data, { ok: true });
+
+    const firstAfter = await request(server.base, `/api/admin/users/${first.id}/dialog`, { cookie: devCookie });
+    assert.equal(firstAfter.data.status, 'not-started');
+    assert.deepEqual(firstAfter.data.steps, []);
+
+    const secondAfter = await request(server.base, `/api/admin/users/${second.id}/dialog`, { cookie: devCookie });
+    assert.equal(secondAfter.data.steps.length, 2);
+    assert.equal(secondAfter.data.steps[0].answerLabel, 'For family');
+
+    const stillSignedIn = await request(server.base, '/api/auth/me', { cookie: firstCookie });
+    assert.equal(stillSignedIn.response.status, 200);
+
+    const unknownReset = await request(server.base, '/api/admin/users/missing-user/dialog/reset', {
+      method: 'POST',
+      cookie: devCookie,
+    });
+    assert.equal(unknownReset.response.status, 404);
+  });
+});

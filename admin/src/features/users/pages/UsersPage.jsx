@@ -217,6 +217,7 @@ export function UsersPage() {
         onClose={closePanel}
         onToggle={toggleActive}
         onDelete={startDelete}
+        onNotice={setNotice}
       />
     );
   }
