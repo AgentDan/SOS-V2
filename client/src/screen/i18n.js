@@ -6,6 +6,7 @@ export const dictionary = {
   en: {
     send: 'Send',
     placeholder: 'Say or type…',
+    placeholderListening: 'Listening…',
     micIdle: 'Start speech input',
     micListening: 'Stop speech input',
     micUnavailable: 'This browser has no speech input',
@@ -20,6 +21,7 @@ export const dictionary = {
   sr: {
     send: 'Pošalji',
     placeholder: 'Recite ili napišite…',
+    placeholderListening: 'Slušam…',
     micIdle: 'Pokreni unos govorom',
     micListening: 'Zaustavi unos govorom',
     micUnavailable: 'Ovaj pregledač nema unos govorom',
@@ -34,6 +36,7 @@ export const dictionary = {
   ru: {
     send: 'Отправить',
     placeholder: 'Скажите или напишите…',
+    placeholderListening: 'Слушаю…',
     micIdle: 'Начать голосовой ввод',
     micListening: 'Остановить голосовой ввод',
     micUnavailable: 'В этом браузере нет голосового ввода',
