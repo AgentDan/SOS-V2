@@ -9,6 +9,7 @@ const SESSION_EXPIRED = 'sessionExpired';
 export function Landing({ message, onSuccess }) {
   const [lang, setLang] = useState(getInitialLang);
   const [dialogOpen, setDialogOpen] = useState(message === SESSION_EXPIRED);
+  const [bgFailed, setBgFailed] = useState(false);
   const signInRef = useRef(null);
   const copy = textsFor(lang);
 
@@ -28,14 +29,17 @@ export function Landing({ message, onSuccess }) {
 
   return (
     <div className="landing">
-      <img
-        className="landing-bg"
-        alt=""
-        aria-hidden="true"
-        src="/landing/watercolor-1440.jpg"
-        srcSet="/landing/watercolor-1440.jpg 1440w, /landing/watercolor-2880.jpg 2880w"
-        sizes="100vw"
-      />
+      {bgFailed ? null : (
+        <img
+          className="landing-bg"
+          alt=""
+          aria-hidden="true"
+          src="/landing/watercolor-1440.jpg"
+          srcSet="/landing/watercolor-1440.jpg 1440w, /landing/watercolor-2880.jpg 2880w"
+          sizes="100vw"
+          onError={() => setBgFailed(true)}
+        />
+      )}
       <header className="landing-header">
         <span className="landing-logo" tabIndex={0}>SOS</span>
         <div className="landing-header-right">
