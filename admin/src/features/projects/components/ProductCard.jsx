@@ -21,8 +21,19 @@ function valuesFrom(product) {
 
 const PRODUCT_TABS = [
   { id: 'details', label: 'Details' },
+  { id: 'zone', label: 'Use zone' },
   { id: 'model', label: '3D model' },
 ];
+
+function ProductActions({ busy, onSave, onClose, onDelete }) {
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      <Button disabled={busy} onClick={onSave}>{busy ? 'Saving…' : 'Save'}</Button>
+      <Button kind="secondary" onClick={onClose}>Close</Button>
+      <Button kind="danger" onClick={onDelete}>Delete product</Button>
+    </div>
+  );
+}
 
 export function ProductCard({
   projectId,
@@ -59,6 +70,8 @@ export function ProductCard({
     if (productHasErrors(nextErrors)) {
       setErrors(nextErrors);
       setFormError('');
+      if (nextErrors.sku || nextErrors.name || nextErrors.typeId || nextErrors.priceEur) setTab('details');
+      else if (nextErrors.useZoneDepthMm) setTab('zone');
       return;
     }
     setBusy(true);
@@ -105,6 +118,32 @@ export function ProductCard({
           onDownload={onDownloadModel}
           onRemove={onRemoveModel}
         />
+      ) : tab === 'zone' ? (
+        <>
+          {formError ? <p className="text-danger" role="alert">{formError}</p> : null}
+          <p className="mt-0 text-ui text-muted">
+            Free space in front of the item. If another item enters it, the client gets an overlap question.
+          </p>
+          <svg className="mx-auto my-1 block h-28 w-auto max-w-full" viewBox="0 0 280 168" role="img" aria-label="Use zone">
+            <rect x="48" y="16" width="184" height="70" rx="6" fill="var(--color-zone-fill)" stroke="var(--color-zone-stroke)" />
+            <text x="140" y="56" textAnchor="middle" fontSize="13" fill="var(--color-ink)">
+              {values.name}
+            </text>
+            <rect x="48" y="86" width="184" height="52" rx="4" fill="var(--color-orange-soft)" stroke="var(--color-ember)" strokeDasharray="5 4" />
+            <text x="140" y="116" textAnchor="middle" fontSize="12" fill="var(--color-muted)">
+              use zone {depthNumber} mm
+            </text>
+          </svg>
+          <Field id="product-depth" label="Depth forward, mm" error={errors.useZoneDepthMm}>
+            <TextInput
+              id="product-depth"
+              inputMode="numeric"
+              value={values.useZoneDepthMm}
+              onChange={(event) => setValues({ ...values, useZoneDepthMm: event.target.value })}
+            />
+          </Field>
+          <ProductActions busy={busy} onSave={save} onClose={onClose} onDelete={onDelete} />
+        </>
       ) : (
         <>
           {formError ? <p className="text-danger" role="alert">{formError}</p> : null}
@@ -123,33 +162,7 @@ export function ProductCard({
               onChange={setValues}
             />
           </div>
-          <h3 className="mt-3.5 mb-1.5 text-sm font-semibold">Use zone</h3>
-          <p className="text-ui text-muted">
-            Free space in front of the item. If another item enters it, the client gets an overlap question.
-          </p>
-          <svg className="my-2 h-auto w-full" viewBox="0 0 280 168" role="img" aria-label="Use zone">
-            <rect x="48" y="16" width="184" height="70" rx="6" fill="var(--color-zone-fill)" stroke="var(--color-zone-stroke)" />
-            <text x="140" y="56" textAnchor="middle" fontSize="13" fill="var(--color-ink)">
-              {values.name}
-            </text>
-            <rect x="48" y="86" width="184" height="52" rx="4" fill="var(--color-orange-soft)" stroke="var(--color-ember)" strokeDasharray="5 4" />
-            <text x="140" y="116" textAnchor="middle" fontSize="12" fill="var(--color-muted)">
-              use zone {depthNumber} mm
-            </text>
-          </svg>
-          <Field id="product-depth" label="Depth forward, mm" error={errors.useZoneDepthMm}>
-            <TextInput
-              id="product-depth"
-              inputMode="numeric"
-              value={values.useZoneDepthMm}
-              onChange={(event) => setValues({ ...values, useZoneDepthMm: event.target.value })}
-            />
-          </Field>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</Button>
-            <Button kind="secondary" onClick={onClose}>Close</Button>
-            <Button kind="danger" onClick={onDelete}>Delete product</Button>
-          </div>
+          <ProductActions busy={busy} onSave={save} onClose={onClose} onDelete={onDelete} />
         </>
       )}
     </Card>

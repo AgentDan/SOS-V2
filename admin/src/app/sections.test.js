@@ -13,7 +13,7 @@ describe('admin menu', () => {
     const system = sections.filter((section) => section.group === 'System');
     assert.deepEqual(
       system.map((section) => section.id),
-      ['catalog', 'users', 'projects', 'ai'],
+      ['catalog', 'projects', 'users', 'ai'],
     );
     assert.equal(
       sections.some((section) => section.group === 'Shop'),
@@ -28,7 +28,7 @@ describe('admin menu', () => {
     assert.equal(sections.find((section) => section.id === 'ai').path, '#/ai');
     assert.deepEqual(
       sections.filter((section) => section.rail).map((section) => section.id),
-      ['users', 'projects', 'ai'],
+      ['projects', 'users', 'ai'],
     );
 
     const html = renderToStaticMarkup(
@@ -45,7 +45,7 @@ describe('admin menu', () => {
     const usersAt = html.indexOf('>Users<');
     const projectsAt = html.indexOf('>Projects<');
     const aiAt = html.indexOf('>AI<');
-    assert.ok(usersAt !== -1 && projectsAt !== -1 && aiAt !== -1 && usersAt < projectsAt && projectsAt < aiAt);
+    assert.ok(usersAt !== -1 && projectsAt !== -1 && aiAt !== -1 && projectsAt < usersAt && usersAt < aiAt);
     assert.match(html, /aria-current="page"[\s\S]*Projects/);
     assert.equal(html.includes('Log out'), false);
   });
@@ -63,7 +63,7 @@ describe('admin menu', () => {
     const staff = sectionsForPermissions(staffPermissions);
     assert.deepEqual(
       staff.filter((section) => section.rail).map((section) => section.id),
-      ['users', 'projects', 'ai'],
+      ['projects', 'users', 'ai'],
     );
     assert.equal(staff.some((section) => section.id === 'home'), true);
 

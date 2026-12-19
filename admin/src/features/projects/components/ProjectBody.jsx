@@ -6,6 +6,7 @@ import { TypesPanel } from './TypesPanel.jsx';
 import { ProductsSection } from './ProductsSection.jsx';
 import { ProjectHeader } from './ProjectHeader.jsx';
 import { ProjectTabs } from './ProjectTabs.jsx';
+import { DialoguePanel } from './dialogue/DialoguePanel.jsx';
 
 export function ProjectBody({
   loading,
@@ -109,6 +110,8 @@ export function ProjectBody({
             />
           </div>
         </>
+      ) : mainTab === 'dialogue' ? (
+        <DialoguePanel />
       ) : (
         <p className="mt-4 text-muted">Not built yet</p>
       )}

@@ -15,15 +15,6 @@ export const sections = [
     load: () => import('../features/catalog/index.js'),
   },
   {
-    id: 'users',
-    title: 'Users',
-    group: 'System',
-    permission: 'users',
-    path: '#/users',
-    rail: true,
-    load: () => import('../features/users/index.js'),
-  },
-  {
     id: 'projects',
     title: 'Projects',
     group: 'System',
@@ -31,6 +22,15 @@ export const sections = [
     path: '#/projects',
     rail: true,
     load: () => import('../features/projects/index.js'),
+  },
+  {
+    id: 'users',
+    title: 'Users',
+    group: 'System',
+    permission: 'users',
+    path: '#/users',
+    rail: true,
+    load: () => import('../features/users/index.js'),
   },
   {
     id: 'ai',
