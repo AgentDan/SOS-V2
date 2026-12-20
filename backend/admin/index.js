@@ -6,6 +6,7 @@ import { createModelsRoutes } from './models/index.js';
 import { createEnvironmentRoutes } from './environment/index.js';
 import { createProductsRoutes } from './products/index.js';
 import { createTypesRoutes } from './types/index.js';
+import { createJournalRoutes } from './journal/index.js';
 import { createDialogueRoutes } from './dialogue/index.js';
 import { createAiRoutes } from './ai/index.js';
 
@@ -17,6 +18,7 @@ export function createAdminRoutes(deps) {
   router.use(createEnvironmentRoutes(deps));
   router.use(createProductsRoutes(deps));
   router.use(createTypesRoutes(deps));
+  router.use(createJournalRoutes(deps));
   router.use(createDialogueRoutes(deps));
   router.use(createUsersRoutes(deps));
   router.use(createAiRoutes(deps));

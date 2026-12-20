@@ -7,7 +7,7 @@ import {
   wipeProject,
 } from './transfer.js';
 
-const MAX_IMPORT_BYTES = '80mb';
+const MAX_IMPORT_BYTES = '200mb';
 
 function sendError(res, status, error, field) {
   const body = { error };
@@ -43,6 +43,10 @@ function sendKnown(res, err) {
     sendError(res, 500, 'Could not store the model');
     return true;
   }
+  if (err.code === 'BAD_SETTINGS') {
+    sendError(res, 400, err.message || 'Lighting settings are invalid', err.field);
+    return true;
+  }
   return false;
 }
 
@@ -56,7 +60,7 @@ function readImportBody(req, res, next) {
       return;
     }
     if (err.type === 'entity.too.large' || err.status === 413) {
-      sendError(res, 413, 'Project file is too large');
+      sendError(res, 413, 'Project file is too large (max 200 MB)');
       return;
     }
     next(err);
@@ -88,7 +92,7 @@ async function countsFor(projectId, products, models, types) {
   return { products: productCount, models: modelCount, types: typeCount };
 }
 
-export function createProjectsRoutes({ projects, users, models, products, types, dialogue, environment, requirePermission }) {
+export function createProjectsRoutes({ projects, users, models, products, types, dialogue, environment, journal, requirePermission }) {
   const router = Router();
   router.use(requirePermission('projects'));
 
@@ -117,6 +121,7 @@ export function createProjectsRoutes({ projects, users, models, products, types,
         models,
         dialogue,
         users,
+        environment,
       });
       try {
         await environment?.attachDefault(created.id);
@@ -175,6 +180,7 @@ export function createProjectsRoutes({ projects, users, models, products, types,
         types,
         models,
         dialogue,
+        environment,
       });
       res.setHeader('Content-Disposition', `attachment; filename="${exportFileName(target.name)}"`);
       res.json(bundle);
@@ -231,8 +237,10 @@ export function createProjectsRoutes({ projects, users, models, products, types,
         types,
         dialogue,
         users,
+        environment,
       });
       if (environment?.removeProject) await environment.removeProject(target.id);
+      if (journal?.removeProject) await journal.removeProject(target.id);
       res.json({ ok: true });
     } catch (err) {
       next(err);

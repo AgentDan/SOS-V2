@@ -11,6 +11,7 @@ import { readGlbSize } from './admin/models/glb.js';
 import { createEnvironmentService, createEnvironmentStore } from './admin/environment/index.js';
 import { createProductsService, createProductsStore, migrateProductTypes } from './admin/products/index.js';
 import { createTypesService, createTypesStore } from './admin/types/index.js';
+import { createJournalService, createJournalStore } from './admin/journal/index.js';
 import { createDialogueService, createDialogueStore } from './admin/dialogue/index.js';
 import { createAiService, createAiStore } from './admin/ai/index.js';
 import { createOpenAiClient } from './ai/openai.js';
@@ -66,6 +67,7 @@ export async function createApp(options = {}) {
   const environmentCards = createEnvironmentStore(db.collection('environments'));
   const productCards = createProductsStore(db.collection('products'));
   const typeCards = createTypesStore(db.collection('types'));
+  const journalCards = createJournalStore(db.collection('journal'));
   const dialogueCards = createDialogueStore(db.collection('dialogue_questions'));
   const clientProfiles = createProfilesStore(db.collection('client_profiles'));
   const dialogQuestions = createQuestionsReader(db.collection('dialogue_questions'));
@@ -122,6 +124,7 @@ export async function createApp(options = {}) {
     findProductsByType: (projectId, typeId) => productCards.listByType(projectId, typeId),
     countProductsByType: (projectId, typeId) => productCards.countByType(projectId, typeId),
   });
+  const journal = createJournalService({ journal: journalCards });
   const dialogue = createDialogueService({ questions: dialogueCards, findProduct });
   const openai = Object.prototype.hasOwnProperty.call(options, 'openai')
     ? options.openai
@@ -202,6 +205,7 @@ export async function createApp(options = {}) {
       models,
       products,
       types,
+      journal,
       environment,
       dialogue,
       ai,

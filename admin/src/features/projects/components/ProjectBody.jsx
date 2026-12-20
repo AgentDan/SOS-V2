@@ -10,6 +10,7 @@ import { EnvironmentPanel } from './EnvironmentPanel.jsx';
 import { ProjectHeader } from './ProjectHeader.jsx';
 import { ProjectTabs } from './ProjectTabs.jsx';
 import { DialoguePanel } from './dialogue/DialoguePanel.jsx';
+import { JournalPanel } from './JournalPanel.jsx';
 
 export function ProjectBody({
   loading,
@@ -143,6 +144,8 @@ export function ProjectBody({
             </>
           ) : mainTab === 'dialogue' ? (
             <DialoguePanel key={project.id} projectId={project.id} />
+          ) : mainTab === 'journal' ? (
+            <JournalPanel key={project.id} projectId={project.id} />
           ) : (
             <p className="mt-4 text-muted">Not built yet</p>
           )}

@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { MongoClient } from 'mongodb';
 import { createApp } from '../../app.js';
+import { createStorage } from '../../storage/index.js';
 import { createMemoryStorage } from '../../storage/memory.js';
 
 const DEV_LOGIN = 'testdev';
@@ -307,6 +308,7 @@ describe('project export and import', () => {
     assert.equal(products.data.products[0].model.name, 'Oak desk');
     assert.equal(models.data.models[0].name, 'Oak desk');
     assert.equal(dialogue.data.questions[0].id, 'Q1');
+    assert.equal(exported.data.version, 2);
   });
 
   it('rejects a file that is not a project export', async () => {
@@ -318,5 +320,413 @@ describe('project export and import', () => {
     });
     assert.equal(loaded.response.status, 400);
     assert.equal(loaded.data.error, 'This is not a project file');
+  });
+
+  function questionCard(overrides = {}) {
+    return {
+      text: 'Which desk?',
+      hint: '',
+      why: '',
+      phase: 'needs',
+      importance: 'medium',
+      answerForm: 'buttons',
+      freeText: false,
+      helpButton: false,
+      answers: [],
+      rejectNext: 'END',
+      ...overrides,
+    };
+  }
+
+  async function uploadModel(projectId, name, filename) {
+    const query = new URLSearchParams({ name, filename });
+    const uploaded = await fetch(`${server.base}/api/admin/projects/${projectId}/models?${query}`, {
+      method: 'POST',
+      headers: {
+        Cookie: `sos_session=${devCookie}`,
+        'Content-Type': 'model/gltf-binary',
+      },
+      body: cube(),
+    });
+    assert.equal(uploaded.status, 201);
+    return uploaded.json();
+  }
+
+  async function listedProjectIds() {
+    const list = await request(server.base, '/api/admin/projects', { cookie: devCookie });
+    return (list.data.projects || []).map((project) => project.id);
+  }
+
+  async function environmentFile(projectId) {
+    const response = await fetch(`${server.base}/api/admin/projects/${projectId}/environment/file`, {
+      headers: { Cookie: `sos_session=${devCookie}` },
+    });
+    assert.equal(response.status, 200);
+    return Buffer.from(await response.arrayBuffer());
+  }
+
+  it('round-trips types, products, Set a model answers and a custom environment', async () => {
+    const created = await request(server.base, '/api/admin/projects', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Round trip' },
+    });
+    assert.equal(created.response.status, 201);
+    const projectId = created.data.project.id;
+
+    const type = await request(server.base, `/api/admin/projects/${projectId}/types`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Desk' },
+    });
+    assert.equal(type.response.status, 201);
+
+    const modelA = await uploadModel(projectId, 'Desk A', 'desk-a.glb');
+    const modelB = await uploadModel(projectId, 'Desk B', 'desk-b.glb');
+
+    const productA = await request(server.base, `/api/admin/projects/${projectId}/products`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: {
+        sku: 'DESK-A',
+        name: 'Straight',
+        typeId: type.data.type.id,
+        priceEur: 100,
+        modelId: modelA.model.id,
+      },
+    });
+    const productB = await request(server.base, `/api/admin/projects/${projectId}/products`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: {
+        sku: 'DESK-B',
+        name: 'Corner',
+        typeId: type.data.type.id,
+        priceEur: 140,
+        modelId: modelB.model.id,
+      },
+    });
+    assert.equal(productA.response.status, 201);
+    assert.equal(productB.response.status, 201);
+
+    const question = await request(server.base, `/api/admin/projects/${projectId}/dialogue/questions`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: { id: 'Q1', text: 'Which desk?', phase: 'needs' },
+    });
+    assert.equal(question.response.status, 201);
+    const saved = await request(server.base, `/api/admin/projects/${projectId}/dialogue/questions/Q1`, {
+      method: 'PUT',
+      cookie: devCookie,
+      body: questionCard({
+        answers: [
+          { id: 'a1', label: 'Straight', synonyms: '', does: 'model', productId: productA.data.product.id, next: 'END' },
+          { id: 'a2', label: 'Corner', synonyms: '', does: 'model', productId: productB.data.product.id, next: 'END' },
+        ],
+      }),
+    });
+    assert.equal(saved.response.status, 200);
+
+    const lighting = {
+      ambient: { color: '#ffffff', intensity: 0.4 },
+      sun: {
+        color: '#ffe0b0',
+        intensity: 1.1,
+        position: { x: 1, y: 4, z: 2 },
+        target: { x: 0, y: 0, z: 0 },
+        castShadow: true,
+      },
+      extras: [],
+    };
+    const surroundings = {
+      background: '#d0d8de',
+      exposure: 1.2,
+      environmentIntensity: 0.6,
+    };
+    const replaced = await fetch(
+      `${server.base}/api/admin/projects/${projectId}/environment/file?${new URLSearchParams({ filename: 'room.glb' })}`,
+      {
+        method: 'PUT',
+        headers: {
+          Cookie: `sos_session=${devCookie}`,
+          'Content-Type': 'model/gltf-binary',
+        },
+        body: cube(),
+      },
+    );
+    assert.equal(replaced.status, 200);
+    const lights = await request(server.base, `/api/admin/projects/${projectId}/environment/settings`, {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { lighting, surroundings },
+    });
+    assert.equal(lights.response.status, 200);
+
+    const sourceProducts = await request(server.base, `/api/admin/projects/${projectId}/products`, { cookie: devCookie });
+    const sourceIds = sourceProducts.data.products.map((product) => product.id).sort();
+
+    const exported = await request(server.base, `/api/admin/projects/${projectId}/export`, { cookie: devCookie });
+    assert.equal(exported.response.status, 200);
+    assert.equal(exported.data.version, 2);
+    assert.equal(exported.data.questions[0].answers[0].productSku, 'DESK-A');
+    assert.equal(exported.data.questions[0].answers[1].productSku, 'DESK-B');
+    assert.equal(Object.hasOwn(exported.data.questions[0].answers[0], 'productId'), false);
+    assert.equal(exported.data.environment.originalFileName, 'room.glb');
+    assert.equal(exported.data.environment.lighting.ambient.intensity, 0.4);
+    assert.ok(exported.data.models[0].sha256);
+    assert.ok(exported.data.environment.sha256);
+    assert.deepEqual(exported.data.counts, { types: 1, models: 2, products: 2, questions: 1 });
+
+    const loaded = await request(server.base, '/api/admin/projects/import', {
+      method: 'POST',
+      cookie: devCookie,
+      raw: true,
+      body: JSON.stringify(exported.data),
+    });
+    assert.equal(loaded.response.status, 201);
+    const copyId = loaded.data.project.id;
+
+    const copyProducts = await request(server.base, `/api/admin/projects/${copyId}/products`, { cookie: devCookie });
+    const copyBySku = new Map(copyProducts.data.products.map((product) => [product.sku, product]));
+    assert.equal(copyBySku.get('DESK-A').name, 'Straight');
+    assert.equal(copyBySku.get('DESK-B').name, 'Corner');
+    const copyIds = copyProducts.data.products.map((product) => product.id);
+    assert.equal(copyIds.some((id) => sourceIds.includes(id)), false);
+
+    const copyDialogue = await request(server.base, `/api/admin/projects/${copyId}/dialogue`, { cookie: devCookie });
+    assert.equal(copyDialogue.data.questions[0].answers[0].does, 'model');
+    assert.equal(copyDialogue.data.questions[0].answers[0].productId, copyBySku.get('DESK-A').id);
+    assert.equal(copyDialogue.data.questions[0].answers[1].productId, copyBySku.get('DESK-B').id);
+    assert.notEqual(copyDialogue.data.questions[0].answers[0].productId, productA.data.product.id);
+    assert.notEqual(copyDialogue.data.questions[0].answers[1].productId, productB.data.product.id);
+
+    const copyTypes = await request(server.base, `/api/admin/projects/${copyId}/types`, { cookie: devCookie });
+    assert.equal(copyTypes.data.types[0].name, 'Desk');
+
+    const copyEnvironment = await request(server.base, `/api/admin/projects/${copyId}/environment`, { cookie: devCookie });
+    assert.equal(copyEnvironment.data.environment.originalFileName, 'room.glb');
+    assert.equal(copyEnvironment.data.environment.lighting.ambient.intensity, 0.4);
+    assert.equal(copyEnvironment.data.environment.surroundings.exposure, 1.2);
+    const sourceFile = await environmentFile(projectId);
+    const copyFile = await environmentFile(copyId);
+    assert.equal(createHash('sha256').update(copyFile).digest('hex'), createHash('sha256').update(sourceFile).digest('hex'));
+
+    const sourceAfter = await request(server.base, `/api/admin/projects/${projectId}/products`, { cookie: devCookie });
+    assert.deepEqual(sourceAfter.data.products.map((product) => product.id).sort(), sourceIds);
+    assert.equal(sourceAfter.data.products.find((product) => product.sku === 'DESK-A').id, productA.data.product.id);
+  });
+
+  it('rejects a damaged v2 file before creating a project', async () => {
+    const created = await request(server.base, '/api/admin/projects', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Checksum source' },
+    });
+    const projectId = created.data.project.id;
+    await uploadModel(projectId, 'Oak desk', 'oak.glb');
+    const exported = await request(server.base, `/api/admin/projects/${projectId}/export`, { cookie: devCookie });
+    assert.equal(exported.response.status, 200);
+
+    const before = await listedProjectIds();
+
+    const damaged = structuredClone(exported.data);
+    const bytes = Buffer.from(damaged.models[0].fileBase64, 'base64');
+    bytes[bytes.length - 1] ^= 0xff;
+    damaged.models[0].fileBase64 = bytes.toString('base64');
+    const badHash = await request(server.base, '/api/admin/projects/import', {
+      method: 'POST',
+      cookie: devCookie,
+      raw: true,
+      body: JSON.stringify(damaged),
+    });
+    assert.equal(badHash.response.status, 400);
+    assert.match(badHash.data.error, /damaged/);
+    assert.equal(badHash.data.error, `Project file is damaged: ${exported.data.models[0].name} does not match its checksum`);
+
+    const missing = structuredClone(exported.data);
+    delete missing.models[0].sha256;
+    const noHash = await request(server.base, '/api/admin/projects/import', {
+      method: 'POST',
+      cookie: devCookie,
+      raw: true,
+      body: JSON.stringify(missing),
+    });
+    assert.equal(noHash.response.status, 400);
+    assert.equal(noHash.data.error, `Project file is damaged: ${exported.data.models[0].name} has no checksum`);
+
+    const counts = structuredClone(exported.data);
+    counts.counts.products = 99;
+    const badCounts = await request(server.base, '/api/admin/projects/import', {
+      method: 'POST',
+      cookie: devCookie,
+      raw: true,
+      body: JSON.stringify(counts),
+    });
+    assert.equal(badCounts.response.status, 400);
+    assert.equal(badCounts.data.error, 'Project file is damaged: some items are missing');
+
+    assert.deepEqual(await listedProjectIds(), before);
+  });
+
+  it('imports a version 1 file without Set a model answers and rejects one that has them', async () => {
+    const v1 = {
+      format: 'sos-project',
+      version: 1,
+      project: { name: 'Legacy office' },
+      types: [{ id: 't1', name: 'Desk' }],
+      models: [],
+      products: [],
+      questions: [{
+        id: 'Q1',
+        text: 'How many people work here?',
+        hint: '',
+        why: '',
+        phase: 'situation',
+        importance: 'medium',
+        answerForm: 'buttons',
+        freeText: false,
+        helpButton: false,
+        answers: [{ id: 'a1', label: 'Skip', synonyms: '', does: 'need', productId: '', next: 'END' }],
+        rejectNext: 'END',
+      }],
+    };
+    const loaded = await request(server.base, '/api/admin/projects/import', {
+      method: 'POST',
+      cookie: devCookie,
+      raw: true,
+      body: JSON.stringify(v1),
+    });
+    assert.equal(loaded.response.status, 201);
+    const dialogue = await request(server.base, `/api/admin/projects/${loaded.data.project.id}/dialogue`, {
+      cookie: devCookie,
+    });
+    assert.equal(dialogue.data.questions[0].answers[0].does, 'need');
+
+    const before = await listedProjectIds();
+    const blocked = {
+      ...v1,
+      project: { name: 'Legacy models' },
+      questions: [{
+        ...v1.questions[0],
+        answers: [{ id: 'a1', label: 'Straight', synonyms: '', does: 'model', productId: 'old-id', next: 'END' }],
+      }],
+    };
+    const rejected = await request(server.base, '/api/admin/projects/import', {
+      method: 'POST',
+      cookie: devCookie,
+      raw: true,
+      body: JSON.stringify(blocked),
+    });
+    assert.equal(rejected.response.status, 400);
+    assert.equal(
+      rejected.data.error,
+      'This file was made by an older version and has a Set a model answer. Export the project again.',
+    );
+    assert.deepEqual(await listedProjectIds(), before);
+  });
+
+  it('saves a Set a model answer as need when the SKU is missing from the file', async () => {
+    const created = await request(server.base, '/api/admin/projects', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Missing sku' },
+    });
+    const projectId = created.data.project.id;
+    const type = await request(server.base, `/api/admin/projects/${projectId}/types`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Desk' },
+    });
+    const model = await uploadModel(projectId, 'Desk A', 'desk-a.glb');
+    const product = await request(server.base, `/api/admin/projects/${projectId}/products`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: {
+        sku: 'DESK-A',
+        name: 'Straight',
+        typeId: type.data.type.id,
+        priceEur: 100,
+        modelId: model.model.id,
+      },
+    });
+    await request(server.base, `/api/admin/projects/${projectId}/dialogue/questions`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: { id: 'Q1', text: 'Which desk?', phase: 'needs' },
+    });
+    await request(server.base, `/api/admin/projects/${projectId}/dialogue/questions/Q1`, {
+      method: 'PUT',
+      cookie: devCookie,
+      body: questionCard({
+        answers: [
+          { id: 'a1', label: 'Straight', synonyms: '', does: 'model', productId: product.data.product.id, next: 'END' },
+        ],
+      }),
+    });
+    const exported = await request(server.base, `/api/admin/projects/${projectId}/export`, { cookie: devCookie });
+    const bundle = structuredClone(exported.data);
+    bundle.questions[0].answers[0].productSku = 'NO-SUCH';
+    const loaded = await request(server.base, '/api/admin/projects/import', {
+      method: 'POST',
+      cookie: devCookie,
+      raw: true,
+      body: JSON.stringify(bundle),
+    });
+    assert.equal(loaded.response.status, 201);
+    const dialogue = await request(server.base, `/api/admin/projects/${loaded.data.project.id}/dialogue`, {
+      cookie: devCookie,
+    });
+    assert.equal(dialogue.data.questions[0].answers[0].does, 'need');
+    assert.equal(dialogue.data.questions[0].answers[0].productId, '');
+  });
+});
+
+describe('project export and import without storage', () => {
+  let server;
+  let devCookie;
+
+  before(async () => {
+    server = await startServer(createStorage({}));
+    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
+    assert.equal(dev.response.status, 200);
+    devCookie = dev.cookie;
+  });
+
+  after(async () => {
+    if (server) await server.close();
+  });
+
+  it('exports and imports a project that has no models and no environment', async () => {
+    const created = await request(server.base, '/api/admin/projects', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Bare office' },
+    });
+    assert.equal(created.response.status, 201);
+    const projectId = created.data.project.id;
+
+    const type = await request(server.base, `/api/admin/projects/${projectId}/types`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Desk' },
+    });
+    assert.equal(type.response.status, 201);
+
+    const exported = await request(server.base, `/api/admin/projects/${projectId}/export`, { cookie: devCookie });
+    assert.equal(exported.response.status, 200);
+    assert.equal(exported.data.models.length, 0);
+    assert.equal(exported.data.environment, null);
+
+    const loaded = await request(server.base, '/api/admin/projects/import', {
+      method: 'POST',
+      cookie: devCookie,
+      raw: true,
+      body: JSON.stringify(exported.data),
+    });
+    assert.equal(loaded.response.status, 201);
+    const types = await request(server.base, `/api/admin/projects/${loaded.data.project.id}/types`, {
+      cookie: devCookie,
+    });
+    assert.equal(types.data.types[0].name, 'Desk');
   });
 });
