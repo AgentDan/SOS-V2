@@ -17,6 +17,26 @@ import {
   questionChecks,
 } from '../model/dialogue.js';
 
+function sameTexts(value) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  const text = typeof value === 'string' ? value : '';
+  return { ru: text, en: text, sr: text };
+}
+
+function withTexts(question) {
+  return {
+    ...question,
+    text: sameTexts(question.text),
+    hint: sameTexts(question.hint || ''),
+    why: sameTexts(question.why || ''),
+    answers: (question.answers || []).map((answer) => ({
+      ...answer,
+      label: sameTexts(answer.label),
+      synonyms: sameTexts(answer.synonyms || ''),
+    })),
+  };
+}
+
 const questions = [
   {
     id: 'Q-01',
@@ -59,7 +79,7 @@ const questions = [
     answers: [{ id: 'a1', label: 'Only', synonyms: '', does: 'need', next: '' }],
     rejectNext: 'END',
   },
-];
+].map(withTexts);
 
 describe('dialogue labels', () => {
   it('maps codes and captions both ways', () => {
@@ -128,6 +148,12 @@ describe('dialogue relations and filter', () => {
     assert.deepEqual(filterQuestions(questions, { query: 'q-02' }).map((item) => item.id), ['Q-02']);
     assert.deepEqual(filterQuestions(questions, { query: 'monitors' }).map((item) => item.id), ['Q-02']);
     assert.deepEqual(
+      filterQuestions([
+        { ...questions[0], text: { en: 'Who is it for?', sr: 'Za koga je?', ru: 'Для кого?' } },
+      ], { query: 'Для кого' }).map((item) => item.id),
+      ['Q-01'],
+    );
+    assert.deepEqual(
       filterQuestions(questions, { phase: 'needs' }).map((item) => item.id),
       ['Q-02', 'Q-09'],
     );
@@ -140,14 +166,26 @@ describe('dialogue relations and filter', () => {
   });
 
   it('uses the same create and card rules as the stored fields', () => {
-    assert.equal(createQuestionError({ id: 'q-01', text: 'Hi', phase: 'situation' }).id.includes('A-Z'), true);
-    assert.equal(cardErrors({ ...questions[0], answers: questions[0].answers }, questions).text, undefined);
+    assert.equal(createQuestionError({ id: 'q-01', text: sameTexts('Hi'), phase: 'situation' }).id.includes('A-Z'), true);
+    assert.equal(cardErrors({ ...questions[0], answers: questions[0].answers }, questions)['text.ru'], undefined);
     const bad = cardErrors({
       ...questions[0],
-      answers: [{ id: 'a1', label: '', synonyms: '', does: 'need', next: 'MISSING' }],
+      answers: [{ id: 'a1', label: sameTexts(''), synonyms: sameTexts(''), does: 'need', next: 'MISSING' }],
     }, questions);
-    assert.equal(bad['answers.0.label'], 'Answer label is required');
+    assert.equal(bad['answers.0.label.ru'], 'Answer label is required in all 3 languages');
     assert.equal(bad['answers.0.next'], 'Next step must be END or an existing question in this project');
+    const emptyHint = cardErrors({
+      ...questions[0],
+      hint: { ru: '', en: '', sr: '' },
+      answers: questions[0].answers,
+    }, questions);
+    assert.equal(emptyHint['hint.ru'], undefined);
+    const partialHint = cardErrors({
+      ...questions[0],
+      hint: { ru: 'Выберите', en: '', sr: '' },
+      answers: questions[0].answers,
+    }, questions);
+    assert.equal(partialHint['hint.en'], 'Hint must be filled in all 3 languages or left empty');
   });
 
   it('requires a product when the answer sets a model', () => {
@@ -159,7 +197,7 @@ describe('dialogue relations and filter', () => {
       answerForm: 'buttons',
       freeText: false,
       helpButton: false,
-      answers: [{ id: 'a1', label: 'Straight', synonyms: '', does: 'model', productId: '', next: 'Q-02' }],
+      answers: [{ id: 'a1', label: sameTexts('Straight'), synonyms: sameTexts(''), does: 'model', productId: '', next: 'Q-02' }],
     }, questions);
     assert.equal(missing['answers.0.productId'], 'Choose a product for this answer');
     const chosen = cardErrors({
@@ -170,24 +208,24 @@ describe('dialogue relations and filter', () => {
       answerForm: 'buttons',
       freeText: false,
       helpButton: false,
-      answers: [{ id: 'a1', label: 'Straight', synonyms: '', does: 'model', productId: 'desk-a', next: 'Q-02' }],
+      answers: [{ id: 'a1', label: sameTexts('Straight'), synonyms: sameTexts(''), does: 'model', productId: 'desk-a', next: 'Q-02' }],
     }, questions);
     assert.equal(chosen['answers.0.productId'], undefined);
   });
 });
 
 describe('dialogue model checks', () => {
-  const modelQuestion = {
+  const modelQuestion = withTexts({
     id: 'Q-01',
     position: 1,
     text: 'Which table?',
     phase: 'situation',
     answers: [
-      { id: 'a1', label: 'Straight', synonyms: '', does: 'model', productId: 'desk-a', next: 'END' },
-      { id: 'a2', label: 'Corner', synonyms: '', does: 'need', productId: '', next: 'END' },
+      { id: 'a1', label: sameTexts('Straight'), synonyms: sameTexts(''), does: 'model', productId: 'desk-a', next: 'END' },
+      { id: 'a2', label: sameTexts('Corner'), synonyms: sameTexts(''), does: 'need', productId: '', next: 'END' },
     ],
     rejectNext: 'END',
-  };
+  });
 
   it('warns when a chosen product is missing or has no 3D model', () => {
     const withModel = questionChecks(modelQuestion, [modelQuestion], [
@@ -214,5 +252,25 @@ describe('dialogue model checks', () => {
     assert.equal(pending.find((check) => check.id === 'models'), undefined);
     const needOnly = questionChecks(questions[0], questions, []);
     assert.equal(needOnly.find((check) => check.id === 'models'), undefined);
+  });
+
+  it('lists missing languages in the texts check', () => {
+    const incomplete = withTexts({
+      id: 'Q-05',
+      position: 1,
+      text: { ru: 'Для кого?', en: 'Who is it for?', sr: '' },
+      hint: '',
+      why: '',
+      phase: 'situation',
+      answers: [
+        { id: 'a1', label: { ru: 'Я', en: 'Me', sr: '' }, synonyms: '', does: 'need', next: 'END' },
+        { id: 'a2', label: 'Мы', synonyms: '', does: 'need', next: 'END' },
+      ],
+      rejectNext: 'END',
+    });
+    const check = questionChecks(incomplete, [incomplete]).find((item) => item.id === 'texts');
+    assert.equal(check.status, 'warning');
+    assert.equal(check.details.includes('Q-05 · Question text · SR'), true);
+    assert.equal(check.details.includes('Q-05 · Answer a1 label · SR'), true);
   });
 });

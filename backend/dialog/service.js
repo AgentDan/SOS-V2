@@ -1,4 +1,6 @@
+import { allTexts, pick, readLang } from '../i18n/texts.js';
 import { buildScene } from '../scene/build-scene.js';
+import { localizeQuestion } from './langs.js';
 
 const UNSUPPORTED_FORMS = new Set(['slider', 'number']);
 const CHOICE_FORMS = new Set(['buttons', 'catalog']);
@@ -38,10 +40,11 @@ function toClientQuestion(question) {
   };
 }
 
-function turnFor(question) {
+function turnFor(question, lang) {
+  const localized = localizeQuestion(question, lang);
   return {
-    reply: replyFor(question),
-    question: toClientQuestion(question),
+    reply: replyFor(localized),
+    question: toClientQuestion(localized),
     done: false,
   };
 }
@@ -71,8 +74,8 @@ function matchingAnswers(question, text) {
   const needle = normalizeText(text);
   if (!needle) return [];
   return (question.answers || []).filter((answer) => {
-    if (normalizeText(answer.label) === needle) return true;
-    return synonymParts(answer.synonyms).includes(needle);
+    if (allTexts(answer.label).some((label) => normalizeText(label) === needle)) return true;
+    return allTexts(answer.synonyms).some((synonyms) => synonymParts(synonyms).includes(needle));
   });
 }
 
@@ -94,7 +97,7 @@ export function createDialogService({ profiles, questions, findProduct }) {
     return questions.list(projectId);
   }
 
-  async function sceneFor(userId, projectId) {
+  async function sceneFor(userId, projectId, lang) {
     const profile = await profiles.get(userId, projectId);
     const built = buildScene(profile?.answers);
     const items = [];
@@ -106,53 +109,54 @@ export function createDialogService({ profiles, questions, findProduct }) {
         key: item.key,
         productId: item.productId,
         sku: product.sku,
-        name: product.name,
+        name: pick(product.name, lang),
       });
     }
     return { items };
   }
 
-  async function withScene(state, userId, projectId) {
+  async function withScene(state, userId, projectId, lang) {
     return {
       ...state,
-      scene: await sceneFor(userId, projectId),
+      scene: await sceneFor(userId, projectId, lang),
     };
   }
 
-  async function start({ userId, projectId }) {
+  async function start({ userId, projectId, lang }) {
     const list = await loadQuestions(projectId);
     const profile = await profiles.get(userId, projectId);
+    const language = readLang(lang);
 
     if (profile) {
-      if (profile.done) return withScene(DONE_STATE, userId, projectId);
+      if (profile.done) return withScene(DONE_STATE, userId, projectId, language);
       const current = findQuestion(list, profile.currentQuestionId);
-      if (current) return withScene(turnFor(current), userId, projectId);
+      if (current) return withScene(turnFor(current, language), userId, projectId, language);
       if (profile.currentQuestionId) {
         await profiles.save({
           ...profile,
           currentQuestionId: null,
           done: true,
         });
-        return withScene(DONE_STATE, userId, projectId);
+        return withScene(DONE_STATE, userId, projectId, language);
       }
       const first = firstQuestion(list);
-      if (!first) return withScene(EMPTY_STATE, userId, projectId);
+      if (!first) return withScene(EMPTY_STATE, userId, projectId, language);
       await profiles.save({
         ...profile,
         currentQuestionId: first.id,
         done: false,
       });
-      return withScene(turnFor(first), userId, projectId);
+      return withScene(turnFor(first, language), userId, projectId, language);
     }
 
     const first = firstQuestion(list);
-    if (!first) return withScene(EMPTY_STATE, userId, projectId);
+    if (!first) return withScene(EMPTY_STATE, userId, projectId, language);
     await profiles.save(newProfile({
       userId,
       projectId,
       currentQuestionId: first.id,
     }));
-    return withScene(turnFor(first), userId, projectId);
+    return withScene(turnFor(first, language), userId, projectId, language);
   }
 
   async function productIdFor(projectId, answer) {
@@ -164,7 +168,7 @@ export function createDialogService({ profiles, questions, findProduct }) {
     return chosenId;
   }
 
-  async function applyAnswer(profile, list, answer) {
+  async function applyAnswer(profile, list, answer, lang) {
     const current = findQuestion(list, profile.currentQuestionId);
     const nextId = answer.next === 'END' || !findQuestion(list, answer.next)
       ? null
@@ -177,7 +181,7 @@ export function createDialogService({ profiles, questions, findProduct }) {
         {
           questionId: current.id,
           answerId: answer.id,
-          label: answer.label,
+          label: pick(answer.label, lang),
           at: new Date().toISOString(),
           productId: await productIdFor(profile.projectId, answer),
         },
@@ -185,21 +189,22 @@ export function createDialogService({ profiles, questions, findProduct }) {
       currentQuestionId: nextId,
       done,
     });
-    if (done) return withScene(DONE_STATE, profile.userId, profile.projectId);
-    return withScene(turnFor(findQuestion(list, saved.currentQuestionId)), profile.userId, profile.projectId);
+    if (done) return withScene(DONE_STATE, profile.userId, profile.projectId, lang);
+    return withScene(turnFor(findQuestion(list, saved.currentQuestionId), lang), profile.userId, profile.projectId, lang);
   }
 
-  async function answer({ userId, projectId, body }) {
+  async function answer({ userId, projectId, body, lang }) {
+    const language = readLang(lang);
     const list = await loadQuestions(projectId);
     let profile = await profiles.get(userId, projectId);
 
     if (!profile) {
-      const started = await start({ userId, projectId });
+      const started = await start({ userId, projectId, lang: language });
       profile = await profiles.get(userId, projectId);
       if (!profile) return started;
     }
 
-    if (profile.done) return withScene(DONE_STATE, userId, projectId);
+    if (profile.done) return withScene(DONE_STATE, userId, projectId, language);
 
     let current = findQuestion(list, profile.currentQuestionId);
     if (!current) {
@@ -209,15 +214,15 @@ export function createDialogService({ profiles, questions, findProduct }) {
           currentQuestionId: null,
           done: true,
         });
-        return withScene(DONE_STATE, userId, projectId);
+        return withScene(DONE_STATE, userId, projectId, language);
       }
-      const started = await start({ userId, projectId });
+      const started = await start({ userId, projectId, lang: language });
       profile = await profiles.get(userId, projectId);
       current = findQuestion(list, profile?.currentQuestionId);
       if (!current) return started;
     }
 
-    const state = turnFor(current);
+    const state = turnFor(current, language);
 
     if (body.type === 'form') {
       if (body.questionId !== profile.currentQuestionId) {
@@ -230,17 +235,17 @@ export function createDialogService({ profiles, questions, findProduct }) {
       if (!chosen) {
         fail(400, { error: 'Неизвестный ответ' });
       }
-      return applyAnswer(profile, list, chosen);
+      return applyAnswer(profile, list, chosen, language);
     }
 
     const matches = matchingAnswers(current, body.text);
-    if (matches.length !== 1) return withScene(state, userId, projectId);
-    return applyAnswer(profile, list, matches[0]);
+    if (matches.length !== 1) return withScene(state, userId, projectId, language);
+    return applyAnswer(profile, list, matches[0], language);
   }
 
-  async function restart({ userId, projectId }) {
+  async function restart({ userId, projectId, lang }) {
     await profiles.reset(userId, projectId);
-    return start({ userId, projectId });
+    return start({ userId, projectId, lang });
   }
 
   return { start, answer, restart };

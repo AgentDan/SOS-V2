@@ -47,6 +47,12 @@ async function startServer(storage) {
   };
 }
 
+function sameTexts(value) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  const text = typeof value === 'string' ? value : '';
+  return { ru: text, en: text, sr: text };
+}
+
 function cookieFrom(response) {
   const raw = response.headers.getSetCookie?.() || [];
   const header = raw[0] || response.headers.get('set-cookie') || '';
@@ -261,7 +267,7 @@ describe('project export and import', () => {
       cookie: devCookie,
       body: {
         sku: 'DESK-1',
-        name: 'Oak desk',
+        name: sameTexts('Oak desk'),
         typeId: type.data.type.id,
         priceEur: 189.5,
         modelId: model.model.id,
@@ -273,7 +279,7 @@ describe('project export and import', () => {
     const question = await request(server.base, `/api/admin/projects/${projectId}/dialogue/questions`, {
       method: 'POST',
       cookie: devCookie,
-      body: { id: 'Q1', text: 'How many people work here?', phase: 'situation' },
+      body: { id: 'Q1', text: sameTexts('How many people work here?'), phase: 'situation' },
     });
     assert.equal(question.response.status, 201);
 
@@ -308,7 +314,7 @@ describe('project export and import', () => {
     assert.equal(products.data.products[0].model.name, 'Oak desk');
     assert.equal(models.data.models[0].name, 'Oak desk');
     assert.equal(dialogue.data.questions[0].id, 'Q1');
-    assert.equal(exported.data.version, 2);
+    assert.equal(exported.data.version, 3);
   });
 
   it('rejects a file that is not a project export', async () => {
@@ -323,8 +329,8 @@ describe('project export and import', () => {
   });
 
   function questionCard(overrides = {}) {
-    return {
-      text: 'Which desk?',
+    const next = {
+      text: sameTexts('Which desk?'),
       hint: '',
       why: '',
       phase: 'needs',
@@ -336,6 +342,15 @@ describe('project export and import', () => {
       rejectNext: 'END',
       ...overrides,
     };
+    next.text = sameTexts(next.text);
+    next.hint = sameTexts(next.hint);
+    next.why = sameTexts(next.why);
+    next.answers = (next.answers || []).map((answer) => ({
+      ...answer,
+      label: sameTexts(answer.label),
+      synonyms: sameTexts(answer.synonyms),
+    }));
+    return next;
   }
 
   async function uploadModel(projectId, name, filename) {
@@ -389,7 +404,7 @@ describe('project export and import', () => {
       cookie: devCookie,
       body: {
         sku: 'DESK-A',
-        name: 'Straight',
+        name: sameTexts('Straight'),
         typeId: type.data.type.id,
         priceEur: 100,
         modelId: modelA.model.id,
@@ -400,7 +415,7 @@ describe('project export and import', () => {
       cookie: devCookie,
       body: {
         sku: 'DESK-B',
-        name: 'Corner',
+        name: sameTexts('Corner'),
         typeId: type.data.type.id,
         priceEur: 140,
         modelId: modelB.model.id,
@@ -412,7 +427,7 @@ describe('project export and import', () => {
     const question = await request(server.base, `/api/admin/projects/${projectId}/dialogue/questions`, {
       method: 'POST',
       cookie: devCookie,
-      body: { id: 'Q1', text: 'Which desk?', phase: 'needs' },
+      body: { id: 'Q1', text: sameTexts('Which desk?'), phase: 'needs' },
     });
     assert.equal(question.response.status, 201);
     const saved = await request(server.base, `/api/admin/projects/${projectId}/dialogue/questions/Q1`, {
@@ -467,7 +482,7 @@ describe('project export and import', () => {
 
     const exported = await request(server.base, `/api/admin/projects/${projectId}/export`, { cookie: devCookie });
     assert.equal(exported.response.status, 200);
-    assert.equal(exported.data.version, 2);
+    assert.equal(exported.data.version, 3);
     assert.equal(exported.data.questions[0].answers[0].productSku, 'DESK-A');
     assert.equal(exported.data.questions[0].answers[1].productSku, 'DESK-B');
     assert.equal(Object.hasOwn(exported.data.questions[0].answers[0], 'productId'), false);
@@ -488,8 +503,8 @@ describe('project export and import', () => {
 
     const copyProducts = await request(server.base, `/api/admin/projects/${copyId}/products`, { cookie: devCookie });
     const copyBySku = new Map(copyProducts.data.products.map((product) => [product.sku, product]));
-    assert.equal(copyBySku.get('DESK-A').name, 'Straight');
-    assert.equal(copyBySku.get('DESK-B').name, 'Corner');
+    assert.equal(copyBySku.get('DESK-A').name.ru, 'Straight');
+    assert.equal(copyBySku.get('DESK-B').name.ru, 'Corner');
     const copyIds = copyProducts.data.products.map((product) => product.id);
     assert.equal(copyIds.some((id) => sourceIds.includes(id)), false);
 
@@ -643,7 +658,7 @@ describe('project export and import', () => {
       cookie: devCookie,
       body: {
         sku: 'DESK-A',
-        name: 'Straight',
+        name: sameTexts('Straight'),
         typeId: type.data.type.id,
         priceEur: 100,
         modelId: model.model.id,
@@ -652,7 +667,7 @@ describe('project export and import', () => {
     await request(server.base, `/api/admin/projects/${projectId}/dialogue/questions`, {
       method: 'POST',
       cookie: devCookie,
-      body: { id: 'Q1', text: 'Which desk?', phase: 'needs' },
+      body: { id: 'Q1', text: sameTexts('Which desk?'), phase: 'needs' },
     });
     await request(server.base, `/api/admin/projects/${projectId}/dialogue/questions/Q1`, {
       method: 'PUT',
@@ -678,6 +693,102 @@ describe('project export and import', () => {
     });
     assert.equal(dialogue.data.questions[0].answers[0].does, 'need');
     assert.equal(dialogue.data.questions[0].answers[0].productId, '');
+  });
+
+  it('round-trips version 3 texts and imports version 2 strings as Russian', async () => {
+    const created = await request(server.base, '/api/admin/projects', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Language export' },
+    });
+    const projectId = created.data.project.id;
+    const type = await request(server.base, `/api/admin/projects/${projectId}/types`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Desk' },
+    });
+    await request(server.base, `/api/admin/projects/${projectId}/products`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: {
+        sku: 'DESK-L',
+        name: { ru: 'Стол', en: 'Desk', sr: 'Sto' },
+        typeId: type.data.type.id,
+        priceEur: 10,
+      },
+    });
+    await request(server.base, `/api/admin/projects/${projectId}/dialogue/questions`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: { id: 'Q1', text: { ru: 'Для кого?', en: 'Who is it for?', sr: 'Za koga je?' }, phase: 'situation' },
+    });
+
+    const exported = await request(server.base, `/api/admin/projects/${projectId}/export`, { cookie: devCookie });
+    assert.equal(exported.data.version, 3);
+    assert.deepEqual(exported.data.products[0].name, { ru: 'Стол', en: 'Desk', sr: 'Sto' });
+    assert.deepEqual(exported.data.questions[0].text, { ru: 'Для кого?', en: 'Who is it for?', sr: 'Za koga je?' });
+
+    const loaded = await request(server.base, '/api/admin/projects/import', {
+      method: 'POST',
+      cookie: devCookie,
+      raw: true,
+      body: JSON.stringify(exported.data),
+    });
+    assert.equal(loaded.response.status, 201);
+    const copyProducts = await request(server.base, `/api/admin/projects/${loaded.data.project.id}/products`, {
+      cookie: devCookie,
+    });
+    const copyDialogue = await request(server.base, `/api/admin/projects/${loaded.data.project.id}/dialogue`, {
+      cookie: devCookie,
+    });
+    assert.deepEqual(copyProducts.data.products[0].name, { ru: 'Стол', en: 'Desk', sr: 'Sto' });
+    assert.equal(copyDialogue.data.questions[0].text.sr, 'Za koga je?');
+
+    const v2 = {
+      format: 'sos-project',
+      version: 2,
+      project: { name: 'Version two' },
+      types: [{ id: 't1', name: 'Desk' }],
+      models: [],
+      products: [{
+        sku: 'DESK-2',
+        name: 'Straight',
+        typeId: 't1',
+        priceEur: 10,
+        modelId: null,
+        useZoneDepthMm: 0,
+      }],
+      questions: [{
+        id: 'Q1',
+        text: 'Which desk?',
+        hint: '',
+        why: '',
+        phase: 'needs',
+        importance: 'medium',
+        answerForm: 'buttons',
+        freeText: false,
+        helpButton: false,
+        answers: [{ id: 'a1', label: 'Skip', synonyms: '', does: 'need', productId: '', next: 'END' }],
+        rejectNext: 'END',
+      }],
+      environment: null,
+      counts: { types: 1, models: 0, products: 1, questions: 1 },
+    };
+    const importedV2 = await request(server.base, '/api/admin/projects/import', {
+      method: 'POST',
+      cookie: devCookie,
+      raw: true,
+      body: JSON.stringify(v2),
+    });
+    assert.equal(importedV2.response.status, 201);
+    const v2Products = await request(server.base, `/api/admin/projects/${importedV2.data.project.id}/products`, {
+      cookie: devCookie,
+    });
+    const v2Dialogue = await request(server.base, `/api/admin/projects/${importedV2.data.project.id}/dialogue`, {
+      cookie: devCookie,
+    });
+    assert.deepEqual(v2Products.data.products[0].name, { ru: 'Straight', en: '', sr: '' });
+    assert.deepEqual(v2Dialogue.data.questions[0].text, { ru: 'Which desk?', en: '', sr: '' });
   });
 });
 
@@ -730,3 +841,4 @@ describe('project export and import without storage', () => {
     assert.equal(types.data.types[0].name, 'Desk');
   });
 });
+

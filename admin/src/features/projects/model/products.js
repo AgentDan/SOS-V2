@@ -1,3 +1,4 @@
+import { allTexts, asTexts, LANGS } from '../../../shared/lang.js';
 import { formatFileSize, formatModelDate, formatSizeMm } from './models.js';
 
 const SKU_PATTERN = /^[\p{L}0-9._-]{1,40}$/u;
@@ -18,8 +19,8 @@ export function filterProducts(products = [], { query = '', typeId = 'all' } = {
     if (selectedType !== 'all' && productTypeId(product) !== selectedType) return false;
     if (!needle) return true;
     const sku = String(product.sku || '').toLowerCase();
-    const name = String(product.name || '').toLowerCase();
-    return sku.includes(needle) || name.includes(needle);
+    const names = allTexts(product.name).map((name) => name.toLowerCase());
+    return sku.includes(needle) || names.some((name) => name.includes(needle));
   });
 }
 
@@ -91,10 +92,14 @@ function skuError(value) {
   return '';
 }
 
-function textError(value, label, max) {
-  if (typeof value !== 'string' || !value.trim()) return `${label} is required`;
-  if (value.trim().length > max) return `${label} must be ${max} characters or fewer`;
-  return '';
+function nameErrors(value) {
+  const texts = asTexts(value);
+  const errors = {};
+  LANGS.forEach((lang) => {
+    if (!texts[lang].trim()) errors[lang] = 'Name is required in all 3 languages';
+    else if (texts[lang].trim().length > 120) errors[lang] = 'Name must be 120 characters or fewer';
+  });
+  return errors;
 }
 
 function priceError(value) {
@@ -126,7 +131,7 @@ function typeIdError(value, typeIds) {
 export function productFieldErrors(input = {}, typeIds) {
   return {
     sku: skuError(input.sku),
-    name: textError(input.name, 'Name', 120),
+    name: nameErrors(input.name),
     typeId: typeIdError(input.typeId, typeIds),
     priceEur: priceError(input.priceEur),
     useZoneDepthMm: input.useZoneDepthMm === undefined ? '' : depthError(input.useZoneDepthMm),
@@ -134,5 +139,17 @@ export function productFieldErrors(input = {}, typeIds) {
 }
 
 export function productHasErrors(errors) {
-  return Object.values(errors).some(Boolean);
+  return Object.values(errors).some((value) => {
+    if (value && typeof value === 'object') return Object.values(value).some(Boolean);
+    return Boolean(value);
+  });
+}
+
+export function nameErrorMap(errors) {
+  if (errors?.name && typeof errors.name === 'object') return errors.name;
+  const map = {};
+  LANGS.forEach((lang) => {
+    if (errors?.[`name.${lang}`]) map[lang] = errors[`name.${lang}`];
+  });
+  return map;
 }

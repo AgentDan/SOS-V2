@@ -1,3 +1,5 @@
+import { asTexts } from '../../i18n/texts.js';
+
 function toQuestion(doc) {
   if (!doc) return null;
   return {
@@ -6,9 +8,9 @@ function toQuestion(doc) {
     position: doc.position,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
-    text: doc.text,
-    hint: doc.hint,
-    why: doc.why,
+    text: asTexts(doc.text),
+    hint: asTexts(doc.hint),
+    why: asTexts(doc.why),
     phase: doc.phase,
     importance: doc.importance,
     answerForm: doc.answerForm,
@@ -16,8 +18,8 @@ function toQuestion(doc) {
     helpButton: doc.helpButton,
     answers: Array.isArray(doc.answers) ? doc.answers.map((answer) => ({
       id: answer.id,
-      label: answer.label,
-      synonyms: answer.synonyms,
+      label: asTexts(answer.label),
+      synonyms: asTexts(answer.synonyms),
       does: answer.does,
       productId: answer.productId || '',
       next: answer.next,

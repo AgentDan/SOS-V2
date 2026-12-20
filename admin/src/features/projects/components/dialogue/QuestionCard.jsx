@@ -1,26 +1,33 @@
 import { Button } from '../../../../shared/ui/Button.jsx';
 import { Card } from '../../../../shared/ui/Card.jsx';
 import { Field } from '../../../../shared/ui/Field.jsx';
+import { LangField } from '../../../../shared/ui/LangField.jsx';
 import { Select } from '../../../../shared/ui/Select.jsx';
 import { Switch } from '../../../../shared/ui/Switch.jsx';
-import { TextInput } from '../../../../shared/ui/TextInput.jsx';
+import { useTranslate } from '../../hooks/useTranslate.js';
 import {
   ANSWER_DOES,
   ANSWER_FORMS,
   IMPORTANCE,
+  langErrorMap,
   PHASES,
 } from '../../model/dialogue.js';
+import { applyQuestionTranslations, questionTranslateItems } from '../../model/translate.js';
 import { AnswerRow } from './AnswerRow.jsx';
 import { ChecksCard } from './ChecksCard.jsx';
 import { ClientPreview } from './ClientPreview.jsx';
+import { TranslateButton } from '../TranslateButton.jsx';
 
-function SectionCard({ number, title, children }) {
+function SectionCard({ number, title, action, children }) {
   return (
     <Card as="section" className="p-4">
-      <h3 className="mt-0 mb-3 font-display text-xl font-semibold">
-        <span className="text-muted">{number} </span>
-        {title}
-      </h3>
+      <div className="mb-3 flex items-start justify-between gap-2">
+        <h3 className="mt-0 mb-0 font-display text-xl font-semibold">
+          <span className="text-muted">{number} </span>
+          {title}
+        </h3>
+        {action}
+      </div>
       {children}
     </Card>
   );
@@ -55,9 +62,17 @@ export function QuestionCard({
   onDelete,
 }) {
   const nextOptions = [...questions.map((question) => question.id), 'END'];
+  const translate = useTranslate();
 
   function set(field, value) {
     onChange({ ...card, [field]: value });
+  }
+
+  async function translateQuestion() {
+    const result = await translate.run(questionTranslateItems(card), (items) => (
+      applyQuestionTranslations(card, items)
+    ));
+    if (result) onChange(result.card);
   }
 
   return (
@@ -74,32 +89,48 @@ export function QuestionCard({
         ))}
       </Card>
 
-      <SectionCard number="1" title="Question">
+      <SectionCard
+        number="1"
+        title="Question"
+        action={(
+          <TranslateButton
+            compact
+            busy={translate.busy}
+            status={translate.status}
+            error={translate.error}
+            onClick={translateQuestion}
+          />
+        )}
+      >
         <div className="grid gap-3">
-          <Field id="dialogue-question-text" label="Question text (the client sees it)" error={errors.text}>
-            <TextInput
-              id="dialogue-question-text"
-              className="w-full"
-              value={card.text}
-              onChange={(event) => set('text', event.target.value)}
-            />
-          </Field>
-          <Field id="dialogue-question-hint" label="Hint under the question" error={errors.hint}>
-            <TextInput
-              id="dialogue-question-hint"
-              className="w-full"
-              value={card.hint}
-              onChange={(event) => set('hint', event.target.value)}
-            />
-          </Field>
-          <Field id="dialogue-question-why" label="Why we ask" error={errors.why}>
-            <TextInput
-              id="dialogue-question-why"
-              className="w-full"
-              value={card.why}
-              onChange={(event) => set('why', event.target.value)}
-            />
-          </Field>
+          <LangField
+            id="dialogue-question-text"
+            label="Question text (the client sees it)"
+            required
+            multiline
+            maxLength={300}
+            value={card.text}
+            errors={langErrorMap(errors, 'text')}
+            onChange={(value) => set('text', value)}
+          />
+          <LangField
+            id="dialogue-question-hint"
+            label="Hint under the question"
+            multiline
+            maxLength={300}
+            value={card.hint}
+            errors={langErrorMap(errors, 'hint')}
+            onChange={(value) => set('hint', value)}
+          />
+          <LangField
+            id="dialogue-question-why"
+            label="Why we ask"
+            multiline
+            maxLength={300}
+            value={card.why}
+            errors={langErrorMap(errors, 'why')}
+            onChange={(value) => set('why', value)}
+          />
           <div className="grid gap-3 sm:grid-cols-2">
             <Field id="dialogue-question-phase" label="Phase" error={errors.phase}>
               <Select

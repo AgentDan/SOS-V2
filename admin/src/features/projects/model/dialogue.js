@@ -1,3 +1,13 @@
+import { allTexts, asTexts, emptyTexts, LANGS, pick } from '../../../shared/lang.js';
+import {
+  firstQuestion,
+  hasCheckWarning,
+  outgoing,
+  questionChecks,
+} from './dialogueChecks.js';
+
+export { firstQuestion, hasCheckWarning, questionChecks };
+
 export const PHASES = [
   { id: 'situation', label: 'Situation' },
   { id: 'needs', label: 'Needs' },
@@ -23,7 +33,6 @@ export const ANSWER_DOES = [
 ];
 
 const ANSWER_DOES_IDS = new Set(ANSWER_DOES.map((item) => item.id));
-
 const ID_PATTERN = /^[A-Z0-9-]{2,12}$/;
 const PHASE_IDS = new Set(PHASES.map((item) => item.id));
 const IMPORTANCE_IDS = new Set(IMPORTANCE.map((item) => item.id));
@@ -72,9 +81,9 @@ export function answerDoesId(label) {
 export function cardFromQuestion(question) {
   return {
     id: question.id,
-    text: question.text || '',
-    hint: question.hint || '',
-    why: question.why || '',
+    text: asTexts(question.text),
+    hint: asTexts(question.hint),
+    why: asTexts(question.why),
     phase: question.phase,
     importance: question.importance,
     answerForm: question.answerForm,
@@ -82,8 +91,8 @@ export function cardFromQuestion(question) {
     helpButton: Boolean(question.helpButton),
     answers: (question.answers || []).map((answer) => ({
       id: answer.id,
-      label: answer.label || '',
-      synonyms: answer.synonyms || '',
+      label: asTexts(answer.label),
+      synonyms: asTexts(answer.synonyms),
       does: answer.does || 'need',
       productId: answer.productId || '',
       next: answer.next || '',
@@ -98,9 +107,9 @@ export function cardsEqual(left, right) {
 
 export function saveBody(card) {
   return {
-    text: card.text,
-    hint: card.hint,
-    why: card.why,
+    text: asTexts(card.text),
+    hint: asTexts(card.hint),
+    why: asTexts(card.why),
     phase: card.phase,
     importance: card.importance,
     answerForm: card.answerForm,
@@ -108,8 +117,8 @@ export function saveBody(card) {
     helpButton: card.helpButton,
     answers: card.answers.map((answer) => ({
       id: answer.id,
-      label: answer.label,
-      synonyms: answer.synonyms,
+      label: asTexts(answer.label),
+      synonyms: asTexts(answer.synonyms),
       does: answer.does,
       productId: answer.productId || '',
       next: answer.next,
@@ -130,8 +139,8 @@ export function nextAnswerId(answers) {
 export function newAnswer(answers) {
   return {
     id: nextAnswerId(answers),
-    label: '',
-    synonyms: '',
+    label: emptyTexts(),
+    synonyms: emptyTexts(),
     does: 'need',
     productId: '',
     next: 'END',
@@ -141,41 +150,6 @@ export function newAnswer(answers) {
 export function questionsWithDraft(questions, draft) {
   if (!draft) return questions;
   return questions.map((question) => (question.id === draft.id ? { ...question, ...draft } : question));
-}
-
-function outgoing(question) {
-  const next = [];
-  for (const answer of question.answers || []) {
-    if (answer.next) next.push(answer.next);
-  }
-  if (question.rejectNext) next.push(question.rejectNext);
-  return next;
-}
-
-function walk(startId, questions, { stopAtEnd = false } = {}) {
-  const byId = new Map(questions.map((question) => [question.id, question]));
-  const seen = new Set();
-  const queue = [startId];
-  let reachedEnd = false;
-  while (queue.length) {
-    const current = queue.shift();
-    if (current === 'END') {
-      reachedEnd = true;
-      if (stopAtEnd) return { seen, reachedEnd };
-      continue;
-    }
-    if (!current || seen.has(current)) continue;
-    seen.add(current);
-    const question = byId.get(current);
-    if (!question) continue;
-    for (const next of outgoing(question)) queue.push(next);
-  }
-  return { seen, reachedEnd };
-}
-
-export function firstQuestion(questions) {
-  if (!questions.length) return null;
-  return [...questions].sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))[0];
 }
 
 export function comesFrom(questionId, questions) {
@@ -190,60 +164,6 @@ export function goesTo(question) {
     if (next && next !== 'END' && !ids.includes(next)) ids.push(next);
   }
   return ids;
-}
-
-function modelsCheck(question, products) {
-  const modelAnswers = (question.answers || []).filter((answer) => answer.does === 'model');
-  if (!modelAnswers.length) return null;
-  if (!Array.isArray(products)) return null;
-  const byId = new Map(products.map((product) => [product.id, product]));
-  const ok = modelAnswers.every((answer) => {
-    const product = byId.get(answer.productId);
-    return Boolean(product?.modelId);
-  });
-  return {
-    id: 'models',
-    label: 'Chosen products exist and have a 3D model',
-    status: ok ? 'ok' : 'warning',
-  };
-}
-
-export function questionChecks(question, questions, products) {
-  const start = firstQuestion(questions);
-  const startId = start?.id || question.id;
-  const reachable = walk(startId, questions).seen.has(question.id);
-  const pathToEnd = walk(question.id, questions, { stopAtEnd: true }).reachedEnd
-    || outgoing(question).includes('END');
-  const everyNext = (question.answers || []).every((answer) => Boolean(answer.next));
-  const checks = [
-    {
-      id: 'next-step',
-      label: 'Every answer has a next step',
-      status: everyNext ? 'ok' : 'warning',
-    },
-    {
-      id: 'reachable',
-      label: `Reachable from ${startId}`,
-      status: reachable ? 'ok' : 'warning',
-    },
-    {
-      id: 'path-end',
-      label: 'Has a path to the end',
-      status: pathToEnd ? 'ok' : 'warning',
-    },
-    {
-      id: 'two-answers',
-      label: 'At least two answers',
-      status: (question.answers || []).length >= 2 ? 'ok' : 'warning',
-    },
-  ];
-  const models = modelsCheck(question, products);
-  if (models) checks.push(models);
-  return checks;
-}
-
-export function hasCheckWarning(question, questions, products) {
-  return questionChecks(question, questions, products).some((check) => check.status === 'warning');
 }
 
 export function phaseCounts(questions) {
@@ -262,8 +182,13 @@ export function filterQuestions(questions, { query = '', phase = 'all' } = {}) {
   return questions.filter((question) => {
     if (phase !== 'all' && question.phase !== phase) return false;
     if (!needle) return true;
-    return question.id.toLowerCase().includes(needle) || String(question.text || '').toLowerCase().includes(needle);
+    if (question.id.toLowerCase().includes(needle)) return true;
+    return allTexts(question.text).some((text) => text.toLowerCase().includes(needle));
   });
+}
+
+export function questionTextFor(question) {
+  return pick(question?.text, 'ru');
 }
 
 export function groupedQuestions(questions) {
@@ -273,6 +198,37 @@ export function groupedQuestions(questions) {
   })).filter((phase) => phase.questions.length);
 }
 
+function putLangErrors(errors, field, map, label, max, required) {
+  const texts = asTexts(map);
+  if (required) {
+    LANGS.forEach((lang) => {
+      if (!texts[lang].trim()) errors[`${field}.${lang}`] = `${label} is required in all 3 languages`;
+    });
+  } else {
+    const filled = LANGS.filter((lang) => texts[lang].trim());
+    if (filled.length && filled.length < LANGS.length) {
+      LANGS.forEach((lang) => {
+        if (!texts[lang].trim()) {
+          errors[`${field}.${lang}`] = `${label} must be filled in all 3 languages or left empty`;
+        }
+      });
+    }
+  }
+  LANGS.forEach((lang) => {
+    if (texts[lang].trim().length > max) {
+      errors[`${field}.${lang}`] = `${label} must be ${max} characters or fewer`;
+    }
+  });
+}
+
+export function langErrorMap(errors, field) {
+  const map = {};
+  LANGS.forEach((lang) => {
+    if (errors[`${field}.${lang}`]) map[lang] = errors[`${field}.${lang}`];
+  });
+  return map;
+}
+
 export function createQuestionError({ id, text, phase }) {
   const errors = {};
   const code = typeof id === 'string' ? id.trim() : '';
@@ -280,9 +236,7 @@ export function createQuestionError({ id, text, phase }) {
   else if (!ID_PATTERN.test(code)) {
     errors.id = 'Question code must be 2-12 characters and use only A-Z, 0-9 and hyphens';
   }
-  const questionText = typeof text === 'string' ? text.trim() : '';
-  if (!questionText) errors.text = 'Question text is required';
-  else if (questionText.length > 300) errors.text = 'Question text must be 300 characters or fewer';
+  putLangErrors(errors, 'text', text, 'Question text', 300, true);
   if (!PHASE_IDS.has(phase)) errors.phase = 'Phase must be situation, needs or confirmation';
   return errors;
 }
@@ -290,14 +244,9 @@ export function createQuestionError({ id, text, phase }) {
 export function cardErrors(card, questions) {
   const errors = {};
   const ids = new Set(questions.map((question) => question.id));
-  const text = typeof card.text === 'string' ? card.text.trim() : '';
-  if (!text) errors.text = 'Question text is required';
-  else if (text.length > 300) errors.text = 'Question text must be 300 characters or fewer';
-
-  const hint = typeof card.hint === 'string' ? card.hint.trim() : '';
-  if (hint.length > 300) errors.hint = 'Hint must be 300 characters or fewer';
-  const why = typeof card.why === 'string' ? card.why.trim() : '';
-  if (why.length > 300) errors.why = 'Why we ask must be 300 characters or fewer';
+  putLangErrors(errors, 'text', card.text, 'Question text', 300, true);
+  putLangErrors(errors, 'hint', card.hint, 'Hint', 300, false);
+  putLangErrors(errors, 'why', card.why, 'Why we ask', 300, false);
 
   if (!PHASE_IDS.has(card.phase)) errors.phase = 'Phase must be situation, needs or confirmation';
   if (!IMPORTANCE_IDS.has(card.importance)) errors.importance = 'Importance must be high, medium or low';
@@ -319,13 +268,8 @@ export function cardErrors(card, questions) {
       if (!id) errors[`${prefix}.id`] = 'Answer id is required';
       else if (seen.has(id)) errors[`${prefix}.id`] = 'Answer id must be unique in this question';
       else seen.add(id);
-      const label = typeof answer.label === 'string' ? answer.label.trim() : '';
-      if (!label) errors[`${prefix}.label`] = 'Answer label is required';
-      else if (label.length > 60) errors[`${prefix}.label`] = 'Answer label must be 60 characters or fewer';
-      const synonyms = typeof answer.synonyms === 'string' ? answer.synonyms.trim() : '';
-      if (typeof answer.synonyms !== 'string' || synonyms.length > 200) {
-        errors[`${prefix}.synonyms`] = 'Synonyms must be 200 characters or fewer';
-      }
+      putLangErrors(errors, `${prefix}.label`, answer.label, 'Answer label', 60, true);
+      putLangErrors(errors, `${prefix}.synonyms`, answer.synonyms, 'Synonyms', 200, false);
       if (!ANSWER_DOES_IDS.has(answer.does)) {
         errors[`${prefix}.does`] = 'Answer action must be need or model';
       } else if (answer.does === 'model') {

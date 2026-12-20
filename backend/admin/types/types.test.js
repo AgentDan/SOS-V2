@@ -191,7 +191,7 @@ describe('types', () => {
     const product = await request(server.base, `/api/admin/projects/${projectId}/products`, {
       method: 'POST',
       cookie: devCookie,
-      body: { sku: 'LAMP-1', name: 'Lamp', typeId: created.data.type.id, priceEur: 10 },
+      body: { sku: 'LAMP-1', name: { ru: 'Lamp', en: 'Lamp', sr: 'Lamp' }, typeId: created.data.type.id, priceEur: 10 },
     });
     assert.equal(product.response.status, 201);
     const blocked = await request(server.base, typesPath(projectId, created.data.type.id), {
@@ -255,7 +255,7 @@ describe('types', () => {
     const product = await request(server.base, `/api/admin/projects/${projectId}/products`, {
       method: 'POST',
       cookie: devCookie,
-      body: { sku: 'DESK-1', name: 'Desk', typeId: desk.data.type.id, priceEur: 10 },
+      body: { sku: 'DESK-1', name: { ru: 'Desk', en: 'Desk', sr: 'Desk' }, typeId: desk.data.type.id, priceEur: 10 },
     });
     assert.equal(product.response.status, 201);
 

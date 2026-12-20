@@ -124,6 +124,18 @@ describe('dialog routes', () => {
     });
   });
 
+  it('reads lang from the query and treats an unknown value as Russian', async () => {
+    const calls = [];
+    await withServer({ id: 'u1', projectId: 'p1' }, fakeService(calls), async (base) => {
+      await request(base, '/api/dialog/start?lang=sr');
+      await request(base, '/api/dialog/start?lang=de');
+      await request(base, '/api/dialog/restart?lang=en', { method: 'POST' });
+      assert.equal(calls[0].input.lang, 'sr');
+      assert.equal(calls[1].input.lang, 'ru');
+      assert.equal(calls[2].input.lang, 'en');
+    });
+  });
+
   it('does not send does or productId in client question options', async () => {
     const profiles = {
       docs: new Map(),

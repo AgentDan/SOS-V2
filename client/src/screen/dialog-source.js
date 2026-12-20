@@ -1,4 +1,5 @@
 import { api as defaultApi } from '../api/client.js';
+import { getInitialLang } from '../landing/i18n.js';
 
 function failedTurn(error) {
   return {
@@ -30,32 +31,49 @@ function asTurn(data) {
   };
 }
 
+function langQuery(lang) {
+  const code = lang || getInitialLang();
+  return `?lang=${encodeURIComponent(code)}`;
+}
+
 export function createDialogSource(api = defaultApi) {
-  async function startDialog() {
+  async function startDialog(lang) {
     try {
-      return asTurn(await api('/api/dialog/start'));
+      return asTurn(await api(`/api/dialog/start${langQuery(lang)}`));
     } catch (error) {
       return failedTurn(error);
     }
   }
 
-  async function sendAnswer(answer) {
+  async function sendAnswer(answer, lang) {
     try {
-      return asTurn(await api('/api/dialog/answer', { method: 'POST', body: answer }));
+      return asTurn(await api(`/api/dialog/answer${langQuery(lang)}`, { method: 'POST', body: answer }));
     } catch (error) {
       return failedTurn(error);
     }
   }
 
-  return { startDialog, sendAnswer };
+  async function restartDialog(lang) {
+    try {
+      return asTurn(await api(`/api/dialog/restart${langQuery(lang)}`, { method: 'POST' }));
+    } catch (error) {
+      return failedTurn(error);
+    }
+  }
+
+  return { startDialog, sendAnswer, restartDialog };
 }
 
 const dialog = createDialogSource();
 
-export function startDialog() {
-  return dialog.startDialog();
+export function startDialog(lang) {
+  return dialog.startDialog(lang);
 }
 
-export function sendAnswer(answer) {
-  return dialog.sendAnswer(answer);
+export function sendAnswer(answer, lang) {
+  return dialog.sendAnswer(answer, lang);
+}
+
+export function restartDialog(lang) {
+  return dialog.restartDialog(lang);
 }

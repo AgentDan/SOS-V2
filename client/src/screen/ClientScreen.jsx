@@ -29,13 +29,13 @@ export function ClientScreen({ user, onLogout, onScene }) {
     Promise.resolve(startDialog()).then((turn) => {
       if (cancelled) return;
       if (turn.scene != null) onScene?.(turn.scene);
-      setReply(turn.done ? copy.dialogDone : (turn.reply || ''));
+      setReply(turn.done ? textsFor(lang).dialogDone : (turn.reply || ''));
       setQuestion(turn.question || null);
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [lang]);
 
   useEffect(() => () => {
     sessionRef.current?.stop();

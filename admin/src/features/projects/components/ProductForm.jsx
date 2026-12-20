@@ -1,6 +1,10 @@
 import { Field } from '../../../shared/ui/Field.jsx';
+import { LangField } from '../../../shared/ui/LangField.jsx';
 import { TextInput, controlClassName } from '../../../shared/ui/TextInput.jsx';
-import { modelSizeLabel } from '../model/products.js';
+import { useTranslate } from '../hooks/useTranslate.js';
+import { modelSizeLabel, nameErrorMap } from '../model/products.js';
+import { applyNameTranslation, nameTranslateItems } from '../model/translate.js';
+import { TranslateButton } from './TranslateButton.jsx';
 
 function choices(models, knownModel) {
   const list = Array.isArray(models) ? models.slice() : [];
@@ -44,8 +48,17 @@ export function ProductForm({
       ? ''
       : 'Add a type on the Types tab.';
 
+  const translate = useTranslate();
+
   function set(field, value) {
     onChange({ ...values, [field]: value });
+  }
+
+  async function translateName() {
+    const result = await translate.run(nameTranslateItems(values.name), (items) => (
+      applyNameTranslation(values.name, items)
+    ));
+    if (result) set('name', result.next);
   }
 
   return (
@@ -59,15 +72,25 @@ export function ProductForm({
           onChange={(event) => set('sku', event.target.value)}
         />
       </Field>
-      <Field id={`${idPrefix}-name`} label="Name" error={errors.name} className="mt-3">
-        <TextInput
+      <div className="mt-3">
+        <LangField
           id={`${idPrefix}-name`}
-          value={values.name}
+          label="Name"
+          required
           maxLength={120}
-          className="w-full"
-          onChange={(event) => set('name', event.target.value)}
+          value={values.name}
+          errors={nameErrorMap(errors)}
+          onChange={(value) => set('name', value)}
         />
-      </Field>
+        <div className="mt-2">
+          <TranslateButton
+            busy={translate.busy}
+            status={translate.status}
+            error={translate.error}
+            onClick={translateName}
+          />
+        </div>
+      </div>
       <Field id={`${idPrefix}-type`} label="Type" error={errors.typeId} hint={typeHint} className="mt-3">
         <select
           id={`${idPrefix}-type`}

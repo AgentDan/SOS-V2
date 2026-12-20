@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { readLang } from '../i18n/texts.js';
 import { DialogFault } from './service.js';
 
 const NO_PROJECT = { error: 'Пользователь не привязан к проекту' };
@@ -7,6 +8,10 @@ const UNEXPECTED = { error: 'Не удалось выполнить запрос
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function langFrom(req) {
+  return readLang(req.query?.lang);
 }
 
 function readAnswerBody(body) {
@@ -61,7 +66,7 @@ export function createDialogRoutes({ service }) {
 
   router.get('/start', async (req, res) => {
     const { userId, projectId } = identity(req);
-    await sendTurn(res, () => service.start({ userId, projectId }));
+    await sendTurn(res, () => service.start({ userId, projectId, lang: langFrom(req) }));
   });
 
   router.post('/answer', async (req, res) => {
@@ -71,12 +76,12 @@ export function createDialogRoutes({ service }) {
       return;
     }
     const { userId, projectId } = identity(req);
-    await sendTurn(res, () => service.answer({ userId, projectId, body }));
+    await sendTurn(res, () => service.answer({ userId, projectId, body, lang: langFrom(req) }));
   });
 
   router.post('/restart', async (req, res) => {
     const { userId, projectId } = identity(req);
-    await sendTurn(res, () => service.restart({ userId, projectId }));
+    await sendTurn(res, () => service.restart({ userId, projectId, lang: langFrom(req) }));
   });
 
   return router;

@@ -1,3 +1,5 @@
+import { readTexts } from '../../i18n/texts.js';
+
 const SKU_PATTERN = /^[\p{L}0-9._-]{1,40}$/u;
 const PRICE_MESSAGE = 'Price must be a number from 0 to 1000000 with at most two decimal places';
 
@@ -17,11 +19,14 @@ function readSku(value) {
   return sku;
 }
 
-function readText(value, field, label, max) {
-  if (typeof value !== 'string' || !value.trim()) fail(`${label} is required`, 'FIELD', field);
-  const text = value.trim();
-  if (text.length > max) fail(`${label} must be ${max} characters or fewer`, 'FIELD', field);
-  return text;
+function readName(value, lenient) {
+  return readTexts(value, {
+    field: 'name',
+    label: 'Name',
+    max: 120,
+    required: true,
+    lenient,
+  });
 }
 
 export function eurosToCents(value) {
@@ -133,10 +138,10 @@ export function createProductsService({
     };
   }
 
-  function readPatch(body) {
+  function readPatch(body, lenient = false) {
     const patch = {};
     if (Object.hasOwn(body, 'sku')) patch.sku = readSku(body.sku);
-    if (Object.hasOwn(body, 'name')) patch.name = readText(body.name, 'name', 'Name', 120);
+    if (Object.hasOwn(body, 'name')) patch.name = readName(body.name, lenient);
     if (Object.hasOwn(body, 'typeId')) patch.typeId = readTypeId(body.typeId);
     if (Object.hasOwn(body, 'priceEur')) patch.priceCents = readPrice(body.priceEur);
     if (Object.hasOwn(body, 'useZoneDepthMm')) patch.useZoneDepthMm = readDepth(body.useZoneDepthMm);
@@ -180,7 +185,7 @@ export function createProductsService({
       return Promise.all(cards.map(present));
     },
 
-    async create({ projectId, body, createdBy }) {
+    async create({ projectId, body, createdBy, lenient = false }) {
       const patch = readPatch({
         sku: body.sku,
         name: body.name,
@@ -188,7 +193,7 @@ export function createProductsService({
         priceEur: body.priceEur,
         ...(body.useZoneDepthMm !== undefined ? { useZoneDepthMm: body.useZoneDepthMm } : {}),
         ...(body.modelId !== undefined ? { modelId: body.modelId } : {}),
-      });
+      }, lenient);
       if (patch.useZoneDepthMm === undefined) patch.useZoneDepthMm = 0;
       if (patch.modelId === undefined) patch.modelId = null;
       patch.modelId = await ensureModel(projectId, patch.modelId);

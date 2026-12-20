@@ -1,16 +1,18 @@
+import { asTexts } from '../i18n/texts.js';
+
 function toQuestion(doc) {
   if (!doc) return null;
   return {
     projectId: doc.projectId,
     id: doc.id,
     position: doc.position,
-    text: doc.text,
-    hint: doc.hint,
+    text: asTexts(doc.text),
+    hint: asTexts(doc.hint),
     answerForm: doc.answerForm,
     answers: Array.isArray(doc.answers) ? doc.answers.map((answer) => ({
       id: answer.id,
-      label: answer.label,
-      synonyms: answer.synonyms,
+      label: asTexts(answer.label),
+      synonyms: asTexts(answer.synonyms),
       does: answer.does,
       productId: answer.productId || '',
       next: answer.next,

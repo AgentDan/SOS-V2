@@ -4,6 +4,7 @@ import { FilterChips } from '../../../shared/ui/FilterChips.jsx';
 import { Pill } from '../../../shared/ui/Pill.jsx';
 import { Table, Td, Th } from '../../../shared/ui/Table.jsx';
 import { TextInput } from '../../../shared/ui/TextInput.jsx';
+import { pick } from '../../../shared/lang.js';
 import { productHasModel, productTypeChips } from '../model/products.js';
 
 export function ProductsTable({
@@ -66,7 +67,7 @@ export function ProductsTable({
               >
                 <Td>
                   <span className="block font-semibold">{product.sku}</span>
-                  <span className="block text-ui text-muted">{product.name}</span>
+                  <span className="block text-ui text-muted">{pick(product.name, 'ru')}</span>
                 </Td>
                 <Td>{product.type?.name || 'Unknown type'}</Td>
                 <Td>

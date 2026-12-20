@@ -1,6 +1,6 @@
 import { Card } from '../../../../shared/ui/Card.jsx';
 import { Pill } from '../../../../shared/ui/Pill.jsx';
-import { answerFormLabel } from '../../model/dialogue.js';
+import { answerFormLabel, questionTextFor } from '../../model/dialogue.js';
 
 export function QuestionList({ phases, selectedId, onSelect }) {
   return (
@@ -24,7 +24,7 @@ export function QuestionList({ phases, selectedId, onSelect }) {
                     >
                       <span className="min-w-0">
                         <span className="block font-mono text-ui font-semibold">{question.id}</span>
-                        <span className="block truncate text-ui text-muted">{question.text}</span>
+                        <span className="block truncate text-ui text-muted">{questionTextFor(question)}</span>
                       </span>
                       <span className="flex shrink-0 items-center gap-1.5">
                         {question.hasRemark ? (

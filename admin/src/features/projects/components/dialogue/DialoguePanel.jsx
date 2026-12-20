@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../../../shared/ui/Button.jsx';
-import { Dialog } from '../../../../shared/ui/Dialog.jsx';
+import { emptyTexts } from '../../../../shared/lang.js';
 import { Field } from '../../../../shared/ui/Field.jsx';
 import { FilterChips } from '../../../../shared/ui/FilterChips.jsx';
-import { Select } from '../../../../shared/ui/Select.jsx';
 import { TextInput } from '../../../../shared/ui/TextInput.jsx';
 import { useDialogue } from '../../hooks/useDialogue.js';
 import { useProductList } from '../../hooks/useProductList.js';
@@ -18,13 +17,13 @@ import {
   groupedQuestions,
   hasCheckWarning,
   newAnswer,
-  PHASES,
   phaseCounts,
   questionChecks,
   questionsWithDraft,
   saveBody,
   usedPhaseCount,
 } from '../../model/dialogue.js';
+import { DialogueDialogs } from './DialogueDialogs.jsx';
 import { QuestionCard } from './QuestionCard.jsx';
 import { QuestionList } from './QuestionList.jsx';
 
@@ -45,7 +44,7 @@ export function DialoguePanel({ projectId }) {
   const [dialog, setDialog] = useState(null);
   const [pendingId, setPendingId] = useState(null);
   const [addId, setAddId] = useState('');
-  const [addText, setAddText] = useState('');
+  const [addText, setAddText] = useState(emptyTexts);
   const [addPhase, setAddPhase] = useState('situation');
   const [addErrors, setAddErrors] = useState({});
   const [adding, setAdding] = useState(false);
@@ -107,7 +106,7 @@ export function DialoguePanel({ projectId }) {
 
   function openAdd() {
     setAddId('');
-    setAddText('');
+    setAddText(emptyTexts());
     setAddPhase('situation');
     setAddErrors({});
     setDialog('add');
@@ -122,7 +121,7 @@ export function DialoguePanel({ projectId }) {
     setAdding(true);
     setAddErrors({});
     try {
-      await list.create({ id: addId.trim(), text: addText.trim(), phase: addPhase });
+      await list.create({ id: addId.trim(), text: addText, phase: addPhase });
       setDialog(null);
     } catch (err) {
       const field = err.data?.field;
@@ -191,7 +190,9 @@ export function DialoguePanel({ projectId }) {
             {list.questions.length} questions · {usedPhaseCount(list.questions)} phases
           </p>
         </div>
-        <Button onClick={openAdd}>+ Add question</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={openAdd}>+ Add question</Button>
+        </div>
       </div>
 
       {list.questions.length ? (
@@ -265,72 +266,28 @@ export function DialoguePanel({ projectId }) {
         </div>
       )}
 
-      {dialog === 'add' ? (
-        <Dialog title="Add question" onClose={() => setDialog(null)}>
-          <div className="grid gap-3">
-            <Field id="dialogue-add-id" label="Code" error={addErrors.id}>
-              <TextInput
-                id="dialogue-add-id"
-                className="w-full"
-                value={addId}
-                onChange={(event) => setAddId(event.target.value)}
-              />
-            </Field>
-            <Field id="dialogue-add-text" label="Question text" error={addErrors.text}>
-              <TextInput
-                id="dialogue-add-text"
-                className="w-full"
-                value={addText}
-                onChange={(event) => setAddText(event.target.value)}
-              />
-            </Field>
-            <Field id="dialogue-add-phase" label="Phase" error={addErrors.phase}>
-              <Select
-                id="dialogue-add-phase"
-                className="w-full"
-                value={addPhase}
-                onChange={(event) => setAddPhase(event.target.value)}
-              >
-                {PHASES.map((option) => (
-                  <option key={option.id} value={option.id}>{option.label}</option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-          <div className="mt-4 flex gap-2">
-            <Button kind="secondary" onClick={() => setDialog(null)}>Cancel</Button>
-            <Button disabled={adding} onClick={submitAdd}>{adding ? 'Adding…' : 'Add question'}</Button>
-          </div>
-        </Dialog>
-      ) : null}
-
-      {dialog === 'delete' && selected ? (
-        <Dialog title={`Delete ${selected.id}?`} onClose={() => setDialog(null)}>
-          <p>Delete {selected.id}?</p>
-          {deleteError ? <p className="mt-3 text-danger" role="alert">{deleteError}</p> : null}
-          <div className="mt-4 flex gap-2">
-            <Button kind="secondary" onClick={() => setDialog(null)}>Cancel</Button>
-            <Button kind="danger" disabled={deleting} onClick={submitDelete}>Delete question</Button>
-          </div>
-        </Dialog>
-      ) : null}
-
-      {dialog === 'discard' ? (
-        <Dialog title="Discard changes?" onClose={() => setDialog(null)}>
-          <div className="mt-4 flex gap-2">
-            <Button kind="secondary" onClick={() => setDialog(null)}>Keep editing</Button>
-            <Button
-              onClick={() => {
-                list.setSelectedId(pendingId);
-                setPendingId(null);
-                setDialog(null);
-              }}
-            >
-              Discard
-            </Button>
-          </div>
-        </Dialog>
-      ) : null}
+      <DialogueDialogs
+        dialog={dialog}
+        selected={selected}
+        addId={addId}
+        addText={addText}
+        addPhase={addPhase}
+        addErrors={addErrors}
+        adding={adding}
+        deleteError={deleteError}
+        deleting={deleting}
+        onClose={() => setDialog(null)}
+        onAddId={setAddId}
+        onAddText={setAddText}
+        onAddPhase={setAddPhase}
+        onSubmitAdd={submitAdd}
+        onSubmitDelete={submitDelete}
+        onDiscard={() => {
+          list.setSelectedId(pendingId);
+          setPendingId(null);
+          setDialog(null);
+        }}
+      />
     </div>
   );
 }

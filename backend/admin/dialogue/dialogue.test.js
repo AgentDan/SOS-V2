@@ -120,8 +120,14 @@ function dialoguePath(projectId, questionId) {
   return questionId ? `${root}/questions/${questionId}` : root;
 }
 
+function sameTexts(value) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  const text = typeof value === 'string' ? value : '';
+  return { ru: text, en: text, sr: text };
+}
+
 function card(overrides = {}) {
-  return {
+  const next = {
     text: 'How many monitors will you use?',
     hint: '',
     why: '',
@@ -134,6 +140,15 @@ function card(overrides = {}) {
     rejectNext: 'END',
     ...overrides,
   };
+  next.text = sameTexts(next.text);
+  next.hint = sameTexts(next.hint);
+  next.why = sameTexts(next.why);
+  next.answers = (next.answers || []).map((answer) => ({
+    ...answer,
+    label: sameTexts(answer.label),
+    synonyms: sameTexts(answer.synonyms),
+  }));
+  return next;
 }
 
 describe('dialogue', () => {
@@ -165,7 +180,7 @@ describe('dialogue', () => {
     return request(server.base, `${dialoguePath(projectId)}/questions`, {
       method: 'POST',
       cookie: devCookie,
-      body,
+      body: { ...body, text: sameTexts(body.text) },
     });
   }
 
@@ -178,10 +193,14 @@ describe('dialogue', () => {
     const first = await addQuestion(projectId, { id: 'Q-01', text: '  Who is it for?  ', phase: 'situation' });
     assert.equal(first.response.status, 201);
     assert.equal(first.data.question.id, 'Q-01');
-    assert.equal(first.data.question.text, 'Who is it for?');
+    assert.deepEqual(first.data.question.text, {
+      ru: 'Who is it for?',
+      en: 'Who is it for?',
+      sr: 'Who is it for?',
+    });
     assert.equal(first.data.question.phase, 'situation');
-    assert.equal(first.data.question.hint, '');
-    assert.equal(first.data.question.why, '');
+    assert.deepEqual(first.data.question.hint, { ru: '', en: '', sr: '' });
+    assert.deepEqual(first.data.question.why, { ru: '', en: '', sr: '' });
     assert.equal(first.data.question.importance, 'medium');
     assert.equal(first.data.question.answerForm, 'buttons');
     assert.equal(first.data.question.freeText, false);
@@ -215,14 +234,18 @@ describe('dialogue', () => {
     });
     assert.equal(saved.response.status, 200);
     assert.equal(saved.data.question.id, 'Q-01');
-    assert.equal(saved.data.question.text, 'Who is this desk for?');
+    assert.deepEqual(saved.data.question.text, {
+      ru: 'Who is this desk for?',
+      en: 'Who is this desk for?',
+      sr: 'Who is this desk for?',
+    });
     assert.equal(saved.data.question.answers.length, 2);
     assert.equal(Object.hasOwn(saved.data.question.answers[0], 'need'), false);
     assert.equal(Object.hasOwn(saved.data.question.answers[0], 'importance'), false);
     assert.equal(saved.data.question.position, 1);
 
     const again = await request(server.base, dialoguePath(projectId), { cookie: devCookie });
-    assert.equal(again.data.questions[0].text, 'Who is this desk for?');
+    assert.equal(again.data.questions[0].text.en, 'Who is this desk for?');
     assert.equal(again.data.questions[0].answers[0].next, 'SHOW');
     assert.equal(again.data.questions[0].answers[0].productId, '');
   });
@@ -257,7 +280,7 @@ describe('dialogue', () => {
       cookie: devCookie,
       body: {
         sku: 'DESK-A',
-        name: 'Straight',
+        name: sameTexts('Straight'),
         typeId: type.data.type.id,
         priceEur: 100,
         modelId: uploaded.data.model.id,
@@ -271,7 +294,7 @@ describe('dialogue', () => {
       cookie: devCookie,
       body: {
         sku: 'DESK-B',
-        name: 'Bare',
+        name: sameTexts('Bare'),
         typeId: type.data.type.id,
         priceEur: 80,
       },
@@ -283,7 +306,7 @@ describe('dialogue', () => {
       cookie: devCookie,
       body: {
         sku: 'DESK-X',
-        name: 'Other',
+        name: sameTexts('Other'),
         typeId: otherType.data.type.id,
         priceEur: 90,
       },
@@ -402,7 +425,7 @@ describe('dialogue', () => {
       cookie: devCookie,
       body: {
         sku: 'DESK-A',
-        name: 'Straight',
+        name: sameTexts('Straight'),
         typeId: type.data.type.id,
         priceEur: 100,
         modelId: uploaded.data.model.id,
@@ -489,6 +512,73 @@ describe('dialogue', () => {
     assert.equal(goneProfile.answers[0].productId, null);
   });
 
+  it('saves questionnaire texts in English, Serbian and Russian and serves them to the client', async () => {
+    const projectId = await makeProject('Dialogue languages');
+    await addQuestion(projectId, { id: 'Q-01', text: 'Who is it for?', phase: 'situation' });
+    const saved = await request(server.base, dialoguePath(projectId, 'Q-01'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: { en: 'Who is it for?', sr: 'Za koga je?', ru: 'Для кого?' },
+        hint: { en: 'Pick one', sr: 'Izaberite', ru: 'Выберите' },
+        why: { en: 'Layout', sr: 'Raspored', ru: 'Планировка' },
+        phase: 'situation',
+        answers: [
+          {
+            id: 'a1',
+            label: { en: 'Me', sr: 'Ja', ru: 'Я' },
+            synonyms: { en: 'myself', sr: 'sebe', ru: 'себе' },
+            does: 'need',
+            next: 'END',
+          },
+          {
+            id: 'a2',
+            label: { en: 'Us', sr: 'Mi', ru: 'Мы' },
+            synonyms: { en: '', sr: '', ru: '' },
+            does: 'need',
+            next: 'END',
+          },
+        ],
+      }),
+    });
+    assert.equal(saved.response.status, 200);
+    assert.equal(saved.data.question.text.ru, 'Для кого?');
+    assert.equal(saved.data.question.answers[0].label.sr, 'Ja');
+
+    const client = await request(server.base, '/api/admin/users', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { login: 'dialog-lang-client', password: 'password1', type: 'client', projectId },
+    });
+    assert.equal(client.response.status, 201);
+    const signedIn = await request(server.base, '/api/auth/login', {
+      method: 'POST',
+      body: { login: 'dialog-lang-client', password: 'password1', app: 'client' },
+    });
+    assert.equal(signedIn.response.status, 200);
+
+    const russian = await request(server.base, '/api/dialog/start?lang=ru', { cookie: signedIn.cookie });
+    assert.equal(russian.response.status, 200);
+    assert.equal(russian.data.reply, 'Выберите');
+    assert.equal(russian.data.question.text, 'Для кого?');
+    assert.deepEqual(russian.data.question.options, [
+      { id: 'a1', label: 'Я' },
+      { id: 'a2', label: 'Мы' },
+    ]);
+
+    const serbian = await request(server.base, '/api/dialog/start?lang=sr', { cookie: signedIn.cookie });
+    assert.equal(serbian.data.question.text, 'Za koga je?');
+    assert.equal(serbian.data.question.options[0].label, 'Ja');
+
+    const answered = await request(server.base, '/api/dialog/answer?lang=ru', {
+      method: 'POST',
+      cookie: signedIn.cookie,
+      body: { type: 'text', text: 'себе' },
+    });
+    assert.equal(answered.response.status, 200);
+    assert.equal(answered.data.done, true);
+  });
+
   it('rejects a bad id, a duplicate, empty text, unknown phase, unknown next and too many answers', async () => {
     const projectId = await makeProject('Dialogue errors');
     await addQuestion(projectId, { id: 'Q-01', text: 'Start', phase: 'situation' });
@@ -503,7 +593,7 @@ describe('dialogue', () => {
 
     const emptyText = await addQuestion(projectId, { id: 'Q-02', text: '  ', phase: 'situation' });
     assert.equal(emptyText.response.status, 400);
-    assert.equal(emptyText.data.field, 'text');
+    assert.equal(emptyText.data.field, 'text.ru');
 
     const badPhase = await addQuestion(projectId, { id: 'Q-02', text: 'Height', phase: 'other' });
     assert.equal(badPhase.response.status, 400);
@@ -647,5 +737,63 @@ describe('dialogue', () => {
     const left = await direct.db(server.dbName).collection('dialogue_questions').countDocuments({ projectId });
     await direct.close();
     assert.equal(left, 0);
+  });
+
+  it('saves three languages, rejects an empty Serbian text, and reads an old string as Russian', async () => {
+    const projectId = await makeProject('Dialogue three langs');
+    const created = await addQuestion(projectId, {
+      id: 'Q-05',
+      text: { ru: 'Для кого?', en: 'Who is it for?', sr: 'Za koga je?' },
+      phase: 'situation',
+    });
+    assert.equal(created.response.status, 201);
+    assert.equal(created.data.question.text.sr, 'Za koga je?');
+
+    const missingSr = await request(server.base, dialoguePath(projectId, 'Q-05'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: { ru: 'Для кого?', en: 'Who is it for?', sr: '' },
+        phase: 'situation',
+      }),
+    });
+    assert.equal(missingSr.response.status, 400);
+    assert.equal(missingSr.data.field, 'text.sr');
+    assert.equal(missingSr.data.error, 'Question text is required in all 3 languages');
+
+    const emptyHint = await request(server.base, dialoguePath(projectId, 'Q-05'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: { ru: 'Для кого?', en: 'Who is it for?', sr: 'Za koga je?' },
+        hint: { ru: '', en: '', sr: '' },
+        phase: 'situation',
+      }),
+    });
+    assert.equal(emptyHint.response.status, 200);
+
+    const partialHint = await request(server.base, dialoguePath(projectId, 'Q-05'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: { ru: 'Для кого?', en: 'Who is it for?', sr: 'Za koga je?' },
+        hint: { ru: 'Выберите', en: '', sr: '' },
+        phase: 'situation',
+      }),
+    });
+    assert.equal(partialHint.response.status, 400);
+    assert.equal(partialHint.data.error, 'Hint must be filled in all 3 languages or left empty');
+
+    const direct = new MongoClient(TEST_MONGO_URI, { serverSelectionTimeoutMS: 5000 });
+    await direct.connect();
+    await direct.db(server.dbName).collection('dialogue_questions').updateOne(
+      { projectId, id: 'Q-05' },
+      { $set: { text: 'Старый текст', hint: 'Подсказка', why: '', answers: [] } },
+    );
+    await direct.close();
+
+    const listed = await request(server.base, dialoguePath(projectId), { cookie: devCookie });
+    assert.deepEqual(listed.data.questions[0].text, { ru: 'Старый текст', en: '', sr: '' });
+    assert.deepEqual(listed.data.questions[0].hint, { ru: 'Подсказка', en: '', sr: '' });
   });
 });

@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PROMPT_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'prompts', 'choose-outcome.txt');
+const PROMPT_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'prompts');
+const PROMPT_PATH = path.join(PROMPT_DIR, 'choose-outcome.txt');
+const TRANSLATE_PROMPT_PATH = path.join(PROMPT_DIR, 'translate.txt');
 
 const REPLY_KEYS = ['outcome', 'optionIndex', 'number', 'commandAction', 'commandObject', 'confidence'];
 
@@ -66,6 +68,60 @@ function reasonForStatus(status) {
 
 function systemPrompt() {
   return fs.readFileSync(PROMPT_PATH, 'utf8').trim();
+}
+
+function translatePrompt() {
+  return fs.readFileSync(TRANSLATE_PROMPT_PATH, 'utf8').trim();
+}
+
+const TRANSLATE_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          key: { type: 'string' },
+          en: { type: 'string' },
+          sr: { type: 'string' },
+        },
+        required: ['key', 'en', 'sr'],
+      },
+    },
+  },
+  required: ['items'],
+};
+
+function readTranslateReply(text) {
+  let payload;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const content = payload?.choices?.[0]?.message?.content;
+  if (typeof content !== 'string') return null;
+  let reply;
+  try {
+    reply = JSON.parse(content);
+  } catch {
+    return null;
+  }
+  if (!reply || typeof reply !== 'object' || Array.isArray(reply) || !Array.isArray(reply.items)) {
+    return null;
+  }
+  const items = [];
+  for (const item of reply.items) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    if (typeof item.key !== 'string' || typeof item.en !== 'string' || typeof item.sr !== 'string') {
+      return null;
+    }
+    items.push({ key: item.key, en: item.en, sr: item.sr });
+  }
+  return items;
 }
 
 function userMessage(options, phrase) {
@@ -195,5 +251,60 @@ export function createOpenAiClient({
     }
   }
 
-  return { keyConfigured, checkModel, chooseOutcome };
+  async function translate({ model, items, to, timeoutMs: attemptTimeout }) {
+    const started = Date.now();
+    const key = readKey(getKey);
+    if (!key) return failed(started, 'no_key');
+
+    const limit = attemptTimeout ?? timeoutMs;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), limit);
+    if (typeof timer.unref === 'function') timer.unref();
+
+    try {
+      const response = await fetchImpl(`${resolveBaseUrl(baseUrl)}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: 'system', content: translatePrompt() },
+            {
+              role: 'user',
+              content: JSON.stringify({
+                items: Array.isArray(items) ? items : [],
+                to: Array.isArray(to) ? to : ['en', 'sr'],
+              }),
+            },
+          ],
+          response_format: {
+            type: 'json_schema',
+            json_schema: {
+              name: 'translate_texts',
+              strict: true,
+              schema: TRANSLATE_SCHEMA,
+            },
+          },
+        }),
+        signal: controller.signal,
+      });
+      const ms = Date.now() - started;
+      if (!response.ok) {
+        await discard(response);
+        return { ok: false, ms, reason: reasonForStatus(response.status) };
+      }
+      const translated = readTranslateReply(await response.text());
+      if (!translated) return { ok: false, ms: Date.now() - started, reason: 'provider_error' };
+      return { ok: true, ms: Date.now() - started, items: translated };
+    } catch (err) {
+      return failed(started, isTimeout(err) ? 'timeout' : 'unreachable');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return { keyConfigured, checkModel, chooseOutcome, translate };
 }

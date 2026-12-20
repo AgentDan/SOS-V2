@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { hashPassword } from '../../auth/passwords.js';
 import { publicUser, USER_ROLES } from '../../auth/users-store.js';
+import { pickLang } from '../../dialog/langs.js';
 
 const LOGIN_PATTERN = /^[A-Za-z0-9_-]+$/;
 
@@ -106,7 +107,8 @@ function dialogStatus(profile) {
 function questionTextFor(list, questionId) {
   const question = findQuestion(list, questionId);
   if (!question) return null;
-  return typeof question.text === 'string' ? question.text : null;
+  const text = pickLang(question.text, 'en');
+  return text || null;
 }
 
 function currentQuestion(list, profile, status) {
@@ -115,7 +117,8 @@ function currentQuestion(list, profile, status) {
   if (!id) return null;
   const question = findQuestion(list, id);
   if (!question) return { id, text: null };
-  return { id: question.id, text: typeof question.text === 'string' ? question.text : null };
+  const text = pickLang(question.text, 'en');
+  return { id: question.id, text: text || null };
 }
 
 function dialogSteps(profile, list) {

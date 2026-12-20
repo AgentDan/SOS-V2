@@ -86,6 +86,34 @@ function setup(list = sampleQuestions(), products = new Map()) {
 const ids = { userId: 'u1', projectId: 'p1' };
 
 describe('dialog service', () => {
+  it('returns the question in the requested language', async () => {
+    const { service } = setup([
+      question({
+        id: 'Q-01',
+        position: 1,
+        text: { en: 'Who is it for?', sr: 'Za koga je?', ru: 'Для кого?' },
+        hint: { en: 'Pick one', sr: 'Izaberite', ru: 'Выберите' },
+        answers: [
+          { id: 'self', label: { en: 'Me', sr: 'Ja', ru: 'Я' }, synonyms: { en: 'myself', sr: 'sebe', ru: 'себе' }, does: 'need', next: 'END' },
+          { id: 'family', label: { en: 'Us', sr: 'Mi', ru: 'Мы' }, synonyms: '', does: 'need', next: 'END' },
+        ],
+      }),
+    ]);
+    const turn = await service.start({ ...ids, lang: 'sr' });
+    assert.equal(turn.reply, 'Izaberite');
+    assert.equal(turn.question.text, 'Za koga je?');
+    assert.deepEqual(turn.question.options, [
+      { id: 'self', label: 'Ja' },
+      { id: 'family', label: 'Mi' },
+    ]);
+    const answered = await service.answer({
+      ...ids,
+      lang: 'ru',
+      body: { type: 'text', text: 'себе' },
+    });
+    assert.equal(answered.done, true);
+  });
+
   it('starts at the first question by position and creates a profile', async () => {
     const { service, profiles } = setup();
     const turn = await service.start(ids);
@@ -480,6 +508,74 @@ describe('dialog service', () => {
     assert.equal(continued.done, true);
     assert.deepEqual(continued.scene, { items: [] });
     assert.equal((await profiles.get('u1', 'p1')).answers[0].productId, 'desk-a');
+  });
+
+  it('falls back to Russian, matches English labels and Serbian synonyms, and localizes the scene name', async () => {
+    const products = new Map([
+      ['p1::desk-a', {
+        id: 'desk-a',
+        sku: 'DESK-A',
+        name: { ru: 'Прямой', en: 'Straight', sr: 'Pravi' },
+        modelId: 'm1',
+      }],
+    ]);
+    const { service } = setup([
+      question({
+        id: 'Q-01',
+        position: 1,
+        text: { ru: 'Какой стол?', en: '', sr: '' },
+        hint: { ru: '', en: '', sr: '' },
+        answers: [
+          {
+            id: 'straight',
+            label: { ru: 'Прямой', en: 'straight', sr: '' },
+            synonyms: { ru: '', en: '', sr: 'prav, ravan' },
+            does: 'model',
+            productId: 'desk-a',
+            next: 'END',
+          },
+        ],
+      }),
+    ], products);
+
+    const serbian = await service.start({ ...ids, lang: 'sr' });
+    assert.equal(serbian.question.text, 'Какой стол?');
+    assert.equal(serbian.question.options[0].label, 'Прямой');
+
+    const english = await service.answer({
+      ...ids,
+      lang: 'en',
+      body: { type: 'text', text: 'straight' },
+    });
+    assert.equal(english.done, true);
+    assert.equal(english.scene.items[0].name, 'Straight');
+
+    const again = setup([
+      question({
+        id: 'Q-01',
+        position: 1,
+        text: { ru: 'Какой стол?', en: 'Which table?', sr: 'Koji sto?' },
+        answers: [
+          {
+            id: 'straight',
+            label: { ru: 'Прямой', en: 'Straight', sr: 'Pravi' },
+            synonyms: { ru: 'прямой', en: 'straight', sr: 'prav, ravan' },
+            does: 'need',
+            next: 'END',
+          },
+        ],
+      }),
+    ]);
+    await again.service.start({ ...ids, lang: 'sr' });
+    const synonym = await again.service.answer({
+      ...ids,
+      lang: 'sr',
+      body: { type: 'text', text: 'ravan' },
+    });
+    assert.equal(synonym.done, true);
+
+    const fallback = await service.start({ ...ids, lang: 'de' });
+    assert.equal(fallback.done, true);
   });
 
   it('returns an empty scene after restart', async () => {

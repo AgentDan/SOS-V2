@@ -13,16 +13,23 @@ import {
   removeModelMessage,
 } from '../model/products.js';
 
+function sameTexts(value) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  const text = typeof value === 'string' ? value : '';
+  return { ru: text, en: text, sr: text };
+}
+
 const products = [
-  { id: '1', sku: 'DESK-1', name: 'Oak desk', typeId: 'desk', type: { id: 'desk', name: 'Desk' }, modelId: 'm1', priceEur: 189 },
-  { id: '2', sku: 'LAMP.2', name: 'Lamp', typeId: 'light', type: { id: 'light', name: 'Light' }, modelId: null, priceEur: 189.5 },
-  { id: '3', sku: 'CUP', name: 'Cup', typeId: 'desk', type: { id: 'desk', name: 'Desk' }, modelId: '', priceEur: 4 },
+  { id: '1', sku: 'DESK-1', name: sameTexts('Oak desk'), typeId: 'desk', type: { id: 'desk', name: 'Desk' }, modelId: 'm1', priceEur: 189 },
+  { id: '2', sku: 'LAMP.2', name: { ru: 'Лампа', en: 'Lamp', sr: 'Svetiljka' }, typeId: 'light', type: { id: 'light', name: 'Light' }, modelId: null, priceEur: 189.5 },
+  { id: '3', sku: 'CUP', name: sameTexts('Cup'), typeId: 'desk', type: { id: 'desk', name: 'Desk' }, modelId: '', priceEur: 4 },
 ];
 
 describe('filterProducts', () => {
   it('searches sku and name', () => {
     assert.deepEqual(filterProducts(products, { query: 'desk' }).map((product) => product.id), ['1']);
     assert.deepEqual(filterProducts(products, { query: 'LAMP' }).map((product) => product.id), ['2']);
+    assert.deepEqual(filterProducts(products, { query: 'svetiljka' }).map((product) => product.id), ['2']);
     assert.deepEqual(filterProducts(products, { query: 'oak' }).map((product) => product.id), ['1']);
     assert.equal(filterProducts(products, { query: 'missing' }).length, 0);
   });
@@ -85,7 +92,7 @@ describe('product fields', () => {
   it('checks sku, name, typeId, price and depth before submit', () => {
     const valid = productFieldErrors({
       sku: 'DESK-1',
-      name: 'Oak desk',
+      name: sameTexts('Oak desk'),
       typeId: 'desk',
       priceEur: '189.50',
       useZoneDepthMm: '700',
@@ -94,13 +101,13 @@ describe('product fields', () => {
 
     const empty = productFieldErrors({ sku: ' ', name: '', typeId: '', priceEur: '' });
     assert.equal(empty.sku, 'SKU is required');
-    assert.equal(empty.name, 'Name is required');
+    assert.equal(empty.name.ru, 'Name is required in all 3 languages');
     assert.equal(empty.typeId, 'Type is required');
     assert.equal(empty.priceEur, 'Price is required');
 
     const bad = productFieldErrors({
       sku: 'bad sku',
-      name: 'n',
+      name: sameTexts('n'),
       typeId: 'desk',
       priceEur: '1.234',
       useZoneDepthMm: '-1',
@@ -109,10 +116,10 @@ describe('product fields', () => {
     assert.equal(bad.priceEur, 'Price must be a number from 0 to 1000000 with at most two decimal places');
     assert.equal(bad.useZoneDepthMm, 'Depth must be a whole number from 0 to 5000');
 
-    const negative = productFieldErrors({ sku: 'A', name: 'N', typeId: 'desk', priceEur: '-1' });
+    const negative = productFieldErrors({ sku: 'A', name: sameTexts('N'), typeId: 'desk', priceEur: '-1' });
     assert.equal(negative.priceEur, 'Price must be a number from 0 to 1000000 with at most two decimal places');
 
-    const unknown = productFieldErrors({ sku: 'A', name: 'N', typeId: 'gone', priceEur: '1' }, ['desk']);
+    const unknown = productFieldErrors({ sku: 'A', name: sameTexts('N'), typeId: 'gone', priceEur: '1' }, ['desk']);
     assert.equal(unknown.typeId, 'Unknown type');
   });
 });

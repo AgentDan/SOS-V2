@@ -14,6 +14,7 @@ import { createTypesService, createTypesStore } from './admin/types/index.js';
 import { createJournalService, createJournalStore } from './admin/journal/index.js';
 import { createDialogueService, createDialogueStore } from './admin/dialogue/index.js';
 import { createAiService, createAiStore } from './admin/ai/index.js';
+import { createTranslateService } from './admin/translate/index.js';
 import { createOpenAiClient } from './ai/openai.js';
 import { createStorage } from './storage/index.js';
 import { createSessionStore } from './auth/sessions.js';
@@ -129,8 +130,13 @@ export async function createApp(options = {}) {
   const openai = Object.prototype.hasOwnProperty.call(options, 'openai')
     ? options.openai
     : createOpenAiClient();
+  const aiSettings = createAiStore(db.collection('settings'));
   const ai = createAiService({
-    settings: createAiStore(db.collection('settings')),
+    settings: aiSettings,
+    openai,
+  });
+  const translate = createTranslateService({
+    settings: aiSettings,
     openai,
   });
   const sessions = createSessionStore(authConfig.sessionDir, {
@@ -209,6 +215,7 @@ export async function createApp(options = {}) {
       environment,
       dialogue,
       ai,
+      translate,
       sessions,
       authConfig,
       requireRole,

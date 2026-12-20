@@ -14,8 +14,8 @@ describe('dialog source', () => {
       };
     };
     const { startDialog } = createDialogSource(api);
-    const turn = await startDialog();
-    assert.deepEqual(calls, [{ path: '/api/dialog/start', options: undefined }]);
+    const turn = await startDialog('ru');
+    assert.deepEqual(calls, [{ path: '/api/dialog/start?lang=ru', options: undefined }]);
     assert.equal(turn.reply, 'Для кого?');
     assert.equal(turn.question.id, 'Q-01');
     assert.equal(turn.done, false);
@@ -30,9 +30,9 @@ describe('dialog source', () => {
     };
     const { sendAnswer } = createDialogSource(api);
     const answer = { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'a1' };
-    const turn = await sendAnswer(answer);
+    const turn = await sendAnswer(answer, 'sr');
     assert.deepEqual(calls, [{
-      path: '/api/dialog/answer',
+      path: '/api/dialog/answer?lang=sr',
       options: { method: 'POST', body: answer },
     }]);
     assert.deepEqual(turn, { reply: '', question: null, done: true, scene: null });
@@ -78,6 +78,17 @@ describe('dialog source', () => {
       { key: 'Q-01', productId: 'desk-a', sku: 'DESK-A', name: 'Straight' },
       { key: 'Q-02', productId: 'chair-a', sku: 'CHAIR-A', name: 'Chair' },
     ]);
+  });
+
+  it('restarts the dialog with the requested language', async () => {
+    const calls = [];
+    const api = async (path, options) => {
+      calls.push({ path, options });
+      return { reply: 'Za koga je?', question: { id: 'Q-01' }, done: false };
+    };
+    const { restartDialog } = createDialogSource(api);
+    await restartDialog('sr');
+    assert.deepEqual(calls, [{ path: '/api/dialog/restart?lang=sr', options: { method: 'POST' } }]);
   });
 
   it('leaves scene null when the server sends no scene', async () => {

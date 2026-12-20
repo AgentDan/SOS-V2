@@ -155,7 +155,7 @@ describe('client scene models', () => {
       cookie: devCookie,
       body: {
         sku,
-        name: sku,
+        name: { ru: sku, en: sku, sr: sku },
         typeId: type.data.type.id,
         priceEur: 10,
         modelId: uploaded.data.model.id,

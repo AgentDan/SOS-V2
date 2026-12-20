@@ -1,3 +1,4 @@
+import { emptyTexts, readTexts } from '../../i18n/texts.js';
 import { publicQuestion } from './store.js';
 
 const ID_PATTERN = /^[A-Z0-9-]{2,12}$/;
@@ -25,21 +26,6 @@ function readId(value) {
     fail('Question code must be 2-12 characters and use only A-Z, 0-9 and hyphens', 'FIELD', 'id');
   }
   return id;
-}
-
-function readText(value) {
-  if (typeof value !== 'string' || !value.trim()) fail('Question text is required', 'FIELD', 'text');
-  const text = value.trim();
-  if (text.length > 300) fail('Question text must be 300 characters or fewer', 'FIELD', 'text');
-  return text;
-}
-
-function readOptionalText(value, field, label) {
-  if (value === undefined || value === null) return '';
-  if (typeof value !== 'string') fail(`${label} must be 300 characters or fewer`, 'FIELD', field);
-  const text = value.trim();
-  if (text.length > 300) fail(`${label} must be 300 characters or fewer`, 'FIELD', field);
-  return text;
 }
 
 function readPhase(value) {
@@ -88,7 +74,7 @@ async function readProductId(source, prefix, does, projectId, findProduct) {
   return productId;
 }
 
-async function readAnswers(value, ids, projectId, findProduct) {
+async function readAnswers(value, ids, projectId, findProduct, lenient) {
   if (!Array.isArray(value)) fail('Answers must be a list', 'FIELD', 'answers');
   if (value.length > MAX_ANSWERS) fail('A question can have up to 10 answers', 'FIELD', 'answers');
   const seen = new Set();
@@ -102,23 +88,6 @@ async function readAnswers(value, ids, projectId, findProduct) {
     if (seen.has(id)) fail('Answer id must be unique in this question', 'FIELD', `${prefix}.id`);
     seen.add(id);
 
-    if (typeof source.label !== 'string' || !source.label.trim()) {
-      fail('Answer label is required', 'FIELD', `${prefix}.label`);
-    }
-    const label = source.label.trim();
-    if (label.length > 60) fail('Answer label must be 60 characters or fewer', 'FIELD', `${prefix}.label`);
-
-    const synonyms = source.synonyms === undefined || source.synonyms === null
-      ? ''
-      : source.synonyms;
-    if (typeof synonyms !== 'string') {
-      fail('Synonyms must be 200 characters or fewer', 'FIELD', `${prefix}.synonyms`);
-    }
-    const synonymsText = synonyms.trim();
-    if (synonymsText.length > 200) {
-      fail('Synonyms must be 200 characters or fewer', 'FIELD', `${prefix}.synonyms`);
-    }
-
     const does = trimString(source.does);
     if (does !== 'need' && does !== 'model') {
       fail('Answer action must be need or model', 'FIELD', `${prefix}.does`);
@@ -126,8 +95,20 @@ async function readAnswers(value, ids, projectId, findProduct) {
 
     answers.push({
       id,
-      label,
-      synonyms: synonymsText,
+      label: readTexts(source.label, {
+        field: `${prefix}.label`,
+        label: 'Answer label',
+        max: 60,
+        required: true,
+        lenient,
+      }),
+      synonyms: readTexts(source.synonyms, {
+        field: `${prefix}.synonyms`,
+        label: 'Synonyms',
+        max: 200,
+        required: false,
+        lenient,
+      }),
       does,
       productId: await readProductId(source, prefix, does, projectId, findProduct),
       next: readNext(source.next, `${prefix}.next`, ids),
@@ -136,19 +117,37 @@ async function readAnswers(value, ids, projectId, findProduct) {
   return answers;
 }
 
-async function readCard(body, questions, projectId, findProduct) {
+async function readCard(body, questions, projectId, findProduct, lenient) {
   const source = body && typeof body === 'object' ? body : {};
   const ids = knownIds(questions);
   return {
-    text: readText(source.text),
-    hint: readOptionalText(source.hint, 'hint', 'Hint'),
-    why: readOptionalText(source.why, 'why', 'Why we ask'),
+    text: readTexts(source.text, {
+      field: 'text',
+      label: 'Question text',
+      max: 300,
+      required: true,
+      lenient,
+    }),
+    hint: readTexts(source.hint, {
+      field: 'hint',
+      label: 'Hint',
+      max: 300,
+      required: false,
+      lenient,
+    }),
+    why: readTexts(source.why, {
+      field: 'why',
+      label: 'Why we ask',
+      max: 300,
+      required: false,
+      lenient,
+    }),
     phase: readPhase(source.phase),
     importance: readImportance(source.importance),
     answerForm: readAnswerForm(source.answerForm),
     freeText: readBoolean(source.freeText, 'freeText', 'Free text'),
     helpButton: readBoolean(source.helpButton, 'helpButton', 'Help button'),
-    answers: await readAnswers(source.answers, ids, projectId, findProduct),
+    answers: await readAnswers(source.answers, ids, projectId, findProduct, lenient),
     rejectNext: readNext(source.rejectNext, 'rejectNext', ids),
   };
 }
@@ -169,9 +168,15 @@ export function createDialogueService({ questions, findProduct }) {
       return list.map(publicQuestion);
     },
 
-    async create({ projectId, id, text, phase }) {
+    async create({ projectId, id, text, phase, lenient = false }) {
       const questionId = readId(id);
-      const questionText = readText(text);
+      const questionText = readTexts(text, {
+        field: 'text',
+        label: 'Question text',
+        max: 300,
+        required: true,
+        lenient,
+      });
       const questionPhase = readPhase(phase);
       if (await questions.countByProject(projectId) >= MAX_QUESTIONS) {
         fail('A project can have up to 100 questions', 'FIELD', 'id');
@@ -186,8 +191,8 @@ export function createDialogueService({ questions, findProduct }) {
           id: questionId,
           position,
           text: questionText,
-          hint: '',
-          why: '',
+          hint: emptyTexts(),
+          why: emptyTexts(),
           phase: questionPhase,
           importance: 'medium',
           answerForm: 'buttons',
@@ -205,14 +210,14 @@ export function createDialogueService({ questions, findProduct }) {
       }
     },
 
-    async save({ projectId, questionId, body }) {
+    async save({ projectId, questionId, body, lenient = false }) {
       const current = await questions.get(projectId, questionId);
       if (!current) fail('Question not found', 'NOT_FOUND');
       if (body && typeof body === 'object' && Object.hasOwn(body, 'id') && String(body.id).trim() !== current.id) {
         fail('Question code cannot be changed', 'FIELD', 'id');
       }
       const list = await questions.list(projectId);
-      const card = await readCard(body, list, projectId, findProduct);
+      const card = await readCard(body, list, projectId, findProduct, lenient);
       const updated = await questions.replace(projectId, questionId, card);
       if (!updated) fail('Question not found', 'NOT_FOUND');
       return publicQuestion(updated);

@@ -138,13 +138,21 @@ function productsPath(projectId, productId) {
   return productId ? `${root}/${productId}` : root;
 }
 
+function sameTexts(value) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  const text = typeof value === 'string' ? value : '';
+  return { ru: text, en: text, sr: text };
+}
+
 function productBody(overrides = {}) {
-  return {
+  const next = {
     sku: 'DESK-1',
     name: 'Desk',
     priceEur: 189.5,
     ...overrides,
   };
+  next.name = sameTexts(next.name);
+  return next;
 }
 
 async function makeType(base, cookie, projectId, name = 'Desk') {
@@ -272,7 +280,7 @@ describe('products', () => {
     const missingProduct = await request(server.base, productsPath(projectId, randomUUID()), {
       method: 'PATCH',
       cookie: devCookie,
-      body: { name: 'Nope' },
+      body: { name: sameTexts('Nope') },
     });
     assert.equal(missingProduct.response.status, 404);
     assert.equal(missingProduct.data.error, 'Product not found');
@@ -287,7 +295,7 @@ describe('products', () => {
       body: productBody({ typeId, name: '  ' }),
     });
     assert.equal(emptyName.response.status, 400);
-    assert.equal(emptyName.data.field, 'name');
+    assert.equal(emptyName.data.field, 'name.ru');
 
     const decimals = await request(server.base, productsPath(projectId), {
       method: 'POST',
@@ -628,6 +636,67 @@ describe('products', () => {
     });
     assert.equal(notAString.response.status, 400);
     assert.equal(notAString.data.field, 'typeId');
+  });
+
+  it('saves a three-language name, reads an old string as Russian, and finds a Serbian name', async () => {
+    const projectId = await makeProject('Product languages');
+    const typeId = await makeType(server.base, devCookie, projectId);
+    const created = await request(server.base, productsPath(projectId), {
+      method: 'POST',
+      cookie: devCookie,
+      body: productBody({
+        typeId,
+        sku: 'DESK-SR',
+        name: { ru: 'Стол', en: 'Desk', sr: 'Sto' },
+      }),
+    });
+    assert.equal(created.response.status, 201);
+    assert.deepEqual(created.data.product.name, { ru: 'Стол', en: 'Desk', sr: 'Sto' });
+
+    const renamed = await request(server.base, productsPath(projectId, created.data.product.id), {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { name: { ru: 'Угловой стол', en: 'Corner desk', sr: 'Ugaoni sto' } },
+    });
+    assert.equal(renamed.response.status, 200);
+    assert.equal(renamed.data.product.name.sr, 'Ugaoni sto');
+
+    const missing = await request(server.base, productsPath(projectId), {
+      method: 'POST',
+      cookie: devCookie,
+      body: productBody({ typeId, sku: 'DESK-BAD', name: { ru: 'Стол', en: 'Desk', sr: '' } }),
+    });
+    assert.equal(missing.response.status, 400);
+    assert.equal(missing.data.field, 'name.sr');
+
+    const direct = new MongoClient(TEST_MONGO_URI, { serverSelectionTimeoutMS: 5000 });
+    await direct.connect();
+    await direct.db(server.dbName).collection('products').updateOne(
+      { projectId, id: created.data.product.id },
+      { $set: { name: 'Старое имя' } },
+    );
+    await direct.close();
+
+    const listed = await request(server.base, productsPath(projectId), { cookie: devCookie });
+    const old = listed.data.products.find((product) => product.sku === 'DESK-SR');
+    assert.deepEqual(old.name, { ru: 'Старое имя', en: '', sr: '' });
+
+    const serbian = await request(server.base, productsPath(projectId), {
+      method: 'POST',
+      cookie: devCookie,
+      body: productBody({
+        typeId,
+        sku: 'LAMP-SR',
+        name: { ru: 'Лампа', en: 'Lamp', sr: 'Svetiljka' },
+      }),
+    });
+    assert.equal(serbian.response.status, 201);
+    const found = (await request(server.base, productsPath(projectId), { cookie: devCookie }))
+      .data.products.filter((product) => (
+        [product.sku, product.name.ru, product.name.en, product.name.sr]
+          .some((value) => String(value).toLowerCase().includes('svetiljka'))
+      ));
+    assert.deepEqual(found.map((product) => product.sku), ['LAMP-SR']);
   });
 });
 

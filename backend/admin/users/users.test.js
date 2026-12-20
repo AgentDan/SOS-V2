@@ -439,7 +439,11 @@ describe('admin users client dialog', () => {
     const created = await request(server.base, `/api/admin/projects/${projectId}/dialogue/questions`, {
       method: 'POST',
       cookie: devCookie,
-      body: { id: body.id, text: body.text, phase: 'situation' },
+      body: {
+        id: body.id,
+        text: typeof body.text === 'string' ? { ru: body.text, en: body.text, sr: body.text } : body.text,
+        phase: 'situation',
+      },
     });
     assert.equal(created.response.status, 201);
     return created.data.question;
@@ -450,15 +454,23 @@ describe('admin users client dialog', () => {
       method: 'PUT',
       cookie: devCookie,
       body: {
-        text: body.text,
-        hint: '',
-        why: '',
+        text: typeof body.text === 'string' ? { ru: body.text, en: body.text, sr: body.text } : body.text,
+        hint: { ru: '', en: '', sr: '' },
+        why: { ru: '', en: '', sr: '' },
         phase: 'situation',
         importance: 'medium',
         answerForm: 'buttons',
         freeText: false,
         helpButton: false,
-        answers: body.answers,
+        answers: (body.answers || []).map((answer) => ({
+          ...answer,
+          label: typeof answer.label === 'string'
+            ? { ru: answer.label, en: answer.label, sr: answer.label }
+            : answer.label,
+          synonyms: typeof answer.synonyms === 'string' || answer.synonyms == null
+            ? { ru: answer.synonyms || '', en: answer.synonyms || '', sr: answer.synonyms || '' }
+            : answer.synonyms,
+        })),
         rejectNext: 'END',
       },
     });

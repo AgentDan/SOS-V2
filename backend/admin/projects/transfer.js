@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
+import { asTexts } from '../../i18n/texts.js';
 
 const FORMAT = 'sos-project';
-const VERSION = 2;
+const VERSION = 3;
 
 function fail(message, code, status = 400) {
   const error = new Error(message);
@@ -62,9 +63,15 @@ function hasModelAnswer(questions) {
 function exportAnswers(answers, productsById) {
   if (!Array.isArray(answers)) return answers;
   return answers.map((answer) => {
-    if (!answer || typeof answer !== 'object' || answer.does !== 'model') return answer;
+    if (!answer || typeof answer !== 'object') return answer;
+    const next = {
+      ...answer,
+      label: asTexts(answer.label),
+      synonyms: asTexts(answer.synonyms),
+    };
+    if (answer.does !== 'model') return next;
     const product = productsById.get(answer.productId);
-    const next = { ...answer, productSku: product?.sku || '' };
+    next.productSku = product?.sku || '';
     delete next.productId;
     return next;
   });
@@ -192,7 +199,7 @@ export async function exportProjectBundle({
     models: exportedModels,
     products: productList.map((product) => ({
       sku: product.sku,
-      name: product.name,
+      name: asTexts(product.name),
       typeId: product.typeId || null,
       priceEur: product.priceEur,
       modelId: product.modelId || null,
@@ -200,9 +207,9 @@ export async function exportProjectBundle({
     })),
     questions: questions.map((question) => ({
       id: question.id,
-      text: question.text,
-      hint: question.hint,
-      why: question.why,
+      text: asTexts(question.text),
+      hint: asTexts(question.hint),
+      why: asTexts(question.why),
       phase: question.phase,
       importance: question.importance,
       answerForm: question.answerForm,
@@ -225,7 +232,7 @@ export function readImportBundle(body) {
   const source = body && typeof body === 'object' ? body : null;
   if (!source) fail('This is not a project file', 'BAD_FILE');
   if (source.format !== FORMAT) fail('This is not a project file', 'BAD_FILE');
-  if (source.version !== 1 && source.version !== 2) {
+  if (source.version !== 1 && source.version !== 2 && source.version !== 3) {
     fail('This project file version is not supported', 'BAD_FILE');
   }
   const data = {
@@ -238,7 +245,7 @@ export function readImportBundle(body) {
     environment: null,
     counts: null,
   };
-  if (source.version === 2) {
+  if (source.version === 2 || source.version === 3) {
     data.environment = source.environment === undefined ? null : source.environment;
     data.counts = source.counts;
   }
@@ -350,6 +357,7 @@ export async function importProjectBundle({
           useZoneDepthMm: product.useZoneDepthMm ?? 0,
           modelId,
         },
+        lenient: true,
       });
       if (saved?.sku) skuToId.set(saved.sku, saved.id);
     }
@@ -360,16 +368,18 @@ export async function importProjectBundle({
         id: question?.id,
         text: question?.text,
         phase: question?.phase,
+        lenient: true,
       });
     }
     for (const question of data.questions) {
-      const body = data.version === 2
+      const body = data.version === 2 || data.version === 3
         ? { ...question, answers: remapAnswers(question?.answers, skuToId) }
         : question;
       await dialogue.save({
         projectId: created.id,
         questionId: question.id,
         body,
+        lenient: true,
       });
     }
 

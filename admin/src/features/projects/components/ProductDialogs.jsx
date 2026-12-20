@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
 import { Dialog } from '../../../shared/ui/Dialog.jsx';
+import { emptyTexts } from '../../../shared/lang.js';
 import { productFieldErrors, productHasErrors } from '../model/products.js';
 import { ProductForm } from './ProductForm.jsx';
 
-const EMPTY = { sku: '', name: '', typeId: '', priceEur: '', modelId: '' };
+const EMPTY = { sku: '', name: emptyTexts(), typeId: '', priceEur: '', modelId: '' };
 
 function serverField(err) {
   const field = err?.data?.field;
   if (!field) return null;
+  if (field.startsWith('name.')) return { [field]: err.message };
   return { [field]: err.message };
 }
 
@@ -32,7 +34,7 @@ export function AddProductDialog({ models, modelsUnavailable, types, typesUnavai
     try {
       await onCreate({
         sku: values.sku.trim(),
-        name: values.name.trim(),
+        name: values.name,
         typeId: values.typeId,
         priceEur: Number(values.priceEur),
         modelId: values.modelId || null,

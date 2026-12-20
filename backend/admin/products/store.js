@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { asTexts } from '../../i18n/texts.js';
 
 export function skuKey(sku) {
   return String(sku).trim().toLowerCase();
@@ -11,7 +12,7 @@ function toProduct(doc) {
     projectId: doc.projectId,
     sku: doc.sku,
     skuKey: doc.skuKey,
-    name: doc.name,
+    name: asTexts(doc.name),
     typeId: doc.typeId ?? null,
     priceCents: doc.priceCents,
     modelId: doc.modelId ?? null,

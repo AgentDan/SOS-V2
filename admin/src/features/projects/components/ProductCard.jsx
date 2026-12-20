@@ -4,6 +4,7 @@ import { Card } from '../../../shared/ui/Card.jsx';
 import { Field } from '../../../shared/ui/Field.jsx';
 import { Tabs } from '../../../shared/ui/Tabs.jsx';
 import { TextInput } from '../../../shared/ui/TextInput.jsx';
+import { asTexts, pick } from '../../../shared/lang.js';
 import { formatPriceInput, productFieldErrors, productHasErrors } from '../model/products.js';
 import { ProductForm } from './ProductForm.jsx';
 import { ProductModelPane } from './ProductModelPane.jsx';
@@ -11,7 +12,7 @@ import { ProductModelPane } from './ProductModelPane.jsx';
 function valuesFrom(product) {
   return {
     sku: product.sku,
-    name: product.name,
+    name: asTexts(product.name),
     typeId: product.typeId || '',
     priceEur: formatPriceInput(product.priceEur),
     modelId: product.modelId || '',
@@ -70,7 +71,7 @@ export function ProductCard({
     if (productHasErrors(nextErrors)) {
       setErrors(nextErrors);
       setFormError('');
-      if (nextErrors.sku || nextErrors.name || nextErrors.typeId || nextErrors.priceEur) setTab('details');
+      if (nextErrors.sku || productHasErrors({ name: nextErrors.name }) || nextErrors.typeId || nextErrors.priceEur) setTab('details');
       else if (nextErrors.useZoneDepthMm) setTab('zone');
       return;
     }
@@ -80,7 +81,7 @@ export function ProductCard({
     try {
       await onSave({
         sku: values.sku.trim(),
-        name: values.name.trim(),
+        name: values.name,
         typeId: values.typeId,
         priceEur: Number(values.priceEur),
         modelId: values.modelId || null,
@@ -101,7 +102,7 @@ export function ProductCard({
         <div>
           <h2 className="m-0 font-display text-xl font-semibold">{values.sku || product.sku}</h2>
           <p className="text-ui text-muted">
-            {values.name} · type &quot;{typeName}&quot;
+            {pick(values.name, 'ru')} · type &quot;{typeName}&quot;
           </p>
         </div>
         <button type="button" className="cursor-pointer border-0 bg-transparent text-xl" aria-label="Close product" onClick={onClose}>
@@ -127,7 +128,7 @@ export function ProductCard({
           <svg className="mx-auto my-1 block h-28 w-auto max-w-full" viewBox="0 0 280 168" role="img" aria-label="Use zone">
             <rect x="48" y="16" width="184" height="70" rx="6" fill="var(--color-zone-fill)" stroke="var(--color-zone-stroke)" />
             <text x="140" y="56" textAnchor="middle" fontSize="13" fill="var(--color-ink)">
-              {values.name}
+              {pick(values.name, 'ru')}
             </text>
             <rect x="48" y="86" width="184" height="52" rx="4" fill="var(--color-orange-soft)" stroke="var(--color-ember)" strokeDasharray="5 4" />
             <text x="140" y="116" textAnchor="middle" fontSize="12" fill="var(--color-muted)">
