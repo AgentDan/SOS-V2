@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
 import { Card } from '../../../shared/ui/Card.jsx';
 import { Field } from '../../../shared/ui/Field.jsx';
 import { Pill } from '../../../shared/ui/Pill.jsx';
+import { Tabs } from '../../../shared/ui/Tabs.jsx';
 import { TextInput, controlClassName } from '../../../shared/ui/TextInput.jsx';
 import {
   creatableTypes,
@@ -146,6 +148,11 @@ export function NewUserPanel({ actor, draft, errors, created, projects, onDraft,
   );
 }
 
+const CLIENT_PANEL_TABS = [
+  { id: 'account', label: 'Account' },
+  { id: 'profile', label: 'Client profile' },
+];
+
 export function EditUserPanel({ actor, user, users, draft, errors, projects, onDraft, onGenerate, onSave, onClose, onToggle, onDelete, onNotice }) {
   const type = draft.type || userType(user);
   const active = isUserActive(user);
@@ -161,6 +168,17 @@ export function EditUserPanel({ actor, user, users, draft, errors, projects, onD
   const current = userType(user);
   const options = new Set(allowed);
   options.add(current);
+  const isClient = userType(user) === 'client';
+  const [panelTab, setPanelTab] = useState('account');
+  const showProfile = isClient && panelTab === 'profile';
+
+  useEffect(() => {
+    setPanelTab('account');
+  }, [user.id]);
+
+  function selectTab(next) {
+    setPanelTab(next);
+  }
 
   return (
     <Card as="aside" className="p-4" aria-labelledby="users-panel-title">
@@ -173,99 +191,116 @@ export function EditUserPanel({ actor, user, users, draft, errors, projects, onD
         </div>
         <Pill tone={roleTone[userType(user)] || 'neutral'}>{typeLabel(userType(user))}</Pill>
       </div>
-      <section className="mt-4 flex flex-col gap-3">
-        <h3 className="m-0 text-sm font-semibold">Account</h3>
-        <Field id="edit-type" label="Type" error={errors?.type} hint={typeLock.blocked ? typeLock.reason : undefined}>
-          <select
-            id="edit-type"
-            name="type"
-            value={type}
-            disabled={typeLock.blocked}
-            className={controlClassName()}
-            onChange={(event) => onDraft({ type: event.target.value })}
-          >
-            {[...options].map((item) => (
-              <option key={item} value={item} disabled={!allowed.includes(item) && item !== current}>
-                {typeLabel(item)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <ProjectField
-          id="edit-project"
-          projects={projects}
-          value={draft.projectId ?? user.projectId ?? ''}
-          type={type}
-          disabled={typeLock.blocked}
-          onChange={(projectId) => onDraft({ projectId })}
-        />
-        {errors?.projectId ? (
-          <p className="m-0 text-ui text-danger" id="projectId-error">
-            {errors.projectId}
-          </p>
-        ) : null}
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="m-0 font-semibold">{active ? 'Active' : 'Disabled'}</p>
-            <p className="m-0 text-ui text-muted">{active ? 'Disable to block login and keep the record' : 'Enable to allow this person to log in again'}</p>
-            {statusBlocked ? (
-              <p className="m-0 text-ui text-muted" id="disable-reason">
-                {statusReason}
-              </p>
-            ) : null}
-          </div>
-          <Button kind="secondary" disabled={statusBlocked} title={statusBlocked ? statusReason : undefined} onClick={onToggle}>
-            {active ? 'Disable' : 'Enable'}
-          </Button>
+      {isClient ? (
+        <div className="mt-3">
+          <Tabs label="Client" tabs={CLIENT_PANEL_TABS} selected={panelTab} onSelect={selectTab} />
         </div>
-      </section>
-      {userType(user) === 'client' ? <ClientProfile user={user} onNotice={onNotice} /> : null}
-      <section className="mt-4 flex flex-col gap-3">
-        <h3 className="m-0 text-sm font-semibold">Password</h3>
-        <Field id="edit-password" label="New password" error={errors?.password} hint="Setting a new password ends all sessions of this user">
-          <div className="flex gap-2">
-            <TextInput
-              id="edit-password"
-              name="password"
-              type="text"
-              autoComplete="new-password"
-              value={draft.password}
-              disabled={passwordLock}
-              invalid={Boolean(errors?.password)}
-              className="min-w-0 flex-1"
-              onChange={(event) => onDraft({ password: event.target.value })}
-            />
-            <Button kind="secondary" disabled={passwordLock} onClick={() => onGenerate('edit')}>
-              Generate
+      ) : null}
+      {showProfile ? (
+        <>
+          <ClientProfile user={user} onNotice={onNotice} />
+          <div className="mt-4">
+            <Button kind="secondary" onClick={onClose}>
+              Close
             </Button>
           </div>
-        </Field>
-      </section>
-      {errors?.form ? <p className="mt-3 text-ui text-danger">{errors.form}</p> : null}
-      {draft.savedPassword ? (
-        <>
-          <p className="mt-3 text-ui text-muted">Shown once: pass it to the person</p>
-          <p className="font-semibold">{draft.savedPassword}</p>
         </>
-      ) : null}
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button disabled={typeLock.blocked && passwordLock} onClick={onSave}>
-          Save changes
-        </Button>
-        <Button kind="secondary" onClick={onClose}>
-          Close
-        </Button>
-      </div>
-      <section className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4">
-        <div>
-          <p className="m-0 font-semibold">Delete user</p>
-          <p className="m-0 text-ui text-muted">Cannot be undone</p>
-          {remove.blocked ? <p className="m-0 text-ui text-muted">{remove.reason}</p> : null}
-        </div>
-        <Button kind="danger" aria-disabled={remove.blocked ? 'true' : undefined} title={remove.blocked ? remove.reason : undefined} onClick={onDelete}>
-          Delete…
-        </Button>
-      </section>
+      ) : (
+        <>
+          <section className="mt-4 flex flex-col gap-3">
+            <h3 className="m-0 text-sm font-semibold">Account</h3>
+            <Field id="edit-type" label="Type" error={errors?.type} hint={typeLock.blocked ? typeLock.reason : undefined}>
+              <select
+                id="edit-type"
+                name="type"
+                value={type}
+                disabled={typeLock.blocked}
+                className={controlClassName()}
+                onChange={(event) => onDraft({ type: event.target.value })}
+              >
+                {[...options].map((item) => (
+                  <option key={item} value={item} disabled={!allowed.includes(item) && item !== current}>
+                    {typeLabel(item)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <ProjectField
+              id="edit-project"
+              projects={projects}
+              value={draft.projectId ?? user.projectId ?? ''}
+              type={type}
+              disabled={typeLock.blocked}
+              onChange={(projectId) => onDraft({ projectId })}
+            />
+            {errors?.projectId ? (
+              <p className="m-0 text-ui text-danger" id="projectId-error">
+                {errors.projectId}
+              </p>
+            ) : null}
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="m-0 font-semibold">{active ? 'Active' : 'Disabled'}</p>
+                <p className="m-0 text-ui text-muted">{active ? 'Disable to block login and keep the record' : 'Enable to allow this person to log in again'}</p>
+                {statusBlocked ? (
+                  <p className="m-0 text-ui text-muted" id="disable-reason">
+                    {statusReason}
+                  </p>
+                ) : null}
+              </div>
+              <Button kind="secondary" disabled={statusBlocked} title={statusBlocked ? statusReason : undefined} onClick={onToggle}>
+                {active ? 'Disable' : 'Enable'}
+              </Button>
+            </div>
+          </section>
+          <section className="mt-4 flex flex-col gap-3">
+            <h3 className="m-0 text-sm font-semibold">Password</h3>
+            <Field id="edit-password" label="New password" error={errors?.password} hint="Setting a new password ends all sessions of this user">
+              <div className="flex gap-2">
+                <TextInput
+                  id="edit-password"
+                  name="password"
+                  type="text"
+                  autoComplete="new-password"
+                  value={draft.password}
+                  disabled={passwordLock}
+                  invalid={Boolean(errors?.password)}
+                  className="min-w-0 flex-1"
+                  onChange={(event) => onDraft({ password: event.target.value })}
+                />
+                <Button kind="secondary" disabled={passwordLock} onClick={() => onGenerate('edit')}>
+                  Generate
+                </Button>
+              </div>
+            </Field>
+          </section>
+          {errors?.form ? <p className="mt-3 text-ui text-danger">{errors.form}</p> : null}
+          {draft.savedPassword ? (
+            <>
+              <p className="mt-3 text-ui text-muted">Shown once: pass it to the person</p>
+              <p className="font-semibold">{draft.savedPassword}</p>
+            </>
+          ) : null}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button disabled={typeLock.blocked && passwordLock} onClick={onSave}>
+              Save changes
+            </Button>
+            <Button kind="secondary" onClick={onClose}>
+              Close
+            </Button>
+          </div>
+          <section className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4">
+            <div>
+              <p className="m-0 font-semibold">Delete user</p>
+              <p className="m-0 text-ui text-muted">Cannot be undone</p>
+              {remove.blocked ? <p className="m-0 text-ui text-muted">{remove.reason}</p> : null}
+            </div>
+            <Button kind="danger" aria-disabled={remove.blocked ? 'true' : undefined} title={remove.blocked ? remove.reason : undefined} onClick={onDelete}>
+              Delete…
+            </Button>
+          </section>
+        </>
+      )}
     </Card>
   );
 }

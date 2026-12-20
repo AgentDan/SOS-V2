@@ -44,7 +44,7 @@ export function App() {
       return;
     }
     if (!roomRef.current || started.current) return;
-    startScene(roomRef.current);
+    startScene(roomRef.current).catch(() => {});
     started.current = true;
   }, [user]);
 

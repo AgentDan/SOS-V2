@@ -6,6 +6,7 @@ import { Sheet } from '../../../shared/ui/Sheet.jsx';
 import { CatalogTabs } from './CatalogTabs.jsx';
 import { TypesPanel } from './TypesPanel.jsx';
 import { ProductsSection } from './ProductsSection.jsx';
+import { EnvironmentPanel } from './EnvironmentPanel.jsx';
 import { ProjectHeader } from './ProjectHeader.jsx';
 import { ProjectTabs } from './ProjectTabs.jsx';
 import { DialoguePanel } from './dialogue/DialoguePanel.jsx';
@@ -120,7 +121,7 @@ export function ProjectBody({
           {mainTab === 'catalog' ? (
             <>
               <CatalogTabs counts={project.counts} section={section} onSelect={onSection} />
-              <div hidden={section === 'types'}>
+              <div hidden={section !== 'products'}>
                 <ProductsSection
                   key={project.id}
                   projectId={project.id}
@@ -136,6 +137,9 @@ export function ProjectBody({
                   onRenamed={() => setCatalogEpoch((value) => value + 1)}
                 />
               </div>
+              {section === 'environment' ? (
+                <EnvironmentPanel key={project.id} projectId={project.id} />
+              ) : null}
             </>
           ) : mainTab === 'dialogue' ? (
             <DialoguePanel key={project.id} projectId={project.id} />

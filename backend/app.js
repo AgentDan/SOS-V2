@@ -7,6 +7,8 @@ import { config } from './config/index.js';
 import { createUsersStore } from './auth/users-store.js';
 import { createProjectsStore } from './admin/projects/store.js';
 import { createModelsService, createModelsStore } from './admin/models/index.js';
+import { readGlbSize } from './admin/models/glb.js';
+import { createEnvironmentService, createEnvironmentStore } from './admin/environment/index.js';
 import { createProductsService, createProductsStore, migrateProductTypes } from './admin/products/index.js';
 import { createTypesService, createTypesStore } from './admin/types/index.js';
 import { createDialogueService, createDialogueStore } from './admin/dialogue/index.js';
@@ -18,6 +20,7 @@ import { createLoginGuard } from './auth/login-guard.js';
 import { createAuthMiddleware } from './auth/middleware.js';
 import { bootstrapFirstDev } from './auth/bootstrap.js';
 import { createAuthRoutes } from './api/auth-routes.js';
+import { createClientEnvironmentRoutes } from './api/environment-routes.js';
 import { createAdminRoutes } from './admin/index.js';
 import { createProfilesStore } from './dialog/store.js';
 import { createQuestionsReader } from './dialog/questions.js';
@@ -59,6 +62,7 @@ export async function createApp(options = {}) {
   const projects = createProjectsStore(db.collection('projects'));
   const storage = options.storage || createStorage(process.env);
   const modelCards = createModelsStore(db.collection('models'));
+  const environmentCards = createEnvironmentStore(db.collection('environments'));
   const productCards = createProductsStore(db.collection('products'));
   const typeCards = createTypesStore(db.collection('types'));
   const dialogueCards = createDialogueStore(db.collection('dialogue_questions'));
@@ -76,6 +80,18 @@ export async function createApp(options = {}) {
     storage,
     findProductsByModel: (projectId, modelId) => productCards.listByModel(projectId, modelId),
   });
+  const environment = createEnvironmentService({
+    environments: environmentCards,
+    storage,
+    defaultFile: path.join(projectRoot, 'backend/assets/default-environment.glb'),
+    readGlbSize,
+    log: options.log || console.log,
+  });
+  try {
+    await environment.attachDefaultToAll(await projects.list());
+  } catch (err) {
+    (options.log || console.log)(err?.message ? `Environment: ${err.message}` : 'Environment: migration failed');
+  }
   const products = createProductsService({
     products: productCards,
     readModel: async (projectId, modelId) => {
@@ -184,6 +200,7 @@ export async function createApp(options = {}) {
       models,
       products,
       types,
+      environment,
       dialogue,
       ai,
       sessions,
@@ -196,6 +213,7 @@ export async function createApp(options = {}) {
   );
 
   app.use('/api/dialog', requireRole('client'), createDialogRoutes({ service: dialog }));
+  app.use('/api/environment', requireRole('client'), createClientEnvironmentRoutes({ environment }));
 
   app.use((req, res, next) => {
     if (req.path.startsWith('/api/') || req.path === '/api') {

@@ -77,12 +77,7 @@ export function ProductsTable({
           ) : (
             <tr>
               <Td colSpan="3" className="text-ui text-muted">
-                {products.length === 0 ? (
-                  <span className="flex flex-wrap items-center gap-3">
-                    No products yet
-                    <Button onClick={onAdd}>+ Add product</Button>
-                  </span>
-                ) : 'No products match'}
+                {products.length === 0 ? 'No products yet' : 'No products match'}
               </Td>
             </tr>
           )}

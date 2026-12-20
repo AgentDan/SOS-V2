@@ -34,11 +34,24 @@ async function readModelBuffer(response, onProgress, cancelled) {
   return bytes.buffer;
 }
 
-export function ModelViewer({ projectId, modelId }) {
+export function ModelViewer({
+  projectId,
+  modelId,
+  getUrl,
+  look,
+  lighting,
+  surroundings,
+}) {
   const hostRef = useRef(null);
+  const viewerRef = useRef(null);
+  const lightingRef = useRef(lighting);
+  const surroundingsRef = useRef(surroundings);
   const [status, setStatus] = useState('loading');
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState('');
+
+  lightingRef.current = lighting;
+  surroundingsRef.current = surroundings;
 
   useEffect(() => {
     let cancelled = false;
@@ -49,17 +62,32 @@ export function ModelViewer({ projectId, modelId }) {
 
     async function load() {
       try {
-        const response = await fetch(
-          `/api/admin/projects/${encodeURIComponent(projectId)}/models/${encodeURIComponent(modelId)}/file`,
-          { credentials: 'same-origin' },
-        );
+        let response;
+        if (typeof getUrl === 'function') {
+          const url = await getUrl();
+          response = await fetch(url, { credentials: 'same-origin' });
+        } else {
+          response = await fetch(
+            `/api/admin/projects/${encodeURIComponent(projectId)}/models/${encodeURIComponent(modelId)}/file`,
+            { credentials: 'same-origin' },
+          );
+        }
         if (!response.ok) throw new Error('Could not load the 3D model');
         const buffer = await readModelBuffer(response, (value) => {
           if (!cancelled) setProgress(value);
         }, () => cancelled);
         if (cancelled || !buffer || !hostRef.current) return;
         setProgress(1);
-        viewer = startModelViewer(hostRef.current, buffer);
+        viewer = startModelViewer(hostRef.current, buffer, {
+          look,
+          lighting: lightingRef.current,
+          surroundings: surroundingsRef.current,
+        });
+        viewerRef.current = viewer;
+        viewer.applySettings?.({
+          lighting: lightingRef.current,
+          surroundings: surroundingsRef.current,
+        });
         setStatus('ready');
       } catch (err) {
         if (!cancelled) {
@@ -72,9 +100,14 @@ export function ModelViewer({ projectId, modelId }) {
     load();
     return () => {
       cancelled = true;
+      viewerRef.current = null;
       viewer?.dispose();
     };
-  }, [projectId, modelId]);
+  }, [projectId, modelId, getUrl, look]);
+
+  useEffect(() => {
+    viewerRef.current?.applySettings?.({ lighting, surroundings });
+  }, [lighting, surroundings]);
 
   return (
     <div className="mb-3 overflow-hidden rounded-card border border-line bg-sand">

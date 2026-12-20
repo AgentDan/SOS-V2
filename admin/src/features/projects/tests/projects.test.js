@@ -45,8 +45,10 @@ describe('catalog tabs', () => {
       section: 'products',
       onSelect() {},
     }));
-    const labels = [...html.matchAll(/role="tab"[^>]*>([^<]+)<span/g)].map((match) => match[1]);
-    assert.deepEqual(labels, ['Products', 'Types']);
+    const labels = [...html.matchAll(/role="tab"[^>]*>([^<]+)/g)].map((match) => match[1].replace(/<span[\s\S]*$/, '').trim());
+    assert.deepEqual(labels, ['Products', 'Types', 'Environment']);
+    assert.equal(html.includes('Environment</button>') || /Environment<\/button>/.test(html), true);
+    assert.equal(/>Environment<span/.test(html), false);
   });
 });
 

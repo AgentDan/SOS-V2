@@ -104,8 +104,7 @@ export function ClientProfile({ user, onNotice }) {
   const steps = Array.isArray(dialog?.steps) ? dialog.steps : [];
 
   return (
-    <section className="mt-4 flex min-w-0 flex-col gap-3">
-      <h3 className="m-0 text-sm font-semibold">Client profile</h3>
+    <section className="flex min-w-0 flex-col gap-3">
       {loading ? <p className="m-0 text-ui text-muted">Loading…</p> : null}
       {!loading && error ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-ctl bg-danger-soft px-3.5 py-3 text-danger" role="alert">
@@ -129,7 +128,7 @@ export function ClientProfile({ user, onNotice }) {
               {dialog.answeredCount ?? steps.length}
             </p>
             {steps.length ? (
-              <ol className="m-0 max-h-64 list-none overflow-y-auto p-0">
+              <ol className="m-0 max-h-[70vh] list-none overflow-y-auto p-0">
                 {steps.map((step, index) => (
                   <li key={`${step.questionId}-${step.at || index}`} className="border-t border-line py-2 first:border-t-0 first:pt-0">
                     <p className="m-0 text-ui font-semibold">

@@ -72,10 +72,7 @@ export function TypesPanel({ projectId, onCount, onRenamed }) {
           ) : (
             <tr>
               <Td colSpan="3" className="text-ui text-muted">
-                <span className="flex flex-wrap items-center gap-3">
-                  No types yet
-                  <Button onClick={() => setDialog('add')}>+ Add type</Button>
-                </span>
+                No types yet
               </Td>
             </tr>
           )}

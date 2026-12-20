@@ -29,6 +29,9 @@ export function createControls(camera, domElement) {
 
   return {
     update,
+    setMaxDistance(value) {
+      controls.maxDistance = value;
+    },
     dispose() {
       controls.dispose();
     },

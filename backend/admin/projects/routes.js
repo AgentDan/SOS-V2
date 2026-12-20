@@ -88,7 +88,7 @@ async function countsFor(projectId, products, models, types) {
   return { products: productCount, models: modelCount, types: typeCount };
 }
 
-export function createProjectsRoutes({ projects, users, models, products, types, dialogue, requirePermission }) {
+export function createProjectsRoutes({ projects, users, models, products, types, dialogue, environment, requirePermission }) {
   const router = Router();
   router.use(requirePermission('projects'));
 
@@ -118,6 +118,11 @@ export function createProjectsRoutes({ projects, users, models, products, types,
         dialogue,
         users,
       });
+      try {
+        await environment?.attachDefault(created.id);
+      } catch (err) {
+        console.error(err?.message || 'Could not attach the default environment');
+      }
       res.status(201).json({ project: publicProject(created) });
     } catch (err) {
       if (!sendKnown(res, err)) next(err);
@@ -139,6 +144,11 @@ export function createProjectsRoutes({ projects, users, models, products, types,
       }
       try {
         const created = await projects.create({ name, createdBy: req.user.login });
+        try {
+          await environment?.attachDefault(created.id);
+        } catch (err) {
+          console.error(err?.message || 'Could not attach the default environment');
+        }
         res.status(201).json({ project: publicProject(created) });
       } catch (err) {
         if (err.code === 'PROJECT_TAKEN') {
@@ -222,6 +232,7 @@ export function createProjectsRoutes({ projects, users, models, products, types,
         dialogue,
         users,
       });
+      if (environment?.removeProject) await environment.removeProject(target.id);
       res.json({ ok: true });
     } catch (err) {
       next(err);

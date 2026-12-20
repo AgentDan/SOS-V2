@@ -196,11 +196,11 @@ describe('model cards', () => {
     assert.equal(created.data.model.name, 'Chair');
     assert.deepEqual(created.data.model.sizeMm, { x: 1000, y: 1000, z: 1000 });
     assert.equal(Object.hasOwn(created.data.model, 'fileHash'), false);
-    assert.equal(trace.puts.length, 1);
+    assert.equal(trace.puts.length, 2);
 
     const again = await upload(server.base, projectId, devCookie, unit, 'Chair copy');
     assert.equal(again.response.status, 201);
-    assert.equal(trace.puts.length, 1);
+    assert.equal(trace.puts.length, 2);
 
     const duplicate = await upload(server.base, projectId, devCookie, unit, 'chair');
     assert.equal(duplicate.response.status, 409);
