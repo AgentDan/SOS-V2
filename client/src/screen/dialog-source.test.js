@@ -19,6 +19,7 @@ describe('dialog source', () => {
     assert.equal(turn.reply, 'Для кого?');
     assert.equal(turn.question.id, 'Q-01');
     assert.equal(turn.done, false);
+    assert.equal(turn.scene, null);
   });
 
   it('sends an answer to the server and returns the next turn', async () => {
@@ -34,7 +35,7 @@ describe('dialog source', () => {
       path: '/api/dialog/answer',
       options: { method: 'POST', body: answer },
     }]);
-    assert.deepEqual(turn, { reply: '', question: null, done: true });
+    assert.deepEqual(turn, { reply: '', question: null, done: true, scene: null });
   });
 
   it('returns the server error message when a request fails', async () => {
@@ -48,11 +49,40 @@ describe('dialog source', () => {
       reply: 'Пользователь не привязан к проекту',
       question: null,
       done: false,
+      scene: null,
     });
     assert.deepEqual(await sendAnswer({ type: 'text', text: 'да' }), {
       reply: 'Пользователь не привязан к проекту',
       question: null,
       done: false,
+      scene: null,
     });
+  });
+
+  it('puts scene items from the server into the turn', async () => {
+    const api = async () => ({
+      reply: '',
+      question: null,
+      done: true,
+      scene: {
+        items: [
+          { key: 'Q-01', productId: 'desk-a', sku: 'DESK-A', name: 'Straight' },
+          { key: 1, productId: 'skip-me' },
+          { key: 'Q-02', productId: 'chair-a', sku: 'CHAIR-A', name: 'Chair' },
+        ],
+      },
+    });
+    const { startDialog } = createDialogSource(api);
+    const turn = await startDialog();
+    assert.deepEqual(turn.scene, [
+      { key: 'Q-01', productId: 'desk-a', sku: 'DESK-A', name: 'Straight' },
+      { key: 'Q-02', productId: 'chair-a', sku: 'CHAIR-A', name: 'Chair' },
+    ]);
+  });
+
+  it('leaves scene null when the server sends no scene', async () => {
+    const api = async () => ({ reply: 'Для кого?', question: { id: 'Q-01' }, done: false });
+    const { startDialog } = createDialogSource(api);
+    assert.equal((await startDialog()).scene, null);
   });
 });

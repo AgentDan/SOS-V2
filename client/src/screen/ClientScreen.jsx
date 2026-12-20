@@ -8,7 +8,7 @@ import { InputBar } from './InputBar.jsx';
 import { ReplyWindow } from './ReplyWindow.jsx';
 import { createSpeechSession, isVoiceSupported, mergeTranscript } from './voice.js';
 
-export function ClientScreen({ user, onLogout }) {
+export function ClientScreen({ user, onLogout, onScene }) {
   const [lang, setLang] = useState(getInitialLang);
   const [question, setQuestion] = useState(null);
   const [reply, setReply] = useState('');
@@ -28,6 +28,7 @@ export function ClientScreen({ user, onLogout }) {
     let cancelled = false;
     Promise.resolve(startDialog()).then((turn) => {
       if (cancelled) return;
+      if (turn.scene != null) onScene?.(turn.scene);
       setReply(turn.done ? copy.dialogDone : (turn.reply || ''));
       setQuestion(turn.question || null);
     });
@@ -55,6 +56,7 @@ export function ClientScreen({ user, onLogout }) {
     setQuestion(null);
     try {
       const turn = await Promise.resolve(sendAnswer(answer));
+      if (turn.scene != null) onScene?.(turn.scene);
       setReply(turn.done ? copy.dialogDone : (turn.reply || ''));
       setQuestion(turn.question || null);
     } finally {

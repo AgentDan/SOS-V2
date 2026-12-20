@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, setUnauthorizedHandler } from './api/client.js';
 import { clearUser, getUser, setUser } from './session/session.js';
 import { startScene } from './scene/scene.js';
+import { createSceneBridge } from './scene/items.js';
 import { Landing } from './landing/Landing.jsx';
 import { ClientScreen } from './screen/ClientScreen.jsx';
 
@@ -11,10 +12,13 @@ export function App() {
   const [message, setMessage] = useState('');
   const roomRef = useRef(null);
   const started = useRef(false);
+  const sceneBridge = useRef(null);
+  if (!sceneBridge.current) sceneBridge.current = createSceneBridge();
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
       started.current = false;
+      sceneBridge.current.set([]);
       clearUser();
       setUserState(null);
       setMessage('sessionExpired');
@@ -44,7 +48,7 @@ export function App() {
       return;
     }
     if (!roomRef.current || started.current) return;
-    startScene(roomRef.current).catch(() => {});
+    startScene(roomRef.current, sceneBridge.current).catch(() => {});
     started.current = true;
   }, [user]);
 
@@ -69,6 +73,7 @@ export function App() {
     }
     if (location.hash) location.hash = '';
     started.current = false;
+    sceneBridge.current.set([]);
     clearUser();
     setUserState(null);
   }
@@ -79,6 +84,7 @@ export function App() {
       <ClientScreen
         user={user}
         onLogout={logout}
+        onScene={(items) => sceneBridge.current.set(items)}
       />
     </div>
   );

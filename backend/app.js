@@ -21,6 +21,7 @@ import { createAuthMiddleware } from './auth/middleware.js';
 import { bootstrapFirstDev } from './auth/bootstrap.js';
 import { createAuthRoutes } from './api/auth-routes.js';
 import { createClientEnvironmentRoutes } from './api/environment-routes.js';
+import { createClientSceneRoutes } from './api/scene-routes.js';
 import { createAdminRoutes } from './admin/index.js';
 import { createProfilesStore } from './dialog/store.js';
 import { createQuestionsReader } from './dialog/questions.js';
@@ -215,6 +216,10 @@ export async function createApp(options = {}) {
 
   app.use('/api/dialog', requireRole('client'), createDialogRoutes({ service: dialog }));
   app.use('/api/environment', requireRole('client'), createClientEnvironmentRoutes({ environment }));
+  app.use('/api/scene', requireRole('client'), createClientSceneRoutes({
+    findProduct: (projectId, productId) => productCards.get(projectId, productId),
+    readModelFile: (projectId, modelId) => models.readFile(projectId, modelId),
+  }));
 
   app.use((req, res, next) => {
     if (req.path.startsWith('/api/') || req.path === '/api') {

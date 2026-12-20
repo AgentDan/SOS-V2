@@ -5,7 +5,20 @@ function failedTurn(error) {
     reply: error?.message || 'Не удалось выполнить запрос',
     question: null,
     done: false,
+    scene: null,
   };
+}
+
+function asScene(data) {
+  if (!Array.isArray(data?.scene?.items)) return null;
+  return data.scene.items
+    .filter((item) => typeof item?.key === 'string' && typeof item?.productId === 'string')
+    .map((item) => ({
+      key: item.key,
+      productId: item.productId,
+      sku: item.sku,
+      name: item.name,
+    }));
 }
 
 function asTurn(data) {
@@ -13,6 +26,7 @@ function asTurn(data) {
     reply: typeof data?.reply === 'string' ? data.reply : '',
     question: data?.question || null,
     done: data?.done === true,
+    scene: asScene(data),
   };
 }
 

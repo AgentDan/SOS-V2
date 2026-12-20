@@ -131,12 +131,22 @@ describe('dialog service', () => {
       createdAt: 't',
       updatedAt: 't',
     });
-    assert.deepEqual(await service.start(ids), { reply: '', question: null, done: true });
+    assert.deepEqual(await service.start(ids), {
+      reply: '',
+      question: null,
+      done: true,
+      scene: { items: [] },
+    });
   });
 
   it('returns an empty unfinished state when the project has no questions', async () => {
     const { service, profiles } = setup([]);
-    assert.deepEqual(await service.start(ids), { reply: '', question: null, done: false });
+    assert.deepEqual(await service.start(ids), {
+      reply: '',
+      question: null,
+      done: false,
+      scene: { items: [] },
+    });
     assert.equal(await profiles.get('u1', 'p1'), null);
   });
 
@@ -171,6 +181,7 @@ describe('dialog service', () => {
         assert.equal(err.status, 409);
         assert.equal(err.payload.question.id, 'Q-01');
         assert.equal(err.payload.done, false);
+        assert.equal(Object.hasOwn(err.payload, 'scene'), false);
         return true;
       },
     );
@@ -262,7 +273,7 @@ describe('dialog service', () => {
       ...ids,
       body: { type: 'form', questionId: 'Q-02', form: 'buttons', value: 'oak' },
     });
-    assert.deepEqual(turn, { reply: '', question: null, done: true });
+    assert.deepEqual(turn, { reply: '', question: null, done: true, scene: { items: [] } });
     const profile = await profiles.get('u1', 'p1');
     assert.equal(profile.done, true);
     assert.equal(profile.currentQuestionId, null);
@@ -284,7 +295,7 @@ describe('dialog service', () => {
       ...ids,
       body: { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'go' },
     });
-    assert.deepEqual(turn, { reply: '', question: null, done: true });
+    assert.deepEqual(turn, { reply: '', question: null, done: true, scene: { items: [] } });
     assert.equal((await profiles.get('u1', 'p1')).done, true);
   });
 
@@ -360,9 +371,172 @@ describe('dialog service', () => {
       ...ids,
       body: { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'straight' },
     });
-    assert.deepEqual(turn, { reply: '', question: null, done: true });
+    assert.deepEqual(turn, { reply: '', question: null, done: true, scene: { items: [] } });
     const profile = await profiles.get('u1', 'p1');
     assert.equal(profile.answers[0].productId, null);
     assert.equal(profile.done, true);
+  });
+
+  it('puts the chosen product into the scene after a Set a model answer', async () => {
+    const products = new Map([
+      ['p1::desk-a', { id: 'desk-a', sku: 'DESK-A', name: 'Straight', modelId: 'm1' }],
+    ]);
+    const { service } = setup([
+      question({
+        id: 'Q-01',
+        position: 1,
+        text: 'Какой стол?',
+        answers: [
+          { id: 'straight', label: 'Прямой', synonyms: '', does: 'model', productId: 'desk-a', next: 'END' },
+        ],
+      }),
+    ], products);
+    await service.start(ids);
+    const turn = await service.answer({
+      ...ids,
+      body: { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'straight' },
+    });
+    assert.equal(turn.done, true);
+    assert.deepEqual(turn.scene, {
+      items: [{ key: 'Q-01', productId: 'desk-a', sku: 'DESK-A', name: 'Straight' }],
+    });
+  });
+
+  it('replaces the scene item when the same question is answered again', async () => {
+    const products = new Map([
+      ['p1::desk-a', { id: 'desk-a', sku: 'DESK-A', name: 'Straight', modelId: 'm1' }],
+      ['p1::desk-b', { id: 'desk-b', sku: 'DESK-B', name: 'Corner', modelId: 'm2' }],
+    ]);
+    const { service, profiles } = setup([
+      question({
+        id: 'Q-01',
+        position: 1,
+        text: 'Какой стол?',
+        answers: [
+          { id: 'straight', label: 'Прямой', synonyms: '', does: 'model', productId: 'desk-a', next: 'Q-01' },
+          { id: 'corner', label: 'Угловой', synonyms: '', does: 'model', productId: 'desk-b', next: 'END' },
+        ],
+      }),
+    ], products);
+    await service.start(ids);
+    const first = await service.answer({
+      ...ids,
+      body: { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'straight' },
+    });
+    assert.deepEqual(first.scene.items, [
+      { key: 'Q-01', productId: 'desk-a', sku: 'DESK-A', name: 'Straight' },
+    ]);
+    const second = await service.answer({
+      ...ids,
+      body: { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'corner' },
+    });
+    assert.deepEqual(second.scene.items, [
+      { key: 'Q-01', productId: 'desk-b', sku: 'DESK-B', name: 'Corner' },
+    ]);
+    assert.equal((await profiles.get('u1', 'p1')).answers.length, 2);
+  });
+
+  it('skips a missing product or a product without a model and continues the dialog', async () => {
+    const products = new Map([
+      ['p1::desk-a', { id: 'desk-a', sku: 'DESK-A', name: 'Straight', modelId: 'm1' }],
+    ]);
+    const { service, profiles } = setup([
+      question({
+        id: 'Q-01',
+        position: 1,
+        text: 'Какой стол?',
+        answers: [
+          { id: 'straight', label: 'Прямой', synonyms: '', does: 'model', productId: 'desk-a', next: 'Q-02' },
+        ],
+      }),
+      question({
+        id: 'Q-02',
+        position: 2,
+        text: 'Дальше?',
+        answers: [
+          { id: 'go', label: 'Да', synonyms: '', does: 'need', next: 'END' },
+        ],
+      }),
+    ], products);
+    await service.start(ids);
+    await service.answer({
+      ...ids,
+      body: { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'straight' },
+    });
+    products.delete('p1::desk-a');
+    const afterDelete = await service.start(ids);
+    assert.equal(afterDelete.question.id, 'Q-02');
+    assert.deepEqual(afterDelete.scene, { items: [] });
+
+    products.set('p1::desk-a', { id: 'desk-a', sku: 'DESK-A', name: 'Straight', modelId: null });
+    const afterDetach = await service.start(ids);
+    assert.equal(afterDetach.done, false);
+    assert.deepEqual(afterDetach.scene, { items: [] });
+
+    const continued = await service.answer({
+      ...ids,
+      body: { type: 'form', questionId: 'Q-02', form: 'buttons', value: 'go' },
+    });
+    assert.equal(continued.done, true);
+    assert.deepEqual(continued.scene, { items: [] });
+    assert.equal((await profiles.get('u1', 'p1')).answers[0].productId, 'desk-a');
+  });
+
+  it('returns an empty scene after restart', async () => {
+    const products = new Map([
+      ['p1::desk-a', { id: 'desk-a', sku: 'DESK-A', name: 'Straight', modelId: 'm1' }],
+    ]);
+    const { service } = setup([
+      question({
+        id: 'Q-01',
+        position: 1,
+        text: 'Какой стол?',
+        answers: [
+          { id: 'straight', label: 'Прямой', synonyms: '', does: 'model', productId: 'desk-a', next: 'END' },
+        ],
+      }),
+    ], products);
+    await service.start(ids);
+    await service.answer({
+      ...ids,
+      body: { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'straight' },
+    });
+    const turn = await service.restart(ids);
+    assert.equal(turn.question.id, 'Q-01');
+    assert.deepEqual(turn.scene, { items: [] });
+  });
+
+  it('includes the scene on a finished dialog turn', async () => {
+    const products = new Map([
+      ['p1::desk-a', { id: 'desk-a', sku: 'DESK-A', name: 'Straight', modelId: 'm1' }],
+    ]);
+    const { service } = setup([
+      question({
+        id: 'Q-01',
+        position: 1,
+        text: 'Какой стол?',
+        answers: [
+          { id: 'straight', label: 'Прямой', synonyms: '', does: 'model', productId: 'desk-a', next: 'END' },
+        ],
+      }),
+    ], products);
+    await service.start(ids);
+    await service.answer({
+      ...ids,
+      body: { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'straight' },
+    });
+    const turn = await service.start(ids);
+    assert.equal(turn.done, true);
+    assert.deepEqual(turn.scene, {
+      items: [{ key: 'Q-01', productId: 'desk-a', sku: 'DESK-A', name: 'Straight' }],
+    });
+    const again = await service.answer({
+      ...ids,
+      body: { type: 'text', text: 'ещё' },
+    });
+    assert.equal(again.done, true);
+    assert.deepEqual(again.scene.items, [
+      { key: 'Q-01', productId: 'desk-a', sku: 'DESK-A', name: 'Straight' },
+    ]);
   });
 });

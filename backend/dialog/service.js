@@ -1,3 +1,5 @@
+import { buildScene } from '../scene/build-scene.js';
+
 const UNSUPPORTED_FORMS = new Set(['slider', 'number']);
 const CHOICE_FORMS = new Set(['buttons', 'catalog']);
 const DONE_STATE = { reply: '', question: null, done: true };
@@ -92,40 +94,65 @@ export function createDialogService({ profiles, questions, findProduct }) {
     return questions.list(projectId);
   }
 
+  async function sceneFor(userId, projectId) {
+    const profile = await profiles.get(userId, projectId);
+    const built = buildScene(profile?.answers);
+    const items = [];
+    for (const item of built) {
+      if (typeof findProduct !== 'function') continue;
+      const product = await findProduct(projectId, item.productId);
+      if (!product || !product.modelId) continue;
+      items.push({
+        key: item.key,
+        productId: item.productId,
+        sku: product.sku,
+        name: product.name,
+      });
+    }
+    return { items };
+  }
+
+  async function withScene(state, userId, projectId) {
+    return {
+      ...state,
+      scene: await sceneFor(userId, projectId),
+    };
+  }
+
   async function start({ userId, projectId }) {
     const list = await loadQuestions(projectId);
     const profile = await profiles.get(userId, projectId);
 
     if (profile) {
-      if (profile.done) return DONE_STATE;
+      if (profile.done) return withScene(DONE_STATE, userId, projectId);
       const current = findQuestion(list, profile.currentQuestionId);
-      if (current) return turnFor(current);
+      if (current) return withScene(turnFor(current), userId, projectId);
       if (profile.currentQuestionId) {
         await profiles.save({
           ...profile,
           currentQuestionId: null,
           done: true,
         });
-        return DONE_STATE;
+        return withScene(DONE_STATE, userId, projectId);
       }
       const first = firstQuestion(list);
-      if (!first) return EMPTY_STATE;
+      if (!first) return withScene(EMPTY_STATE, userId, projectId);
       await profiles.save({
         ...profile,
         currentQuestionId: first.id,
         done: false,
       });
-      return turnFor(first);
+      return withScene(turnFor(first), userId, projectId);
     }
 
     const first = firstQuestion(list);
-    if (!first) return EMPTY_STATE;
+    if (!first) return withScene(EMPTY_STATE, userId, projectId);
     await profiles.save(newProfile({
       userId,
       projectId,
       currentQuestionId: first.id,
     }));
-    return turnFor(first);
+    return withScene(turnFor(first), userId, projectId);
   }
 
   async function productIdFor(projectId, answer) {
@@ -158,8 +185,8 @@ export function createDialogService({ profiles, questions, findProduct }) {
       currentQuestionId: nextId,
       done,
     });
-    if (done) return DONE_STATE;
-    return turnFor(findQuestion(list, saved.currentQuestionId));
+    if (done) return withScene(DONE_STATE, profile.userId, profile.projectId);
+    return withScene(turnFor(findQuestion(list, saved.currentQuestionId)), profile.userId, profile.projectId);
   }
 
   async function answer({ userId, projectId, body }) {
@@ -172,7 +199,7 @@ export function createDialogService({ profiles, questions, findProduct }) {
       if (!profile) return started;
     }
 
-    if (profile.done) return DONE_STATE;
+    if (profile.done) return withScene(DONE_STATE, userId, projectId);
 
     let current = findQuestion(list, profile.currentQuestionId);
     if (!current) {
@@ -182,7 +209,7 @@ export function createDialogService({ profiles, questions, findProduct }) {
           currentQuestionId: null,
           done: true,
         });
-        return DONE_STATE;
+        return withScene(DONE_STATE, userId, projectId);
       }
       const started = await start({ userId, projectId });
       profile = await profiles.get(userId, projectId);
@@ -207,7 +234,7 @@ export function createDialogService({ profiles, questions, findProduct }) {
     }
 
     const matches = matchingAnswers(current, body.text);
-    if (matches.length !== 1) return state;
+    if (matches.length !== 1) return withScene(state, userId, projectId);
     return applyAnswer(profile, list, matches[0]);
   }
 

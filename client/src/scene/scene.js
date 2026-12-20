@@ -7,6 +7,7 @@ import {
   defaultSurroundings,
 } from './lights.js';
 import { createControls } from './controls.js';
+import { createItemsLayer, loadProductFile } from './items.js';
 
 function enableShadows(root) {
   root.traverse((node) => {
@@ -63,7 +64,7 @@ async function loadEnvironment(scene) {
   return gltf.scene;
 }
 
-export async function startScene(container) {
+export async function startScene(container, bridge) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -94,6 +95,11 @@ export async function startScene(container) {
     fitView(camera, controls, lights, environment);
   } catch {
     // Keep the empty scene if the project environment cannot be loaded.
+  }
+
+  if (bridge && typeof bridge.attach === 'function') {
+    const layer = createItemsLayer({ scene, loadFile: loadProductFile });
+    bridge.attach(layer.sync);
   }
 
   function onResize() {
