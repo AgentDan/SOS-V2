@@ -72,11 +72,15 @@ function sampleQuestions() {
   ];
 }
 
-function setup(list = sampleQuestions()) {
+function setup(list = sampleQuestions(), products = new Map()) {
   const profiles = createMemoryProfiles();
   const questions = createMemoryQuestions(list);
-  const service = createDialogService({ profiles, questions });
-  return { profiles, questions, service };
+  const service = createDialogService({
+    profiles,
+    questions,
+    findProduct: async (projectId, productId) => products.get(`${projectId}::${productId}`) || null,
+  });
+  return { profiles, questions, service, products };
 }
 
 const ids = { userId: 'u1', projectId: 'p1' };
@@ -308,5 +312,57 @@ describe('dialog service', () => {
     const profile = await profiles.get('u1', 'p1');
     assert.equal(profile.currentQuestionId, 'Q-01');
     assert.deepEqual(profile.answers, []);
+  });
+
+  it('stores productId when a Set a model answer is chosen', async () => {
+    const products = new Map([
+      ['p1::desk-a', { id: 'desk-a', sku: 'DESK-A', name: 'Straight', modelId: 'm1' }],
+    ]);
+    const { service, profiles } = setup([
+      question({
+        id: 'Q-01',
+        position: 1,
+        text: 'Какой стол?',
+        answers: [
+          { id: 'straight', label: 'Прямой', synonyms: '', does: 'model', productId: 'desk-a', next: 'END' },
+          { id: 'corner', label: 'Угловой', synonyms: '', does: 'need', productId: '', next: 'END' },
+        ],
+      }),
+    ], products);
+    const started = await service.start(ids);
+    assert.deepEqual(started.question.options, [
+      { id: 'straight', label: 'Прямой' },
+      { id: 'corner', label: 'Угловой' },
+    ]);
+    assert.equal(Object.hasOwn(started.question.options[0], 'does'), false);
+    assert.equal(Object.hasOwn(started.question.options[0], 'productId'), false);
+    await service.answer({
+      ...ids,
+      body: { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'straight' },
+    });
+    const profile = await profiles.get('u1', 'p1');
+    assert.equal(profile.answers[0].productId, 'desk-a');
+  });
+
+  it('keeps productId null and continues when the chosen product is gone', async () => {
+    const { service, profiles } = setup([
+      question({
+        id: 'Q-01',
+        position: 1,
+        text: 'Какой стол?',
+        answers: [
+          { id: 'straight', label: 'Прямой', synonyms: '', does: 'model', productId: 'desk-a', next: 'END' },
+        ],
+      }),
+    ]);
+    await service.start(ids);
+    const turn = await service.answer({
+      ...ids,
+      body: { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'straight' },
+    });
+    assert.deepEqual(turn, { reply: '', question: null, done: true });
+    const profile = await profiles.get('u1', 'p1');
+    assert.equal(profile.answers[0].productId, null);
+    assert.equal(profile.done, true);
   });
 });

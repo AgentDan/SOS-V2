@@ -87,7 +87,7 @@ function newProfile({ userId, projectId, currentQuestionId }) {
   };
 }
 
-export function createDialogService({ profiles, questions }) {
+export function createDialogService({ profiles, questions, findProduct }) {
   async function loadQuestions(projectId) {
     return questions.list(projectId);
   }
@@ -128,6 +128,15 @@ export function createDialogService({ profiles, questions }) {
     return turnFor(first);
   }
 
+  async function productIdFor(projectId, answer) {
+    if (answer.does !== 'model') return null;
+    const chosenId = typeof answer.productId === 'string' ? answer.productId : '';
+    if (!chosenId || typeof findProduct !== 'function') return null;
+    const product = await findProduct(projectId, chosenId);
+    if (!product || !product.modelId) return null;
+    return chosenId;
+  }
+
   async function applyAnswer(profile, list, answer) {
     const current = findQuestion(list, profile.currentQuestionId);
     const nextId = answer.next === 'END' || !findQuestion(list, answer.next)
@@ -143,6 +152,7 @@ export function createDialogService({ profiles, questions }) {
           answerId: answer.id,
           label: answer.label,
           at: new Date().toISOString(),
+          productId: await productIdFor(profile.projectId, answer),
         },
       ],
       currentQuestionId: nextId,

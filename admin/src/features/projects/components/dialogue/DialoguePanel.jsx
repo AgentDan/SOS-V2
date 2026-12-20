@@ -6,6 +6,7 @@ import { FilterChips } from '../../../../shared/ui/FilterChips.jsx';
 import { Select } from '../../../../shared/ui/Select.jsx';
 import { TextInput } from '../../../../shared/ui/TextInput.jsx';
 import { useDialogue } from '../../hooks/useDialogue.js';
+import { useProductList } from '../../hooks/useProductList.js';
 import {
   cardErrors,
   cardFromQuestion,
@@ -33,6 +34,8 @@ function firstListedId(questions) {
 
 export function DialoguePanel({ projectId }) {
   const list = useDialogue(projectId);
+  const catalog = useProductList(projectId);
+  const productsForChecks = catalog.loading || catalog.error ? null : catalog.products;
   const [query, setQuery] = useState('');
   const [phase, setPhase] = useState('all');
   const [draft, setDraft] = useState(null);
@@ -61,7 +64,7 @@ export function DialoguePanel({ projectId }) {
     ...group,
     questions: group.questions.map((question) => {
       const live = liveQuestions.find((item) => item.id === question.id) || question;
-      return { ...question, hasRemark: hasCheckWarning(live, liveQuestions) };
+      return { ...question, hasRemark: hasCheckWarning(live, liveQuestions, productsForChecks) };
     }),
   }));
 
@@ -83,8 +86,8 @@ export function DialoguePanel({ projectId }) {
 
   const checks = useMemo(() => {
     if (!draft) return [];
-    return questionChecks(draft, liveQuestions);
-  }, [draft, liveQuestions]);
+    return questionChecks(draft, liveQuestions, productsForChecks);
+  }, [draft, liveQuestions, productsForChecks]);
 
   function markEdited(next) {
     setDraft(next);
@@ -227,6 +230,7 @@ export function DialoguePanel({ projectId }) {
                   comesFrom={comesFrom(draft.id, liveQuestions)}
                   goesTo={goesTo(draft)}
                   checks={checks}
+                  products={catalog.products}
                   errors={errors}
                   dirty={dirty}
                   saving={saving}

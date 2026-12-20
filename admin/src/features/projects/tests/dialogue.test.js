@@ -8,6 +8,7 @@ import {
   createQuestionError,
   filterQuestions,
   goesTo,
+  hasCheckWarning,
   importanceId,
   importanceLabel,
   nextAnswerId,
@@ -147,5 +148,71 @@ describe('dialogue relations and filter', () => {
     }, questions);
     assert.equal(bad['answers.0.label'], 'Answer label is required');
     assert.equal(bad['answers.0.next'], 'Next step must be END or an existing question in this project');
+  });
+
+  it('requires a product when the answer sets a model', () => {
+    const missing = cardErrors({
+      ...questions[0],
+      hint: '',
+      why: '',
+      importance: 'medium',
+      answerForm: 'buttons',
+      freeText: false,
+      helpButton: false,
+      answers: [{ id: 'a1', label: 'Straight', synonyms: '', does: 'model', productId: '', next: 'Q-02' }],
+    }, questions);
+    assert.equal(missing['answers.0.productId'], 'Choose a product for this answer');
+    const chosen = cardErrors({
+      ...questions[0],
+      hint: '',
+      why: '',
+      importance: 'medium',
+      answerForm: 'buttons',
+      freeText: false,
+      helpButton: false,
+      answers: [{ id: 'a1', label: 'Straight', synonyms: '', does: 'model', productId: 'desk-a', next: 'Q-02' }],
+    }, questions);
+    assert.equal(chosen['answers.0.productId'], undefined);
+  });
+});
+
+describe('dialogue model checks', () => {
+  const modelQuestion = {
+    id: 'Q-01',
+    position: 1,
+    text: 'Which table?',
+    phase: 'situation',
+    answers: [
+      { id: 'a1', label: 'Straight', synonyms: '', does: 'model', productId: 'desk-a', next: 'END' },
+      { id: 'a2', label: 'Corner', synonyms: '', does: 'need', productId: '', next: 'END' },
+    ],
+    rejectNext: 'END',
+  };
+
+  it('warns when a chosen product is missing or has no 3D model', () => {
+    const withModel = questionChecks(modelQuestion, [modelQuestion], [
+      { id: 'desk-a', sku: 'DESK-A', name: 'Straight', modelId: 'm1' },
+    ]);
+    assert.equal(withModel.find((check) => check.id === 'models').status, 'ok');
+
+    const missing = questionChecks(modelQuestion, [modelQuestion], []);
+    assert.equal(missing.find((check) => check.id === 'models').label, 'Chosen products exist and have a 3D model');
+    assert.equal(missing.find((check) => check.id === 'models').status, 'warning');
+    assert.equal(hasCheckWarning(modelQuestion, [modelQuestion], []), true);
+    assert.equal(hasCheckWarning(modelQuestion, [modelQuestion], [
+      { id: 'desk-a', sku: 'DESK-A', name: 'Straight', modelId: 'm1' },
+    ]), false);
+
+    const bare = questionChecks(modelQuestion, [modelQuestion], [
+      { id: 'desk-a', sku: 'DESK-A', name: 'Straight', modelId: null },
+    ]);
+    assert.equal(bare.find((check) => check.id === 'models').status, 'warning');
+  });
+
+  it('skips the products check while the product list is not loaded', () => {
+    const pending = questionChecks(modelQuestion, [modelQuestion]);
+    assert.equal(pending.find((check) => check.id === 'models'), undefined);
+    const needOnly = questionChecks(questions[0], questions, []);
+    assert.equal(needOnly.find((check) => check.id === 'models'), undefined);
   });
 });

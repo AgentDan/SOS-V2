@@ -19,7 +19,10 @@ export const ANSWER_FORMS = [
 
 export const ANSWER_DOES = [
   { id: 'need', label: 'Write a need' },
+  { id: 'model', label: 'Set a model' },
 ];
+
+const ANSWER_DOES_IDS = new Set(ANSWER_DOES.map((item) => item.id));
 
 const ID_PATTERN = /^[A-Z0-9-]{2,12}$/;
 const PHASE_IDS = new Set(PHASES.map((item) => item.id));
@@ -82,6 +85,7 @@ export function cardFromQuestion(question) {
       label: answer.label || '',
       synonyms: answer.synonyms || '',
       does: answer.does || 'need',
+      productId: answer.productId || '',
       next: answer.next || '',
     })),
     rejectNext: question.rejectNext || 'END',
@@ -107,6 +111,7 @@ export function saveBody(card) {
       label: answer.label,
       synonyms: answer.synonyms,
       does: answer.does,
+      productId: answer.productId || '',
       next: answer.next,
     })),
     rejectNext: card.rejectNext,
@@ -128,6 +133,7 @@ export function newAnswer(answers) {
     label: '',
     synonyms: '',
     does: 'need',
+    productId: '',
     next: 'END',
   };
 }
@@ -186,14 +192,30 @@ export function goesTo(question) {
   return ids;
 }
 
-export function questionChecks(question, questions) {
+function modelsCheck(question, products) {
+  const modelAnswers = (question.answers || []).filter((answer) => answer.does === 'model');
+  if (!modelAnswers.length) return null;
+  if (!Array.isArray(products)) return null;
+  const byId = new Map(products.map((product) => [product.id, product]));
+  const ok = modelAnswers.every((answer) => {
+    const product = byId.get(answer.productId);
+    return Boolean(product?.modelId);
+  });
+  return {
+    id: 'models',
+    label: 'Chosen products exist and have a 3D model',
+    status: ok ? 'ok' : 'warning',
+  };
+}
+
+export function questionChecks(question, questions, products) {
   const start = firstQuestion(questions);
   const startId = start?.id || question.id;
   const reachable = walk(startId, questions).seen.has(question.id);
   const pathToEnd = walk(question.id, questions, { stopAtEnd: true }).reachedEnd
     || outgoing(question).includes('END');
   const everyNext = (question.answers || []).every((answer) => Boolean(answer.next));
-  return [
+  const checks = [
     {
       id: 'next-step',
       label: 'Every answer has a next step',
@@ -215,10 +237,13 @@ export function questionChecks(question, questions) {
       status: (question.answers || []).length >= 2 ? 'ok' : 'warning',
     },
   ];
+  const models = modelsCheck(question, products);
+  if (models) checks.push(models);
+  return checks;
 }
 
-export function hasCheckWarning(question, questions) {
-  return questionChecks(question, questions).some((check) => check.status === 'warning');
+export function hasCheckWarning(question, questions, products) {
+  return questionChecks(question, questions, products).some((check) => check.status === 'warning');
 }
 
 export function phaseCounts(questions) {
@@ -301,7 +326,12 @@ export function cardErrors(card, questions) {
       if (typeof answer.synonyms !== 'string' || synonyms.length > 200) {
         errors[`${prefix}.synonyms`] = 'Synonyms must be 200 characters or fewer';
       }
-      if (answer.does !== 'need') errors[`${prefix}.does`] = 'Answer action must be need';
+      if (!ANSWER_DOES_IDS.has(answer.does)) {
+        errors[`${prefix}.does`] = 'Answer action must be need or model';
+      } else if (answer.does === 'model') {
+        const productId = typeof answer.productId === 'string' ? answer.productId.trim() : '';
+        if (!productId) errors[`${prefix}.productId`] = 'Choose a product for this answer';
+      }
       const next = typeof answer.next === 'string' ? answer.next.trim() : '';
       if (!next) errors[`${prefix}.next`] = 'Next step is required';
       else if (next !== 'END' && !ids.has(next)) {

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { MongoClient } from 'mongodb';
 import { createApp } from '../../app.js';
+import { createMemoryStorage } from '../../storage/memory.js';
 
 const DEV_LOGIN = 'testdev';
 const DEV_PASSWORD = 'dev-password-1';
@@ -22,6 +23,7 @@ async function startServer() {
     devPassword: DEV_PASSWORD,
     clearDevPassword: false,
     serveStatic: false,
+    storage: createMemoryStorage(),
     log: () => {},
   });
   const server = await new Promise((resolve) => {
@@ -52,14 +54,47 @@ function cookieFrom(response) {
   return match ? decodeURIComponent(match[1]) : '';
 }
 
-async function request(base, pathname, { method = 'GET', body, cookie } = {}) {
+function glbFromJson(json) {
+  const jsonBytes = Buffer.from(JSON.stringify(json));
+  const pad = (4 - (jsonBytes.length % 4)) % 4;
+  const jsonChunk = Buffer.concat([jsonBytes, Buffer.alloc(pad, 0x20)]);
+  const total = 12 + 8 + jsonChunk.length;
+  const header = Buffer.alloc(12);
+  header.writeUInt32LE(0x46546c67, 0);
+  header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(total, 8);
+  const chunkHeader = Buffer.alloc(8);
+  chunkHeader.writeUInt32LE(jsonChunk.length, 0);
+  chunkHeader.writeUInt32LE(0x4e4f534a, 4);
+  return Buffer.concat([header, chunkHeader, jsonChunk]);
+}
+
+function cube() {
+  return glbFromJson({
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    accessors: [{ componentType: 5126, count: 1, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 1] }],
+  });
+}
+
+async function request(base, pathname, { method = 'GET', body, cookie, raw = false } = {}) {
   const headers = {};
   if (cookie) headers.Cookie = `sos_session=${cookie}`;
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  let payload;
+  if (raw) {
+    headers['Content-Type'] = 'model/gltf-binary';
+    payload = body;
+  } else if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
   const response = await fetch(`${base}${pathname}`, {
     method,
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: payload,
   });
   const text = await response.text();
   let data = null;
@@ -189,6 +224,269 @@ describe('dialogue', () => {
     const again = await request(server.base, dialoguePath(projectId), { cookie: devCookie });
     assert.equal(again.data.questions[0].text, 'Who is this desk for?');
     assert.equal(again.data.questions[0].answers[0].next, 'SHOW');
+    assert.equal(again.data.questions[0].answers[0].productId, '');
+  });
+
+  it('saves a Set a model answer and rejects a missing, foreign or bare product', async () => {
+    const projectId = await makeProject('Dialogue models');
+    const otherId = await makeProject('Dialogue other');
+    await addQuestion(projectId, { id: 'Q-01', text: 'Which table?', phase: 'needs' });
+
+    const type = await request(server.base, `/api/admin/projects/${projectId}/types`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Desk' },
+    });
+    assert.equal(type.response.status, 201);
+    const otherType = await request(server.base, `/api/admin/projects/${otherId}/types`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Desk' },
+    });
+    assert.equal(otherType.response.status, 201);
+
+    const uploaded = await request(
+      server.base,
+      `/api/admin/projects/${projectId}/models?${new URLSearchParams({ name: 'Desk A', filename: 'desk.glb' })}`,
+      { method: 'POST', cookie: devCookie, raw: true, body: cube() },
+    );
+    assert.equal(uploaded.response.status, 201);
+
+    const withModel = await request(server.base, `/api/admin/projects/${projectId}/products`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: {
+        sku: 'DESK-A',
+        name: 'Straight',
+        typeId: type.data.type.id,
+        priceEur: 100,
+        modelId: uploaded.data.model.id,
+      },
+    });
+    assert.equal(withModel.response.status, 201);
+    const productId = withModel.data.product.id;
+
+    const bare = await request(server.base, `/api/admin/projects/${projectId}/products`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: {
+        sku: 'DESK-B',
+        name: 'Bare',
+        typeId: type.data.type.id,
+        priceEur: 80,
+      },
+    });
+    assert.equal(bare.response.status, 201);
+
+    const foreign = await request(server.base, `/api/admin/projects/${otherId}/products`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: {
+        sku: 'DESK-X',
+        name: 'Other',
+        typeId: otherType.data.type.id,
+        priceEur: 90,
+      },
+    });
+    assert.equal(foreign.response.status, 201);
+
+    const saved = await request(server.base, dialoguePath(projectId, 'Q-01'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: 'Which table?',
+        answers: [
+          { id: 'a1', label: 'Straight', synonyms: '', does: 'model', productId, next: 'END' },
+          { id: 'a2', label: 'Skip', synonyms: '', does: 'need', productId: ' leftover ', next: 'END' },
+        ],
+      }),
+    });
+    assert.equal(saved.response.status, 200);
+    assert.equal(saved.data.question.answers[0].does, 'model');
+    assert.equal(saved.data.question.answers[0].productId, productId);
+    assert.equal(saved.data.question.answers[1].does, 'need');
+    assert.equal(saved.data.question.answers[1].productId, '');
+
+    const listed = await request(server.base, dialoguePath(projectId), { cookie: devCookie });
+    assert.equal(listed.data.questions[0].answers[0].productId, productId);
+
+    const missingProduct = await request(server.base, dialoguePath(projectId, 'Q-01'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: 'Which table?',
+        answers: [{ id: 'a1', label: 'Straight', synonyms: '', does: 'model', next: 'END' }],
+      }),
+    });
+    assert.equal(missingProduct.response.status, 400);
+    assert.equal(missingProduct.data.field, 'answers.0.productId');
+    assert.equal(missingProduct.data.error, 'Choose a product for this answer');
+
+    const unknownProduct = await request(server.base, dialoguePath(projectId, 'Q-01'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: 'Which table?',
+        answers: [{ id: 'a1', label: 'Straight', synonyms: '', does: 'model', productId: 'missing', next: 'END' }],
+      }),
+    });
+    assert.equal(unknownProduct.response.status, 400);
+    assert.equal(unknownProduct.data.error, 'This product does not exist in this project');
+
+    const foreignProduct = await request(server.base, dialoguePath(projectId, 'Q-01'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: 'Which table?',
+        answers: [{
+          id: 'a1',
+          label: 'Straight',
+          synonyms: '',
+          does: 'model',
+          productId: foreign.data.product.id,
+          next: 'END',
+        }],
+      }),
+    });
+    assert.equal(foreignProduct.response.status, 400);
+    assert.equal(foreignProduct.data.error, 'This product does not exist in this project');
+
+    const noModel = await request(server.base, dialoguePath(projectId, 'Q-01'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: 'Which table?',
+        answers: [{
+          id: 'a1',
+          label: 'Straight',
+          synonyms: '',
+          does: 'model',
+          productId: bare.data.product.id,
+          next: 'END',
+        }],
+      }),
+    });
+    assert.equal(noModel.response.status, 400);
+    assert.equal(noModel.data.error, 'This product has no 3D model yet');
+
+    const unknownDoes = await request(server.base, dialoguePath(projectId, 'Q-01'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: 'Which table?',
+        answers: [{ id: 'a1', label: 'Straight', synonyms: '', does: 'scene', next: 'END' }],
+      }),
+    });
+    assert.equal(unknownDoes.response.status, 400);
+    assert.equal(unknownDoes.data.field, 'answers.0.does');
+    assert.equal(unknownDoes.data.error, 'Answer action must be need or model');
+  });
+
+  it('stores productId on the client profile and continues if the product is gone', async () => {
+    const projectId = await makeProject('Dialogue client model');
+    await addQuestion(projectId, { id: 'Q-01', text: 'Which table?', phase: 'needs' });
+    const type = await request(server.base, `/api/admin/projects/${projectId}/types`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Desk' },
+    });
+    assert.equal(type.response.status, 201);
+    const uploaded = await request(
+      server.base,
+      `/api/admin/projects/${projectId}/models?${new URLSearchParams({ name: 'Desk A', filename: 'desk.glb' })}`,
+      { method: 'POST', cookie: devCookie, raw: true, body: cube() },
+    );
+    assert.equal(uploaded.response.status, 201);
+    const product = await request(server.base, `/api/admin/projects/${projectId}/products`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: {
+        sku: 'DESK-A',
+        name: 'Straight',
+        typeId: type.data.type.id,
+        priceEur: 100,
+        modelId: uploaded.data.model.id,
+      },
+    });
+    assert.equal(product.response.status, 201);
+    const saved = await request(server.base, dialoguePath(projectId, 'Q-01'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: 'Which table?',
+        answers: [
+          { id: 'a1', label: 'Straight', synonyms: '', does: 'model', productId: product.data.product.id, next: 'END' },
+        ],
+      }),
+    });
+    assert.equal(saved.response.status, 200);
+
+    const client = await request(server.base, '/api/admin/users', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { login: 'dialog-model-client', password: 'password1', type: 'client', projectId },
+    });
+    assert.equal(client.response.status, 201);
+    const signedIn = await request(server.base, '/api/auth/login', {
+      method: 'POST',
+      body: { login: 'dialog-model-client', password: 'password1', app: 'client' },
+    });
+    assert.equal(signedIn.response.status, 200);
+
+    const started = await request(server.base, '/api/dialog/start', { cookie: signedIn.cookie });
+    assert.equal(started.response.status, 200);
+    assert.deepEqual(started.data.question.options, [{ id: 'a1', label: 'Straight' }]);
+
+    const answered = await request(server.base, '/api/dialog/answer', {
+      method: 'POST',
+      cookie: signedIn.cookie,
+      body: { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'a1' },
+    });
+    assert.equal(answered.response.status, 200);
+    assert.equal(answered.data.done, true);
+
+    const stored = new MongoClient(TEST_MONGO_URI, { serverSelectionTimeoutMS: 5000 });
+    await stored.connect();
+    const profile = await stored.db(server.dbName).collection('client_profiles').findOne({
+      userId: client.data.user.id,
+      projectId,
+    });
+    await stored.close();
+    assert.equal(profile.answers[0].productId, product.data.product.id);
+
+    const goneClient = await request(server.base, '/api/admin/users', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { login: 'dialog-model-gone', password: 'password1', type: 'client', projectId },
+    });
+    assert.equal(goneClient.response.status, 201);
+    const removed = await request(server.base, `/api/admin/projects/${projectId}/products/${product.data.product.id}`, {
+      method: 'DELETE',
+      cookie: devCookie,
+    });
+    assert.equal(removed.response.status, 204);
+    const goneIn = await request(server.base, '/api/auth/login', {
+      method: 'POST',
+      body: { login: 'dialog-model-gone', password: 'password1', app: 'client' },
+    });
+    assert.equal(goneIn.response.status, 200);
+    await request(server.base, '/api/dialog/start', { cookie: goneIn.cookie });
+    const continued = await request(server.base, '/api/dialog/answer', {
+      method: 'POST',
+      cookie: goneIn.cookie,
+      body: { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'a1' },
+    });
+    assert.equal(continued.response.status, 200);
+    assert.equal(continued.data.done, true);
+
+    const afterDelete = new MongoClient(TEST_MONGO_URI, { serverSelectionTimeoutMS: 5000 });
+    await afterDelete.connect();
+    const goneProfile = await afterDelete.db(server.dbName).collection('client_profiles').findOne({
+      userId: goneClient.data.user.id,
+      projectId,
+    });
+    await afterDelete.close();
+    assert.equal(goneProfile.answers[0].productId, null);
   });
 
   it('rejects a bad id, a duplicate, empty text, unknown phase, unknown next and too many answers', async () => {

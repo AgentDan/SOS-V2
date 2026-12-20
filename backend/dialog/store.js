@@ -4,6 +4,7 @@ function toAnswer(answer) {
     answerId: answer.answerId,
     label: answer.label,
     at: answer.at,
+    productId: answer.productId || null,
   };
 }
 

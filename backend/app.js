@@ -68,7 +68,8 @@ export async function createApp(options = {}) {
   const dialogueCards = createDialogueStore(db.collection('dialogue_questions'));
   const clientProfiles = createProfilesStore(db.collection('client_profiles'));
   const dialogQuestions = createQuestionsReader(db.collection('dialogue_questions'));
-  const dialog = createDialogService({ profiles: clientProfiles, questions: dialogQuestions });
+  const findProduct = (projectId, productId) => productCards.get(projectId, productId);
+  const dialog = createDialogService({ profiles: clientProfiles, questions: dialogQuestions, findProduct });
   await migrateProductTypes({
     products: productCards,
     findTypeByName: (projectId, name) => typeCards.findByName(projectId, name),
@@ -120,7 +121,7 @@ export async function createApp(options = {}) {
     findProductsByType: (projectId, typeId) => productCards.listByType(projectId, typeId),
     countProductsByType: (projectId, typeId) => productCards.countByType(projectId, typeId),
   });
-  const dialogue = createDialogueService({ questions: dialogueCards });
+  const dialogue = createDialogueService({ questions: dialogueCards, findProduct });
   const openai = Object.prototype.hasOwnProperty.call(options, 'openai')
     ? options.openai
     : createOpenAiClient();

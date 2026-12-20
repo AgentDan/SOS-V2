@@ -2,12 +2,19 @@ import { Button } from '../../../../shared/ui/Button.jsx';
 import { Field } from '../../../../shared/ui/Field.jsx';
 import { Select } from '../../../../shared/ui/Select.jsx';
 import { TextInput } from '../../../../shared/ui/TextInput.jsx';
+import { productHasModel } from '../../model/products.js';
+
+function productLabel(product) {
+  const base = `${product.sku} · ${product.name}`;
+  return productHasModel(product) ? base : `${base} · no 3D model`;
+}
 
 export function AnswerRow({
   index,
   answer,
   doesOptions,
   nextOptions,
+  products = [],
   errors = {},
   onChange,
   onDelete,
@@ -18,6 +25,14 @@ export function AnswerRow({
 
   function set(field, value) {
     onChange({ ...answer, [field]: value });
+  }
+
+  function setDoes(value) {
+    onChange({
+      ...answer,
+      does: value,
+      productId: value === 'need' ? '' : (answer.productId || ''),
+    });
   }
 
   return (
@@ -50,7 +65,7 @@ export function AnswerRow({
             id={`${prefix}-does`}
             className="w-full"
             value={answer.does}
-            onChange={(event) => set('does', event.target.value)}
+            onChange={(event) => setDoes(event.target.value)}
           >
             {doesOptions.map((option) => (
               <option key={option.id} value={option.id}>{option.label}</option>
@@ -70,6 +85,29 @@ export function AnswerRow({
           </Select>
         </Field>
       </div>
+      {answer.does === 'model' ? (
+        <div className="mt-3">
+          <Field id={`${prefix}-product`} label="Product (3D model)" error={errors[`${fieldPrefix}.productId`]}>
+            <Select
+              id={`${prefix}-product`}
+              className="w-full"
+              value={answer.productId || ''}
+              onChange={(event) => set('productId', event.target.value)}
+            >
+              <option value="">Choose a product</option>
+              {products.map((product) => (
+                <option
+                  key={product.id}
+                  value={product.id}
+                  disabled={!productHasModel(product)}
+                >
+                  {productLabel(product)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      ) : null}
     </div>
   );
 }

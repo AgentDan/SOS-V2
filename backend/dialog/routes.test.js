@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { createDialogRoutes } from './routes.js';
+import { createDialogService } from './service.js';
 
 async function withServer(user, service, run) {
   const app = express();
@@ -120,6 +121,49 @@ describe('dialog routes', () => {
       assert.equal(badType.response.status, 400);
 
       assert.equal(calls.length, 0);
+    });
+  });
+
+  it('does not send does or productId in client question options', async () => {
+    const profiles = {
+      docs: new Map(),
+      async get(userId, projectId) {
+        return this.docs.get(`${userId}::${projectId}`) || null;
+      },
+      async save(profile) {
+        this.docs.set(`${profile.userId}::${profile.projectId}`, profile);
+        return profile;
+      },
+      async reset(userId, projectId) {
+        this.docs.delete(`${userId}::${projectId}`);
+      },
+    };
+    const questions = {
+      async list() {
+        return [{
+          projectId: 'p1',
+          id: 'Q-01',
+          position: 1,
+          text: 'Which table?',
+          hint: '',
+          answerForm: 'buttons',
+          answers: [
+            { id: 'a1', label: 'Straight', synonyms: '', does: 'model', productId: 'desk-a', next: 'END' },
+          ],
+        }];
+      },
+    };
+    const service = createDialogService({
+      profiles,
+      questions,
+      findProduct: async () => ({ id: 'desk-a', modelId: 'm1' }),
+    });
+    await withServer({ id: 'u1', projectId: 'p1' }, service, async (base) => {
+      const started = await request(base, '/api/dialog/start');
+      assert.equal(started.response.status, 200);
+      assert.deepEqual(started.data.question.options, [{ id: 'a1', label: 'Straight' }]);
+      assert.equal(Object.hasOwn(started.data.question.options[0], 'does'), false);
+      assert.equal(Object.hasOwn(started.data.question.options[0], 'productId'), false);
     });
   });
 });

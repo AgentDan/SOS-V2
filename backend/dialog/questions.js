@@ -12,6 +12,7 @@ function toQuestion(doc) {
       label: answer.label,
       synonyms: answer.synonyms,
       does: answer.does,
+      productId: answer.productId || '',
       next: answer.next,
     })) : [],
   };

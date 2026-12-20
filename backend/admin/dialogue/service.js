@@ -78,11 +78,23 @@ function readNext(value, field, ids) {
   fail('Next step must be END or an existing question in this project', 'FIELD', field);
 }
 
-function readAnswers(value, ids) {
+async function readProductId(source, prefix, does, projectId, findProduct) {
+  if (does !== 'model') return '';
+  const productId = typeof source.productId === 'string' ? source.productId.trim() : '';
+  if (!productId) fail('Choose a product for this answer', 'FIELD', `${prefix}.productId`);
+  const product = await findProduct(projectId, productId);
+  if (!product) fail('This product does not exist in this project', 'FIELD', `${prefix}.productId`);
+  if (!product.modelId) fail('This product has no 3D model yet', 'FIELD', `${prefix}.productId`);
+  return productId;
+}
+
+async function readAnswers(value, ids, projectId, findProduct) {
   if (!Array.isArray(value)) fail('Answers must be a list', 'FIELD', 'answers');
   if (value.length > MAX_ANSWERS) fail('A question can have up to 10 answers', 'FIELD', 'answers');
   const seen = new Set();
-  return value.map((item, index) => {
+  const answers = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const item = value[index];
     const prefix = `answers.${index}`;
     const source = item && typeof item === 'object' ? item : {};
     const id = typeof source.id === 'string' ? source.id.trim() : '';
@@ -108,19 +120,23 @@ function readAnswers(value, ids) {
     }
 
     const does = trimString(source.does);
-    if (does !== 'need') fail('Answer action must be need', 'FIELD', `${prefix}.does`);
+    if (does !== 'need' && does !== 'model') {
+      fail('Answer action must be need or model', 'FIELD', `${prefix}.does`);
+    }
 
-    return {
+    answers.push({
       id,
       label,
       synonyms: synonymsText,
       does,
+      productId: await readProductId(source, prefix, does, projectId, findProduct),
       next: readNext(source.next, `${prefix}.next`, ids),
-    };
-  });
+    });
+  }
+  return answers;
 }
 
-function readCard(body, questions) {
+async function readCard(body, questions, projectId, findProduct) {
   const source = body && typeof body === 'object' ? body : {};
   const ids = knownIds(questions);
   return {
@@ -132,7 +148,7 @@ function readCard(body, questions) {
     answerForm: readAnswerForm(source.answerForm),
     freeText: readBoolean(source.freeText, 'freeText', 'Free text'),
     helpButton: readBoolean(source.helpButton, 'helpButton', 'Help button'),
-    answers: readAnswers(source.answers, ids),
+    answers: await readAnswers(source.answers, ids, projectId, findProduct),
     rejectNext: readNext(source.rejectNext, 'rejectNext', ids),
   };
 }
@@ -146,7 +162,7 @@ function usedByMessage(questionId, users) {
   return `${questionId} is used as a next step by ${users.map((item) => item.id).join(', ')}`;
 }
 
-export function createDialogueService({ questions }) {
+export function createDialogueService({ questions, findProduct }) {
   return {
     async list(projectId) {
       const list = await questions.list(projectId);
@@ -196,7 +212,7 @@ export function createDialogueService({ questions }) {
         fail('Question code cannot be changed', 'FIELD', 'id');
       }
       const list = await questions.list(projectId);
-      const card = readCard(body, list);
+      const card = await readCard(body, list, projectId, findProduct);
       const updated = await questions.replace(projectId, questionId, card);
       if (!updated) fail('Question not found', 'NOT_FOUND');
       return publicQuestion(updated);
