@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
-import { Dialog } from '../../../shared/ui/Dialog.jsx';
+import { ConfirmDeleteDialog } from '../../../shared/ui/ConfirmDeleteDialog.jsx';
 import { modelFileError } from '../model/models.js';
 import { productModelMeta, removeModelMessage } from '../model/products.js';
 import { ModelLoadProgress } from './ModelLoadProgress.jsx';
@@ -115,14 +115,17 @@ export function ProductModelPane({ projectId, product, storageOff, onUpload, onD
       {uploading ? <ModelLoadProgress label="Uploading…" value={uploadProgress} /> : null}
       {error && !confirm ? <p className="mt-2 text-danger" role="alert">{error}</p> : null}
       {confirm ? (
-        <Dialog title="Remove model" onClose={() => { if (!removing) setConfirm(false); }}>
-          <p>{removeModelMessage(product.sku)}</p>
-          {error ? <p className="mt-3 text-danger" role="alert">{error}</p> : null}
-          <div className="mt-4 flex gap-2">
-            <Button kind="secondary" disabled={removing} onClick={() => setConfirm(false)}>Cancel</Button>
-            <Button kind="danger" disabled={removing} onClick={confirmRemove}>Remove model</Button>
-          </div>
-        </Dialog>
+        <ConfirmDeleteDialog
+          title="Remove model"
+          message={removeModelMessage(product.sku)}
+          confirmValue={product.sku}
+          actionLabel="Remove model"
+          busyLabel="Removing…"
+          error={error}
+          busy={removing}
+          onConfirm={confirmRemove}
+          onClose={() => { if (!removing) setConfirm(false); }}
+        />
       ) : null}
     </div>
   );

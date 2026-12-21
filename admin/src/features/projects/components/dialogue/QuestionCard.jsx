@@ -21,7 +21,7 @@ import { TranslateButton } from '../TranslateButton.jsx';
 function SectionCard({ number, title, action, children }) {
   return (
     <Card as="section" className="p-4">
-      <div className="mb-3 flex items-start justify-between gap-2">
+      <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="mt-0 mb-0 font-display text-xl font-semibold">
           <span className="text-muted">{number} </span>
           {title}
@@ -36,7 +36,7 @@ function SectionCard({ number, title, action, children }) {
 function RelationChip({ id, current = false }) {
   return (
     <span
-      className={`inline-flex min-h-9 items-center rounded-full px-3 font-semibold ${current ? 'border border-charcoal bg-charcoal text-white' : 'border border-line-strong bg-white'}`}
+      className={`ui-choice ${current ? 'is-on' : ''}`}
     >
       {id}
     </span>

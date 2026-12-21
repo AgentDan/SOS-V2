@@ -1,8 +1,8 @@
 import { forwardRef } from 'react';
 
 export function controlClassName({ size = 'md', invalid = false } = {}) {
-  const height = size === 'lg' ? 'h-11' : 'h-10';
-  return `${height} rounded-ctl bg-white px-3 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember ${invalid ? 'border-2 border-danger' : 'border border-line-strong'}`;
+  const height = size === 'lg' ? 'ui-field-lg' : '';
+  return `ui-field ${height} ${invalid ? 'ui-field-invalid' : ''}`.trim();
 }
 
 export const TextInput = forwardRef(function TextInput(

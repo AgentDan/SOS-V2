@@ -62,4 +62,10 @@ describe('admin styles', () => {
 
     assert.equal(violations.length, 0, violations.join('\n'));
   });
+
+  it('loads the shared tokens and controls', () => {
+    const css = fs.readFileSync(path.join(srcRoot, 'index.css'), 'utf8');
+    assert.match(css, /shared\/tokens\.css/);
+    assert.match(css, /shared\/controls\.css/);
+  });
 });

@@ -19,17 +19,17 @@ const INPUT_BAR_CSS = `
   max-width: calc(100vw - 24px);
   min-height: 56px;
   padding: 6px 7px 6px 0;
-  border: 1px solid rgba(45, 52, 54, 0.14);
+  border: 1px solid var(--color-line-strong);
   border-radius: 28px;
-  background: rgba(251, 250, 245, 0.95);
-  box-shadow: 0 8px 24px rgba(45, 52, 54, 0.08);
+  background: color-mix(in srgb, var(--color-cream) 95%, white);
+  box-shadow: 0 8px 24px rgba(30, 31, 34, 0.08);
   transition: border-color 200ms, box-shadow 200ms;
 }
 .input-bar.is-listening {
   padding: 5px 6px 5px 0;
   border-width: 2px;
-  border-color: var(--accent, #c4502a);
-  box-shadow: 0 8px 24px rgba(45, 52, 54, 0.08), 0 0 0 6px rgba(196, 80, 42, 0.14);
+  border-color: var(--color-ember);
+  box-shadow: 0 8px 24px rgba(30, 31, 34, 0.08), 0 0 0 6px color-mix(in srgb, var(--color-ember) 14%, transparent);
 }
 .input-wave {
   display: flex;
@@ -44,7 +44,7 @@ const INPUT_BAR_CSS = `
   width: 3px;
   height: 5px;
   border-radius: 2px;
-  background: var(--accent, #c4502a);
+  background: var(--color-ember);
   animation: input-wave-bar 1s ease-in-out infinite;
 }
 .input-wave span:nth-child(1) { animation-delay: 0s; }
@@ -66,8 +66,8 @@ const INPUT_BAR_CSS = `
   border: 0;
   resize: none;
   background: transparent;
-  color: var(--ink, #2d3436);
-  font-family: var(--sans, Inter, system-ui, sans-serif);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
   font-size: 14px;
   line-height: 20px;
   outline: none;
@@ -76,58 +76,30 @@ const INPUT_BAR_CSS = `
   padding-left: 0;
 }
 .input-bar-text::placeholder {
-  color: var(--muted, #8a847a);
+  color: var(--color-muted);
 }
 .input-send {
-  display: flex;
   flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
   width: 38px;
   height: 38px;
   margin: 0 8px 0 0;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--ink, #2d3436);
-  color: #f6f4ed;
-  cursor: pointer;
 }
 .input-mic {
-  display: flex;
   flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
   width: 42px;
   height: 42px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--accent, #c4502a);
-  color: #fff;
-  cursor: pointer;
-  transition: transform 150ms;
-}
-.input-mic:hover:not(:disabled) {
-  transform: scale(1.06);
-}
-.input-mic:active:not(:disabled) {
-  transform: scale(0.96);
 }
 .input-mic.is-listening {
-  background: var(--ink, #2d3436);
-  color: #fff;
+  background: var(--color-ink);
+  color: var(--color-cream);
+}
+.input-mic.is-listening:hover:not(:disabled) {
+  background: var(--color-charcoal);
 }
 .input-mic.is-unavailable,
 .input-mic:disabled {
-  background: #d9d2c3;
-  color: var(--muted, #8a847a);
-  cursor: default;
-  transform: none;
-}
-.input-mic:focus-visible {
-  outline: 2px solid var(--ink, #2d3436);
-  outline-offset: 3px;
+  background: var(--color-sand);
+  color: var(--color-muted);
 }
 .input-mic svg,
 .input-send svg {
@@ -192,10 +164,10 @@ export function InputBar({
     : copy.placeholder;
 
   const micClass = unavailable
-    ? 'input-mic is-unavailable'
+    ? 'ui-icon-btn ui-icon-btn-round ui-icon-btn-primary input-mic is-unavailable'
     : listening
-      ? 'input-mic is-listening'
-      : 'input-mic';
+      ? 'ui-icon-btn ui-icon-btn-round ui-icon-btn-ink input-mic is-listening'
+      : 'ui-icon-btn ui-icon-btn-round ui-icon-btn-primary input-mic';
 
   return (
     <div className="input-bar-wrap">
@@ -225,7 +197,7 @@ export function InputBar({
         {canSend ? (
           <button
             type="button"
-            className="input-send"
+            className="ui-icon-btn ui-icon-btn-round ui-icon-btn-ink input-send"
             aria-label={copy.send}
             onClick={onSend}
           >

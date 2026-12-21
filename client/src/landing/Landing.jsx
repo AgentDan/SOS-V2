@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '../ui/Button.jsx';
 import { LanguageSwitch } from './LanguageSwitch.jsx';
 import { SignInDialog } from './SignInDialog.jsx';
 import { getInitialLang, LANGS, saveLang, textsFor } from './i18n.js';
@@ -44,9 +45,9 @@ export function Landing({ message, onSuccess }) {
         <span className="landing-logo" tabIndex={0}>SOS</span>
         <div className="landing-header-right">
           <LanguageSwitch lang={lang} onChange={changeLang} />
-          <button
+          <Button
             ref={signInRef}
-            type="button"
+            kind="secondary"
             className="landing-signin"
             onClick={() => setDialogOpen(true)}
           >
@@ -56,7 +57,7 @@ export function Landing({ message, onSuccess }) {
               ))}
             </span>
             <span className="landing-signin-label">{copy.signIn}</span>
-          </button>
+          </Button>
         </div>
       </header>
       <div className="landing-hero">

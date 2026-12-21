@@ -1,4 +1,5 @@
-import { Picture, selectedClass } from './Picture.jsx';
+import { choiceClass } from '../../ui/choice.js';
+import { Picture } from './Picture.jsx';
 
 export function CompareForm({ question, onAnswer }) {
   return (
@@ -7,12 +8,12 @@ export function CompareForm({ question, onAnswer }) {
         <button
           key={option.id}
           type="button"
-          className={`cursor-pointer rounded-xl border p-2 text-left ${selectedClass(false)}`}
+          className={choiceClass({ card: true })}
           onClick={() => onAnswer(option.id)}
         >
           <Picture image={option.image} label={option.label} />
           <div className="mt-2 text-sm font-medium">{option.label}</div>
-          {option.sub ? <div className="text-xs text-[#3d4d58]">{option.sub}</div> : null}
+          {option.sub ? <div className="text-xs text-muted">{option.sub}</div> : null}
         </button>
       ))}
     </div>

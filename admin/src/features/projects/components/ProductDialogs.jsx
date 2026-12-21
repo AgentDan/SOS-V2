@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
+import { ConfirmDeleteDialog } from '../../../shared/ui/ConfirmDeleteDialog.jsx';
 import { Dialog } from '../../../shared/ui/Dialog.jsx';
 import { emptyTexts } from '../../../shared/lang.js';
 import { productFieldErrors, productHasErrors } from '../model/products.js';
@@ -85,13 +86,15 @@ export function DeleteProductDialog({ sku, onDelete, onClose }) {
   }
 
   return (
-    <Dialog title="Delete product" onClose={onClose}>
-      <p>Delete product {sku}? This cannot be undone.</p>
-      {error ? <p className="mt-3 text-danger" role="alert">{error}</p> : null}
-      <div className="mt-4 flex gap-2">
-        <Button kind="secondary" onClick={onClose}>Cancel</Button>
-        <Button kind="danger" disabled={busy} onClick={confirm}>Delete product</Button>
-      </div>
-    </Dialog>
+    <ConfirmDeleteDialog
+      title="Delete product"
+      message={`Delete product ${sku}? This cannot be undone.`}
+      confirmValue={sku}
+      actionLabel="Delete product"
+      error={error}
+      busy={busy}
+      onConfirm={confirm}
+      onClose={onClose}
+    />
   );
 }

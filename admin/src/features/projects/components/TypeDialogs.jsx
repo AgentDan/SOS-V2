@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
+import { ConfirmDeleteDialog } from '../../../shared/ui/ConfirmDeleteDialog.jsx';
 import { Dialog } from '../../../shared/ui/Dialog.jsx';
 import { Field } from '../../../shared/ui/Field.jsx';
 import { TextInput } from '../../../shared/ui/TextInput.jsx';
@@ -105,13 +106,15 @@ export function DeleteTypeDialog({ type, onDelete, onClose }) {
   }
 
   return (
-    <Dialog title="Delete type" onClose={onClose}>
-      <p>Delete type {type.name}? This cannot be undone.</p>
-      {error ? <p className="mt-3 text-danger" role="alert">{error}</p> : null}
-      <div className="mt-4 flex gap-2">
-        <Button kind="secondary" onClick={onClose}>Cancel</Button>
-        <Button kind="danger" disabled={busy} onClick={confirm}>Delete type</Button>
-      </div>
-    </Dialog>
+    <ConfirmDeleteDialog
+      title="Delete type"
+      message={`Delete type ${type.name}? This cannot be undone.`}
+      confirmValue={type.name}
+      actionLabel="Delete type"
+      error={error}
+      busy={busy}
+      onConfirm={confirm}
+      onClose={onClose}
+    />
   );
 }

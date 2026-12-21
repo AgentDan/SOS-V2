@@ -15,7 +15,7 @@ export function MenuItem({ children, active = false, className = '', role = 'men
     <button
       type="button"
       role={role}
-      className={`cursor-pointer rounded-lg border-0 bg-transparent px-3 py-2.5 text-left hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember ${active ? 'bg-hover' : ''} ${className}`}
+      className={`cursor-pointer rounded-ctl border-0 bg-transparent px-3 py-2.5 text-left hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember ${active ? 'bg-hover' : ''} ${className}`}
       {...props}
     >
       {children}

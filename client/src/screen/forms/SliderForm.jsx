@@ -23,7 +23,7 @@ export function SliderForm({ question, doneLabel, onAnswer, onValue }) {
         aria-valuemax={slider.max}
         aria-valuenow={value}
         aria-label={question.text}
-        className="w-full accent-[#4d6b7c]"
+        className="w-full accent-ember"
         onChange={(event) => change(event.target.value)}
       />
       <DoneButton label={doneLabel} onClick={() => onAnswer(value)} />

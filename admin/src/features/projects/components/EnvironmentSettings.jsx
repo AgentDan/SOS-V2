@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
+import { ConfirmDeleteDialog } from '../../../shared/ui/ConfirmDeleteDialog.jsx';
 import { Field } from '../../../shared/ui/Field.jsx';
 import { Select } from '../../../shared/ui/Select.jsx';
 import { Switch } from '../../../shared/ui/Switch.jsx';
@@ -80,6 +82,8 @@ export function EnvironmentSettings({
   onSurroundings,
   onSave,
 }) {
+  const [removeIndex, setRemoveIndex] = useState(null);
+
   function updateSun(patch) {
     onLighting({ ...lighting, sun: { ...lighting.sun, ...patch } });
   }
@@ -278,10 +282,7 @@ export function EnvironmentSettings({
                   <Button
                     kind="danger"
                     disabled={disabled}
-                    onClick={() => onLighting({
-                      ...lighting,
-                      extras: lighting.extras.filter((_, itemIndex) => itemIndex !== index),
-                    })}
+                    onClick={() => setRemoveIndex(index)}
                   >
                     Remove
                   </Button>
@@ -297,6 +298,23 @@ export function EnvironmentSettings({
           {saving ? 'Saving…' : 'Save lighting'}
         </Button>
       </div>
+      {removeIndex != null && lighting.extras[removeIndex] ? (
+        <ConfirmDeleteDialog
+          title="Remove extra light?"
+          message="Remove this extra light from the scene?"
+          confirmValue={`Light ${removeIndex + 1}`}
+          actionLabel="Remove light"
+          busyLabel="Removing…"
+          onConfirm={() => {
+            onLighting({
+              ...lighting,
+              extras: lighting.extras.filter((_, itemIndex) => itemIndex !== removeIndex),
+            });
+            setRemoveIndex(null);
+          }}
+          onClose={() => setRemoveIndex(null)}
+        />
+      ) : null}
     </div>
   );
 }

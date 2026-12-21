@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
-import { Dialog } from '../../../shared/ui/Dialog.jsx';
+import { ConfirmDeleteDialog } from '../../../shared/ui/ConfirmDeleteDialog.jsx';
 import { Pill } from '../../../shared/ui/Pill.jsx';
 import { useUsers } from '../hooks.js';
 import { dialogQuestionLabel, dialogStatusLabel, formatDialogDate } from '../model.js';
@@ -13,25 +13,17 @@ const statusTone = {
 
 function ResetQuestionnaireDialog({ login, error, busy, onConfirm, onClose }) {
   return (
-    <Dialog title={`Reset the questionnaire for ${login}?`} onClose={onClose}>
-      <p className="mt-2 text-sm text-muted">
-        All of his answers will be deleted and he will start from the first question. This cannot be undone.
-      </p>
-      {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button
-          kind="danger"
-          className="border-transparent bg-danger text-white disabled:bg-danger-line disabled:text-white"
-          disabled={busy}
-          onClick={onConfirm}
-        >
-          Reset
-        </Button>
-        <Button kind="secondary" disabled={busy} onClick={onClose}>
-          Cancel
-        </Button>
-      </div>
-    </Dialog>
+    <ConfirmDeleteDialog
+      title={`Reset the questionnaire for ${login}?`}
+      message="All of his answers will be deleted and he will start from the first question. This cannot be undone."
+      confirmValue={login}
+      actionLabel="Reset"
+      busyLabel="Resetting…"
+      error={error}
+      busy={busy}
+      onConfirm={onConfirm}
+      onClose={onClose}
+    />
   );
 }
 

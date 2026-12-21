@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { pick } from '../../../../shared/lang.js';
 import { Button } from '../../../../shared/ui/Button.jsx';
+import { ConfirmDeleteDialog } from '../../../../shared/ui/ConfirmDeleteDialog.jsx';
 import { Field } from '../../../../shared/ui/Field.jsx';
 import { LangField } from '../../../../shared/ui/LangField.jsx';
 import { Select } from '../../../../shared/ui/Select.jsx';
@@ -28,6 +30,8 @@ export function AnswerRow({
   const prefix = `dialogue-answer-${answer.id}`;
   const fieldPrefix = `answers.${index}`;
   const translate = useTranslate();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const confirmValue = pick(answer.label, 'ru') || `Answer ${n}`;
 
   function set(field, value) {
     onChange({ ...answer, [field]: value });
@@ -52,7 +56,7 @@ export function AnswerRow({
     <div className="rounded-card border border-line bg-cream p-3">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="m-0 text-ui font-semibold">Answer {n}</p>
-        <div className="flex items-start gap-2">
+        <div className="flex items-center gap-2">
           <TranslateButton
             compact
             busy={translate.busy}
@@ -60,11 +64,24 @@ export function AnswerRow({
             error={translate.error}
             onClick={translateAnswer}
           />
-          <Button kind="danger" aria-label={`Delete answer ${n}`} onClick={onDelete}>
+          <Button kind="danger" aria-label={`Delete answer ${n}`} onClick={() => setConfirmOpen(true)}>
             Delete
           </Button>
         </div>
       </div>
+      {confirmOpen ? (
+        <ConfirmDeleteDialog
+          title={`Delete answer ${n}?`}
+          message={`Delete answer ${n}? This removes it from the question.`}
+          confirmValue={confirmValue}
+          actionLabel="Delete answer"
+          onConfirm={() => {
+            setConfirmOpen(false);
+            onDelete();
+          }}
+          onClose={() => setConfirmOpen(false)}
+        />
+      ) : null}
       <div className="grid gap-3">
         <LangField
           id={`${prefix}-label`}

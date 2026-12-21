@@ -79,7 +79,7 @@ export function App() {
   }
 
   return (
-    <div className="fixed inset-0 bg-[#e7eef3] text-[#24313a]">
+    <div className="fixed inset-0 bg-cream text-ink">
       <div ref={roomRef} className="absolute inset-0" />
       <ClientScreen
         user={user}

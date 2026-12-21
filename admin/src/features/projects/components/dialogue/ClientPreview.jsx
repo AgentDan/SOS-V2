@@ -7,7 +7,7 @@ export function ClientPreview({ text, answers, freeText }) {
       <ul className="mt-3 mb-0 flex list-none flex-col gap-2 p-0">
         {answers.map((answer) => (
           <li key={answer.id}>
-            <span className="flex min-h-10 items-center justify-center rounded-ctl border border-line-strong bg-white px-3 text-center font-semibold">
+            <span className="ui-choice w-full cursor-default">
               {pick(answer.label, 'ru')}
             </span>
           </li>

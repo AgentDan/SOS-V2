@@ -1,6 +1,6 @@
 import { useState } from 'react';
+import { choiceClass } from '../../ui/choice.js';
 import { DoneButton } from './DoneButton.jsx';
-import { selectedClass } from './Picture.jsx';
 
 export function ScaleForm({ question, doneLabel, onAnswer }) {
   const options = question.options || [];
@@ -34,14 +34,14 @@ export function ScaleForm({ question, doneLabel, onAnswer }) {
             key={number}
             type="button"
             aria-pressed={value === number}
-            className={`h-10 w-10 cursor-pointer rounded-full border text-sm ${selectedClass(value === number)}`}
+            className={`${choiceClass({ selected: value === number })} h-10 w-10 px-0`}
             onClick={() => setValue(number)}
           >
             {number}
           </button>
         ))}
       </div>
-      <div className="mt-1 flex justify-between text-xs text-[#3d4d58]">
+      <div className="mt-1 flex justify-between text-xs text-muted">
         <span>{startCaption}</span>
         <span>{endCaption}</span>
       </div>

@@ -8,7 +8,7 @@ export function FolderTabs({ label, tabs, selected, onSelect }) {
           <button
             key={tab.id}
             type="button"
-            className={`relative -mb-px cursor-pointer rounded-t-card px-3 py-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember sm:px-5 ${active ? 'z-10 border border-line border-t-[3px] border-t-ember border-b-white bg-white text-ink' : 'border border-line bg-cream text-muted'}`}
+            className={`relative -mb-px cursor-pointer rounded-t-card px-3 py-2.5 font-semibold hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember sm:px-5 ${active ? 'z-10 border border-line border-t-[3px] border-t-ember border-b-white bg-white text-ink hover:bg-white' : 'border border-line bg-cream text-muted'}`}
             role="tab"
             aria-selected={active}
             onClick={() => onSelect(tab.id)}

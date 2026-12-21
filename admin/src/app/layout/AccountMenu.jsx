@@ -45,7 +45,7 @@ export function AccountMenu({ user, onLogout, onNotice }) {
     <div className="relative" ref={rootRef}>
       <button
         type="button"
-        className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-line-strong bg-white py-0 pr-2.5 pl-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
+        className="ui-btn ui-btn-secondary gap-2 py-0 pr-2.5 pl-1"
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((value) => !value)}

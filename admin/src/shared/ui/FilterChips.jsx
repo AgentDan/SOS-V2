@@ -7,7 +7,7 @@ export function FilterChips({ label, items, selected, onSelect }) {
           <button
             key={item.id}
             type="button"
-            className={`min-h-9 cursor-pointer rounded-chip px-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember ${active ? 'border border-charcoal bg-charcoal text-white' : 'border border-line-strong bg-white'}`}
+            className={`ui-choice ${active ? 'is-on' : ''}`}
             aria-pressed={active}
             onClick={() => onSelect(item.id)}
           >

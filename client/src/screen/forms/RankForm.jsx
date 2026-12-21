@@ -1,7 +1,7 @@
 import { useState } from 'react';
+import { choiceClass } from '../../ui/choice.js';
 import { moveUp } from '../forms.js';
 import { DoneButton } from './DoneButton.jsx';
-import { selectedClass } from './Picture.jsx';
 
 export function RankForm({ question, doneLabel, onAnswer }) {
   const options = question.options || [];
@@ -17,10 +17,10 @@ export function RankForm({ question, doneLabel, onAnswer }) {
             <li key={id}>
               <button
                 type="button"
-                className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-left text-sm ${selectedClass(false)}`}
+                className={`${choiceClass({ card: true })} flex-row items-center gap-3 px-3 py-2 text-sm`}
                 onClick={() => setOrder((current) => moveUp(current, id))}
               >
-                <span className="w-5 text-[#3d4d58]">{index + 1}</span>
+                <span className="w-5 text-muted">{index + 1}</span>
                 <span>{option?.label || id}</span>
               </button>
             </li>

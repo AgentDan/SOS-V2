@@ -7,7 +7,7 @@ export function Tabs({ label, tabs, selected, onSelect }) {
           <button
             key={tab.id}
             type="button"
-            className={`-mb-px cursor-pointer border-0 border-b-2 bg-transparent pt-3.5 pb-2.5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember ${active ? 'border-ember text-ink' : 'border-transparent text-muted'}`}
+            className={`-mb-px cursor-pointer border-0 border-b-2 bg-transparent pt-3.5 pb-2.5 font-semibold hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember ${active ? 'border-ember text-ink' : 'border-transparent text-muted'}`}
             role="tab"
             aria-selected={active}
             onClick={() => onSelect(tab.id)}

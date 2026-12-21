@@ -38,7 +38,7 @@ export function CatalogView({ search = '' }) {
         {CATALOG_TABS.map((item) => (
           <a
             key={item.id}
-            className={`-mb-px border-b-2 px-1 py-2 font-semibold no-underline ${item.id === tab ? 'border-ember text-ink' : 'border-transparent text-muted'}`}
+            className={`-mb-px border-b-2 px-1 py-2 font-semibold no-underline hover:text-ink ${item.id === tab ? 'border-ember text-ink' : 'border-transparent text-muted'}`}
             href={catalogAddress({ tab: item.id })}
             aria-current={item.id === tab ? 'page' : undefined}
           >
@@ -53,7 +53,7 @@ export function CatalogView({ search = '' }) {
               {catalogChips(SAMPLE_PRODUCTS).map((chip) => (
                 <a
                   key={chip.id}
-                  className={`rounded-full px-3 py-1.5 text-sm font-semibold no-underline ${chip.id === type ? 'bg-charcoal text-white' : 'border border-line-strong bg-white text-ink'}`}
+                  className={`ui-choice no-underline ${chip.id === type ? 'is-on' : ''}`}
                   href={catalogAddress({ tab: 'products', type: chip.id })}
                   aria-current={chip.id === type ? 'true' : undefined}
                 >

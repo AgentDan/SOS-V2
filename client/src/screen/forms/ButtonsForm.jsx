@@ -1,4 +1,4 @@
-import { selectedClass } from './Picture.jsx';
+import { choiceClass } from '../../ui/choice.js';
 
 export function ButtonsForm({ question, onAnswer }) {
   return (
@@ -7,7 +7,7 @@ export function ButtonsForm({ question, onAnswer }) {
         <button
           key={option.id}
           type="button"
-          className={`h-12 min-w-12 cursor-pointer rounded-full border px-4 text-sm ${selectedClass(false)}`}
+          className={choiceClass()}
           onClick={() => onAnswer(option.id)}
         >
           {option.label}

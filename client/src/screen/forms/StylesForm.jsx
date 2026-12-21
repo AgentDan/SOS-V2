@@ -1,4 +1,5 @@
-import { Picture, selectedClass } from './Picture.jsx';
+import { choiceClass } from '../../ui/choice.js';
+import { Picture } from './Picture.jsx';
 
 export function StylesForm({ question, onAnswer }) {
   return (
@@ -7,7 +8,7 @@ export function StylesForm({ question, onAnswer }) {
         <button
           key={option.id}
           type="button"
-          className={`cursor-pointer rounded-xl border p-2 text-center ${selectedClass(false)}`}
+          className={`${choiceClass({ card: true })} text-center`}
           onClick={() => onAnswer(option.id)}
         >
           <Picture image={option.image} label={option.label} />

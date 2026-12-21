@@ -4,7 +4,7 @@ import { Field } from '../../../shared/ui/Field.jsx';
 import { confidenceLabel, outcomeLabel, tryDetail } from '../model/ai.js';
 
 function areaClass(invalid) {
-  return `min-h-24 w-full rounded-ctl bg-white px-3 py-2 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember ${invalid ? 'border-2 border-danger' : 'border border-line-strong'}`;
+  return `ui-field min-h-24 w-full py-2 ${invalid ? 'ui-field-invalid' : ''}`;
 }
 
 function ConfidenceBar({ confidence, high, medium }) {

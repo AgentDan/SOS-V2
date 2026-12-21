@@ -20,7 +20,7 @@ export function AnswerPanel({ question, copy, onAnswer }) {
     : question.text;
 
   return (
-    <div className="pointer-events-auto w-[min(470px,calc(100vw-24px))] max-h-[55vh] overflow-y-auto rounded-xl border border-[#d3dee6] bg-white p-3 shadow-sm">
+    <div className="pointer-events-auto w-[min(470px,calc(100vw-24px))] max-h-[55vh] overflow-y-auto rounded-card border border-line bg-white p-3 shadow-sm">
       <p className="text-sm font-medium leading-5">{title}</p>
       {question.form === 'buttons' ? <ButtonsForm question={question} onAnswer={onAnswer} /> : null}
       {question.form === 'slider' ? (

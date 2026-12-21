@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '../ui/Button.jsx';
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled])';
 
@@ -79,7 +80,7 @@ export function SignInDialog({ copy, initialError, onClose, onSuccess, returnFoc
         aria-modal="true"
         aria-labelledby="landing-dialog-title"
       >
-        <button type="button" className="landing-dialog-close" aria-label={copy.close} onClick={close}>
+        <button type="button" className="ui-icon-btn landing-dialog-close" aria-label={copy.close} onClick={close}>
           ×
         </button>
         <h2 id="landing-dialog-title" className="landing-dialog-title">
@@ -90,6 +91,7 @@ export function SignInDialog({ copy, initialError, onClose, onSuccess, returnFoc
             <span>{copy.loginLabel}</span>
             <input
               ref={loginRef}
+              className="ui-field ui-field-lg"
               name="login"
               type="text"
               autoComplete="username"
@@ -98,16 +100,16 @@ export function SignInDialog({ copy, initialError, onClose, onSuccess, returnFoc
           </label>
           <label className="landing-field">
             <span>{copy.passwordLabel}</span>
-            <input name="password" type="password" autoComplete="current-password" required />
+            <input className="ui-field ui-field-lg" name="password" type="password" autoComplete="current-password" required />
           </label>
           {error ? (
             <p className="landing-dialog-error" role="alert">
               {error}
             </p>
           ) : null}
-          <button type="submit" className="landing-dialog-submit" disabled={pending}>
+          <Button type="submit" size="lg" className="landing-dialog-submit" disabled={pending}>
             {copy.submit}
-          </button>
+          </Button>
         </form>
       </div>
     </div>

@@ -65,7 +65,7 @@ export function ProjectHeader({
         ) : (
           <button
             type="button"
-            className="inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 font-display text-xl font-semibold text-white"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-ctl border-0 bg-transparent p-0 font-display text-xl font-semibold text-white hover:text-rail-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
             aria-expanded={switcherOpen}
             aria-haspopup="listbox"
             onClick={onToggleSwitcher}

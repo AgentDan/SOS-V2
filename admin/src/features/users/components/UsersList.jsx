@@ -98,7 +98,7 @@ export function UsersList({ users, query, filter, selectedId, actor, loading, pr
                       <Td>
                         <button
                           type="button"
-                          className="cursor-pointer border-0 bg-transparent p-0 font-semibold"
+                          className="cursor-pointer border-0 bg-transparent p-0 font-semibold hover:text-ember focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
                           onClick={(event) => {
                             event.stopPropagation();
                             onOpen(user.id);

@@ -105,7 +105,7 @@ export function ProductCard({
             {pick(values.name, 'ru')} · type &quot;{typeName}&quot;
           </p>
         </div>
-        <button type="button" className="cursor-pointer border-0 bg-transparent text-xl" aria-label="Close product" onClick={onClose}>
+        <button type="button" className="ui-icon-btn text-xl" aria-label="Close product" onClick={onClose}>
           ×
         </button>
       </div>

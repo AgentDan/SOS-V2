@@ -1,4 +1,5 @@
 import { Button } from '../../../../shared/ui/Button.jsx';
+import { ConfirmDeleteDialog } from '../../../../shared/ui/ConfirmDeleteDialog.jsx';
 import { Dialog } from '../../../../shared/ui/Dialog.jsx';
 import { Field } from '../../../../shared/ui/Field.jsx';
 import { LangField } from '../../../../shared/ui/LangField.jsx';
@@ -69,14 +70,16 @@ export function DialogueDialogs({
 
   if (dialog === 'delete' && selected) {
     return (
-      <Dialog title={`Delete ${selected.id}?`} onClose={onClose}>
-        <p>Delete {selected.id}?</p>
-        {deleteError ? <p className="mt-3 text-danger" role="alert">{deleteError}</p> : null}
-        <div className="mt-4 flex gap-2">
-          <Button kind="secondary" onClick={onClose}>Cancel</Button>
-          <Button kind="danger" disabled={deleting} onClick={onSubmitDelete}>Delete question</Button>
-        </div>
-      </Dialog>
+      <ConfirmDeleteDialog
+        title={`Delete ${selected.id}?`}
+        message={`Delete ${selected.id}? This cannot be undone.`}
+        confirmValue={selected.id}
+        actionLabel="Delete question"
+        error={deleteError}
+        busy={deleting}
+        onConfirm={onSubmitDelete}
+        onClose={onClose}
+      />
     );
   }
 
