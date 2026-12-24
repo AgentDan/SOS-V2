@@ -11,6 +11,7 @@ import { ProjectHeader } from './ProjectHeader.jsx';
 import { ProjectTabs } from './ProjectTabs.jsx';
 import { DialoguePanel } from './dialogue/DialoguePanel.jsx';
 import { JournalPanel } from './JournalPanel.jsx';
+import { TurnsPanel } from './TurnsPanel.jsx';
 
 export function ProjectBody({
   loading,
@@ -146,6 +147,8 @@ export function ProjectBody({
             <DialoguePanel key={project.id} projectId={project.id} />
           ) : mainTab === 'journal' ? (
             <JournalPanel key={project.id} projectId={project.id} />
+          ) : mainTab === 'turns' ? (
+            <TurnsPanel key={project.id} projectId={project.id} />
           ) : (
             <p className="mt-4 text-muted">Not built yet</p>
           )}

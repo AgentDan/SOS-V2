@@ -62,23 +62,24 @@ export function parseJournalBefore(value) {
   return date.toISOString();
 }
 
-export function createJournalRoutes({ projects, journal, requirePermission }) {
+async function requireProject(projects, req, res, next) {
+  try {
+    const project = await projects.findById(req.params.projectId);
+    if (!project) {
+      sendError(res, 404, 'Project not found');
+      return;
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function createJournalRoutes({ projects, journal, turns, requirePermission }) {
   const router = Router();
   const projectJournal = Router({ mergeParams: true });
   projectJournal.use(requirePermission('projects'));
-
-  projectJournal.use(async (req, res, next) => {
-    try {
-      const project = await projects.findById(req.params.projectId);
-      if (!project) {
-        sendError(res, 404, 'Project not found');
-        return;
-      }
-      next();
-    } catch (err) {
-      next(err);
-    }
-  });
+  projectJournal.use((req, res, next) => requireProject(projects, req, res, next));
 
   projectJournal.get('/', async (req, res, next) => {
     try {
@@ -92,5 +93,43 @@ export function createJournalRoutes({ projects, journal, requirePermission }) {
   });
 
   router.use('/projects/:projectId/journal', projectJournal);
+
+  const projectTurns = Router({ mergeParams: true });
+  projectTurns.use(requirePermission('projects'));
+  projectTurns.use((req, res, next) => requireProject(projects, req, res, next));
+
+  projectTurns.get('/', async (req, res, next) => {
+    try {
+      if (!turns) {
+        sendError(res, 404, 'Turn not found');
+        return;
+      }
+      const limit = parseJournalLimit(req.query.limit);
+      const before = parseJournalBefore(req.query.before);
+      const page = await turns.list(req.params.projectId, { limit, before });
+      res.json({ turns: page.turns, hasMore: page.hasMore });
+    } catch (err) {
+      if (!sendKnown(res, err)) next(err);
+    }
+  });
+
+  projectTurns.get('/:turnId', async (req, res, next) => {
+    try {
+      if (!turns) {
+        sendError(res, 404, 'Turn not found');
+        return;
+      }
+      const record = await turns.get(req.params.projectId, req.params.turnId);
+      if (!record) {
+        sendError(res, 404, 'Turn not found');
+        return;
+      }
+      res.json(record);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.use('/projects/:projectId/turns', projectTurns);
   return router;
 }

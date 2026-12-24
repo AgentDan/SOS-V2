@@ -92,7 +92,7 @@ async function countsFor(projectId, products, models, types) {
   return { products: productCount, models: modelCount, types: typeCount };
 }
 
-export function createProjectsRoutes({ projects, users, models, products, types, dialogue, environment, journal, requirePermission }) {
+export function createProjectsRoutes({ projects, users, models, products, types, dialogue, environment, journal, turns, requirePermission }) {
   const router = Router();
   router.use(requirePermission('projects'));
 
@@ -241,6 +241,7 @@ export function createProjectsRoutes({ projects, users, models, products, types,
       });
       if (environment?.removeProject) await environment.removeProject(target.id);
       if (journal?.removeProject) await journal.removeProject(target.id);
+      if (turns?.removeProject) await turns.removeProject(target.id);
       res.json({ ok: true });
     } catch (err) {
       next(err);

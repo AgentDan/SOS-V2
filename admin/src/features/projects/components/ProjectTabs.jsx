@@ -5,6 +5,7 @@ const TABS = [
   { id: 'dialogue', label: 'Dialogue' },
   { id: 'placement', label: 'Placement' },
   { id: 'journal', label: 'Journal' },
+  { id: 'turns', label: 'Turns' },
 ];
 
 export function ProjectTabs({ mainTab, onSelect }) {

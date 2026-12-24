@@ -29,6 +29,7 @@ import { createProfilesStore } from './dialog/store.js';
 import { createQuestionsReader } from './dialog/questions.js';
 import { createDialogService } from './dialog/service.js';
 import { createDialogRoutes } from './dialog/routes.js';
+import { createTurnsStore } from './pipeline/turns-store.js';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -72,8 +73,14 @@ export async function createApp(options = {}) {
   const dialogueCards = createDialogueStore(db.collection('dialogue_questions'));
   const clientProfiles = createProfilesStore(db.collection('client_profiles'));
   const dialogQuestions = createQuestionsReader(db.collection('dialogue_questions'));
+  const turnTraces = createTurnsStore(db.collection('turn_traces'));
   const findProduct = (projectId, productId) => productCards.get(projectId, productId);
-  const dialog = createDialogService({ profiles: clientProfiles, questions: dialogQuestions, findProduct });
+  const dialog = createDialogService({
+    profiles: clientProfiles,
+    questions: dialogQuestions,
+    findProduct,
+    turns: turnTraces,
+  });
   await migrateProductTypes({
     products: productCards,
     findTypeByName: (projectId, name) => typeCards.findByName(projectId, name),
@@ -212,6 +219,7 @@ export async function createApp(options = {}) {
       products,
       types,
       journal,
+      turns: turnTraces,
       environment,
       dialogue,
       ai,
