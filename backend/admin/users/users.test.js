@@ -152,6 +152,7 @@ describe('admin users api', () => {
     assertNoPassword(list.data, 'client-secret-1');
     const sample = list.data.users.find((user) => user.login === 'plain-client');
     assert.equal(sample.type, 'client');
+    assert.equal(sample.status, 'active');
     assert.equal(sample.active, true);
     assert.equal(sample.createdBy, DEV_LOGIN);
     assert.ok(sample.createdAt);
@@ -299,6 +300,13 @@ describe('admin users api', () => {
     });
     assert.equal(selfDisable.response.status, 409);
 
+    const selfArchive = await request(server.base, `/api/admin/users/${devUser.id}`, {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { status: 'archived' },
+    });
+    assert.equal(selfArchive.response.status, 409);
+
     const demoteLast = await request(server.base, `/api/admin/users/${devUser.id}`, {
       method: 'PATCH',
       cookie: devCookie,
@@ -339,6 +347,25 @@ describe('admin users api', () => {
       body: { active: true },
     });
     assert.equal(enabled.response.status, 200);
+
+    const archived = await request(server.base, `/api/admin/users/${id}`, {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { status: 'archived' },
+    });
+    assert.equal(archived.response.status, 200);
+    assert.equal(archived.data.user.status, 'archived');
+    assert.equal(archived.data.user.active, false);
+    const deniedArchive = await login(server.base, 'session-user', 'session-secret', 'client');
+    assert.equal(deniedArchive.response.status, 401);
+
+    const restoredFromArchive = await request(server.base, `/api/admin/users/${id}`, {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { status: 'active' },
+    });
+    assert.equal(restoredFromArchive.response.status, 200);
+    assert.equal(restoredFromArchive.data.user.status, 'active');
 
     const second = await login(server.base, 'session-user', 'session-secret', 'client');
     assert.equal(second.response.status, 200);
@@ -389,6 +416,14 @@ describe('admin users api', () => {
       body: { active: false },
     });
     assert.equal(lastDisable.response.status, 409);
+
+    const lastArchive = await request(server.base, `/api/admin/users/${created.data.user.id}`, {
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { status: 'archived' },
+    });
+    assert.equal(lastArchive.response.status, 409);
+    assert.match(lastArchive.data.error, /last active Dev/);
 
     const restored = await request(server.base, `/api/admin/users/${devUser.id}`, {
       method: 'PATCH',

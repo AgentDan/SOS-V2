@@ -29,6 +29,7 @@ export async function bootstrapFirstDev({ users, login, password, authConfig, lo
     login,
     role: 'dev',
     passwordHash,
+    status: 'active',
     disabled: false,
   });
   log('SOS: создана первая учётная запись dev.');

@@ -52,7 +52,7 @@ export function createAuthRoutes({
         await verifyPasswordAgainstDummy(password);
       }
 
-      if (!user || !passwordOk || user.disabled) {
+      if (!user || !passwordOk || user.disabled || user.status === 'disabled' || user.status === 'archived') {
         guard.recordFailure(ip, login);
         res.status(401).json({ error: LOGIN_ERROR });
         return;

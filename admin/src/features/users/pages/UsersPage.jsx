@@ -25,6 +25,7 @@ export function UsersPage() {
   const [error, setError] = useState(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [selectedId, setSelectedId] = useState(null);
   const [mode, setMode] = useState('none');
   const [errors, setErrors] = useState({});
@@ -147,12 +148,13 @@ export function UsersPage() {
     }
   }
 
-  async function toggleActive() {
+  async function changeStatus(nextStatus) {
     if (!selectedUser) return;
-    const nextActive = selectedUser.active === false;
     try {
-      await usersApi.update(selectedUser.id, { active: nextActive });
-      setNotice(nextActive ? 'User enabled' : 'User disabled');
+      await usersApi.update(selectedUser.id, { status: nextStatus });
+      if (nextStatus === 'active') setNotice('User set to active');
+      else if (nextStatus === 'archived') setNotice('User archived');
+      else setNotice('User disabled');
       await refreshUsers();
     } catch (err) {
       applyServerError(err);
@@ -215,7 +217,7 @@ export function UsersPage() {
         onGenerate={() => patchDraft({ password: generatePassword(14) })}
         onSave={saveUser}
         onClose={closePanel}
-        onToggle={toggleActive}
+        onStatus={changeStatus}
         onDelete={startDelete}
         onNotice={setNotice}
       />
@@ -231,8 +233,8 @@ export function UsersPage() {
             <p className="m-0 font-display text-xl font-semibold text-white">{users.length} users</p>
           )}
           <p className="m-0 mt-0.5 max-w-3xl text-ui text-rail-muted">
-            Register people, change their type or password, disable or delete them. Three types: Dev, Admin, Client.
-            Nobody enters without logging in.
+            Register people, change their type, password or status, or delete them. Three types: Dev, Admin, Client.
+            Three statuses: Active, Disabled, Archived. Nobody enters without logging in.
           </p>
         </div>
         <Button
@@ -271,15 +273,18 @@ export function UsersPage() {
               users={users}
               query={query}
               filter={filter}
+              statusFilter={statusFilter}
               selectedId={selectedId}
               actor={actor}
               loading={loading}
               projects={projects}
               onQuery={setQuery}
               onFilter={setFilter}
+              onStatusFilter={setStatusFilter}
               onClear={() => {
                 setQuery('');
                 setFilter('all');
+                setStatusFilter('all');
               }}
               onOpen={openEdit}
             />

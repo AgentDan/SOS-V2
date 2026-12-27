@@ -1,26 +1,43 @@
 import { randomUUID } from 'node:crypto';
 
 export const USER_ROLES = ['dev', 'admin', 'client'];
+export const USER_STATUSES = ['active', 'disabled', 'archived'];
 
 export function normalizeLogin(login) {
   return String(login).toLowerCase();
 }
 
+export function readUserStatus(user) {
+  if (!user) return 'disabled';
+  const status = typeof user.status === 'string' ? user.status.trim().toLowerCase() : '';
+  if (USER_STATUSES.includes(status)) return status;
+  if (user.active === false || user.disabled === true) return 'disabled';
+  return 'active';
+}
+
 export function isUserActive(user) {
-  if (!user) return false;
-  if (typeof user.active === 'boolean') return user.active;
-  if (user.disabled === true) return false;
-  return true;
+  return readUserStatus(user) === 'active';
+}
+
+function statusFlags(status) {
+  const next = USER_STATUSES.includes(status) ? status : 'active';
+  return {
+    status: next,
+    active: next === 'active',
+    disabled: next !== 'active',
+  };
 }
 
 export function publicUser(user) {
   const type = user.role || user.type || null;
+  const status = readUserStatus(user);
   return {
     id: user.id,
     login: user.login,
     type,
     role: type,
-    active: isUserActive(user),
+    status,
+    active: status === 'active',
     createdAt: user.createdAt || null,
     createdBy: user.createdBy || null,
     lastLoginAt: user.lastLoginAt || null,
@@ -30,14 +47,15 @@ export function publicUser(user) {
 
 function toUser(doc) {
   if (!doc) return null;
-  const active = isUserActive(doc);
+  const flags = statusFlags(readUserStatus(doc));
   return {
     id: doc.id,
     login: doc.login,
     role: doc.role,
     passwordHash: doc.passwordHash,
-    disabled: !active,
-    active,
+    status: flags.status,
+    disabled: flags.disabled,
+    active: flags.active,
     createdAt: doc.createdAt || null,
     createdBy: doc.createdBy || null,
     lastLoginAt: doc.lastLoginAt || null,
@@ -89,19 +107,31 @@ export function createUsersStore(collection) {
       passwordHash,
       disabled = false,
       active,
+      status,
       createdBy = null,
       lastLoginAt = null,
       projectId = null,
     }) {
       await ready();
-      const isActive = typeof active === 'boolean' ? active : !disabled;
+      const flags = statusFlags(
+        USER_STATUSES.includes(status)
+          ? status
+          : typeof active === 'boolean'
+            ? active
+              ? 'active'
+              : 'disabled'
+            : disabled
+              ? 'disabled'
+              : 'active',
+      );
       const user = {
         id: randomUUID(),
         login,
         role,
         passwordHash,
-        disabled: !isActive,
-        active: isActive,
+        status: flags.status,
+        disabled: flags.disabled,
+        active: flags.active,
         createdAt: new Date().toISOString(),
         createdBy: createdBy || null,
         lastLoginAt: lastLoginAt || null,
@@ -130,13 +160,13 @@ export function createUsersStore(collection) {
       if (!current) return null;
       const next = { ...current };
       if (patch.role !== undefined) next.role = patch.role;
-      if (patch.active !== undefined) {
-        next.active = Boolean(patch.active);
-        next.disabled = !next.active;
-      }
-      if (patch.disabled !== undefined) {
-        next.disabled = Boolean(patch.disabled);
-        next.active = !next.disabled;
+      if (patch.status !== undefined) {
+        const wanted = typeof patch.status === 'string' ? patch.status.trim().toLowerCase() : '';
+        if (USER_STATUSES.includes(wanted)) Object.assign(next, statusFlags(wanted));
+      } else if (patch.active !== undefined) {
+        Object.assign(next, statusFlags(patch.active ? 'active' : 'disabled'));
+      } else if (patch.disabled !== undefined) {
+        Object.assign(next, statusFlags(patch.disabled ? 'disabled' : 'active'));
       }
       if (patch.passwordHash !== undefined) next.passwordHash = patch.passwordHash;
       if (patch.login !== undefined) next.login = patch.login;
@@ -151,6 +181,7 @@ export function createUsersStore(collection) {
               login: next.login,
               role: next.role,
               passwordHash: next.passwordHash,
+              status: next.status,
               disabled: next.disabled,
               active: next.active,
               createdAt: next.createdAt,

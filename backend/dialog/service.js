@@ -8,6 +8,7 @@ import { matchSynonyms } from '../understanding/synonyms.js';
 import { receive } from '../understanding/receive.js';
 import { remember } from '../profile/remember.js';
 import { findQuestion, nextQuestion } from '../director/next-question.js';
+import { localizeQuestion } from './langs.js';
 import { compose, DONE_STATE, turnFor } from '../response/compose.js';
 
 const UNSUPPORTED_FORMS = new Set(['slider', 'number']);
@@ -108,7 +109,7 @@ function stepsFor(packet) {
   return STEPS.filter((step) => allowed.has(step.id));
 }
 
-export function createDialogService({ profiles, questions, findProduct, turns }) {
+export function createDialogService({ profiles, questions, findProduct, turns, journal }) {
   async function loadQuestions(projectId) {
     return questions.list(projectId);
   }
@@ -138,6 +139,35 @@ export function createDialogService({ profiles, questions, findProduct, turns })
     }
   }
 
+  async function persistJournal(event) {
+    if (!journal || !event) return;
+    try {
+      await journal.record(event);
+    } catch {
+      console.error('Could not save the journal');
+    }
+  }
+
+  function shownFrom(question, lang, state) {
+    const view = state?.question
+      ? { questionId: state.question.id, reply: state.reply || '', question: state.question.text || '' }
+      : null;
+    if (view?.questionId) return view;
+    if (!question) return { questionId: null, reply: '', question: '' };
+    const turn = turnFor(question, lang);
+    return {
+      questionId: turn.question?.id || question.id,
+      reply: turn.reply || '',
+      question: turn.question?.text || '',
+    };
+  }
+
+  function answerLabelFor(question, answerId, lang) {
+    const localized = localizeQuestion(question, lang);
+    const chosen = (localized?.answers || []).find((item) => item.id === answerId);
+    return typeof chosen?.label === 'string' ? chosen.label : '';
+  }
+
   async function runPipeline({ packet, ctx }) {
     const trace = createTrace({
       projectId: ctx.projectId,
@@ -163,7 +193,7 @@ export function createDialogService({ profiles, questions, findProduct, turns })
     }
   }
 
-  async function start({ userId, projectId, lang }) {
+  async function start({ userId, projectId, lang, login }) {
     const list = await loadQuestions(projectId);
     const profile = await profiles.get(userId, projectId);
     const language = readLang(lang);
@@ -183,16 +213,28 @@ export function createDialogService({ profiles, questions, findProduct, turns })
       questions,
       findProduct,
     };
-    return runPipeline({ packet, ctx });
+    const state = await runPipeline({ packet, ctx });
+    if (state?.done || !state?.question?.id) return state;
+    await persistJournal({
+      type: 'shown',
+      projectId,
+      userId,
+      login,
+      lang: language,
+      questionId: state.question.id,
+      reply: state.reply || '',
+      question: state.question.text || '',
+    });
+    return state;
   }
 
-  async function answer({ userId, projectId, body, lang }) {
+  async function answer({ userId, projectId, body, lang, login }) {
     const language = readLang(lang);
     const list = await loadQuestions(projectId);
     let profile = await profiles.get(userId, projectId);
 
     if (!profile) {
-      const started = await start({ userId, projectId, lang: language });
+      const started = await start({ userId, projectId, lang: language, login });
       profile = await profiles.get(userId, projectId);
       if (!profile) return started;
     }
@@ -210,7 +252,7 @@ export function createDialogService({ profiles, questions, findProduct, turns })
         const saved = await profiles.get(userId, projectId);
         return withScene(DONE_STATE, saved, projectId, language);
       }
-      const started = await start({ userId, projectId, lang: language });
+      const started = await start({ userId, projectId, lang: language, login });
       profile = await profiles.get(userId, projectId);
       current = findQuestion(list, profile?.currentQuestionId);
       if (!current) return started;
@@ -238,12 +280,36 @@ export function createDialogService({ profiles, questions, findProduct, turns })
       questions,
       findProduct,
     };
-    return runPipeline({ packet, ctx });
+    const shown = shownFrom(current, language, turnFor(current, language));
+    const state = await runPipeline({ packet, ctx });
+    const understood = ctx.unresolved !== true;
+    const lastAnswer = Array.isArray(ctx.profile?.answers) ? ctx.profile.answers[ctx.profile.answers.length - 1] : null;
+    const nextShown = state?.done || !state?.question?.id
+      ? null
+      : shownFrom(ctx.current, language, state);
+    await persistJournal({
+      type: 'answer',
+      projectId,
+      userId,
+      login,
+      lang: language,
+      shown,
+      input: packetType === 'answer' ? 'button' : 'text',
+      text: packetType === 'text' ? body.text : undefined,
+      understood,
+      answerId: understood ? (ctx.chosen?.id || null) : null,
+      answerLabel: understood ? answerLabelFor(current, ctx.chosen?.id, language) : null,
+      productId: understood ? (lastAnswer?.productId ?? null) : null,
+      next: nextShown,
+      done: state?.done === true,
+    });
+    return state;
   }
 
-  async function restart({ userId, projectId, lang }) {
+  async function restart({ userId, projectId, lang, login }) {
+    await persistJournal({ type: 'restart', projectId, userId });
     await profiles.reset(userId, projectId);
-    return start({ userId, projectId, lang });
+    return start({ userId, projectId, lang, login });
   }
 
   return { start, answer, restart };

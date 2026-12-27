@@ -86,9 +86,31 @@ export function createJournalRoutes({ projects, journal, turns, requirePermissio
       const limit = parseJournalLimit(req.query.limit);
       const before = parseJournalBefore(req.query.before);
       const page = await journal.list(req.params.projectId, { limit, before });
-      res.json({ entries: page.entries, hasMore: page.hasMore });
+      res.json({ conversations: page.conversations, hasMore: page.hasMore });
     } catch (err) {
       if (!sendKnown(res, err)) next(err);
+    }
+  });
+
+  projectJournal.get('/summary', async (req, res, next) => {
+    try {
+      const summary = await journal.summary(req.params.projectId);
+      res.json(summary);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  projectJournal.get('/:conversationId', async (req, res, next) => {
+    try {
+      const record = await journal.get(req.params.projectId, req.params.conversationId);
+      if (!record) {
+        sendError(res, 404, 'Conversation not found');
+        return;
+      }
+      res.json(record);
+    } catch (err) {
+      next(err);
     }
   });
 

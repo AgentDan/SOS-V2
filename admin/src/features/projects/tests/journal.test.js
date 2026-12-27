@@ -1,6 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatJournalTime, mergeJournalPages } from '../model/journal.js';
+import {
+  formatJournalTime,
+  inputLabel,
+  mergeJournalPages,
+  resultLabel,
+  understoodLabel,
+} from '../model/journal.js';
 
 describe('journal time', () => {
   it('formats a stored time and returns empty text for a bad value', () => {
@@ -13,16 +19,31 @@ describe('journal time', () => {
 
 describe('journal pages', () => {
   it('appends the next page and keeps hasMore from that page', () => {
-    const first = [{ id: '1', summary: 'Third' }, { id: '2', summary: 'Second' }];
+    const first = [{ id: '1', login: 'ann' }, { id: '2', login: 'bob' }];
     const merged = mergeJournalPages(first, {
-      entries: [{ id: '3', summary: 'First' }],
+      conversations: [{ id: '3', login: 'cara' }],
       hasMore: false,
     });
-    assert.deepEqual(merged.entries.map((entry) => entry.summary), ['Third', 'Second', 'First']);
+    assert.deepEqual(merged.conversations.map((entry) => entry.login), ['ann', 'bob', 'cara']);
     assert.equal(merged.hasMore, false);
 
-    const more = mergeJournalPages(first, { entries: [{ id: '3', summary: 'First' }], hasMore: true });
+    const more = mergeJournalPages(first, { conversations: [{ id: '3', login: 'cara' }], hasMore: true });
     assert.equal(more.hasMore, true);
-    assert.deepEqual(mergeJournalPages(null, null), { entries: [], hasMore: false });
+    assert.deepEqual(mergeJournalPages(null, null), { conversations: [], hasMore: false });
+  });
+});
+
+describe('journal labels', () => {
+  it('maps conversation status and turn fields to English labels', () => {
+    assert.equal(resultLabel('active'), 'In progress');
+    assert.equal(resultLabel('finished'), 'Finished');
+    assert.equal(resultLabel('restarted'), 'Restarted');
+    assert.equal(resultLabel('abandoned'), 'Abandoned');
+    assert.equal(understoodLabel(true), 'Understood');
+    assert.equal(understoodLabel(false), 'Not understood');
+    assert.equal(understoodLabel(null), 'Waiting');
+    assert.equal(inputLabel('button'), 'button');
+    assert.equal(inputLabel('text'), 'text');
+    assert.equal(inputLabel(null), '');
   });
 });

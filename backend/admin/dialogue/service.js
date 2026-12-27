@@ -5,8 +5,8 @@ const ID_PATTERN = /^[A-Z0-9-]{2,12}$/;
 const PHASES = new Set(['situation', 'needs', 'confirmation']);
 const IMPORTANCE = new Set(['high', 'medium', 'low']);
 const ANSWER_FORMS = new Set(['buttons', 'slider', 'catalog', 'number']);
-const MAX_QUESTIONS = 100;
-const MAX_ANSWERS = 10;
+const MAX_QUESTIONS = 1000;
+const MAX_ANSWERS = 200;
 
 function fail(message, code, field) {
   const error = new Error(message);
@@ -76,7 +76,7 @@ async function readProductId(source, prefix, does, projectId, findProduct) {
 
 async function readAnswers(value, ids, projectId, findProduct, lenient) {
   if (!Array.isArray(value)) fail('Answers must be a list', 'FIELD', 'answers');
-  if (value.length > MAX_ANSWERS) fail('A question can have up to 10 answers', 'FIELD', 'answers');
+  if (value.length > MAX_ANSWERS) fail(`A question can have up to ${MAX_ANSWERS} answers`, 'FIELD', 'answers');
   const seen = new Set();
   const answers = [];
   for (let index = 0; index < value.length; index += 1) {
@@ -179,7 +179,7 @@ export function createDialogueService({ questions, findProduct }) {
       });
       const questionPhase = readPhase(phase);
       if (await questions.countByProject(projectId) >= MAX_QUESTIONS) {
-        fail('A project can have up to 100 questions', 'FIELD', 'id');
+        fail(`A project can have up to ${MAX_QUESTIONS} questions`, 'FIELD', 'id');
       }
       if (await questions.get(projectId, questionId)) {
         fail('This question code is already used in this project', 'TAKEN', 'id');

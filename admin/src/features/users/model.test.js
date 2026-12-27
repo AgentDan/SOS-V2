@@ -7,8 +7,14 @@ import {
   dialogQuestionLabel,
   dialogStatusLabel,
   disableBlock,
+  filterUsers,
   formatDialogDate,
   generatePassword,
+  readUserStatus,
+  statusChangeBlock,
+  statusCounts,
+  statusLabel,
+  statusSelectBlock,
 } from './model.js';
 
 const staffPermissions = ['projects', 'users', 'ai'];
@@ -41,6 +47,26 @@ describe('users permission mirror', () => {
     assert.equal(disableBlock(actor, last, onlyOneDev).blocked, true);
     assert.equal(deleteBlock(actor, last, onlyOneDev).blocked, true);
     assert.match(deleteBlock(actor, last, onlyOneDev).reason, /last active Dev/);
+    assert.equal(statusChangeBlock(actor, last, onlyOneDev, 'archived').blocked, true);
+    assert.equal(statusSelectBlock(actor, last, onlyOneDev).blocked, true);
+  });
+
+  it('treats Active, Disabled and Archived as the three user statuses', () => {
+    assert.equal(readUserStatus({ status: 'archived' }), 'archived');
+    assert.equal(readUserStatus({ active: false }), 'disabled');
+    assert.equal(readUserStatus({}), 'active');
+    assert.equal(statusLabel('archived'), 'Archived');
+    assert.equal(statusLabel('disabled'), 'Disabled');
+    assert.deepEqual(statusCounts([
+      { status: 'active' },
+      { status: 'disabled' },
+      { status: 'archived' },
+      { active: false },
+    ]), { all: 4, active: 1, disabled: 2, archived: 1 });
+    assert.equal(filterUsers([
+      { login: 'one', type: 'client', status: 'active' },
+      { login: 'two', type: 'client', status: 'archived' },
+    ], { status: 'archived' }).length, 1);
   });
 
   it('lets anyone with users create Dev, Admin and Client accounts', () => {

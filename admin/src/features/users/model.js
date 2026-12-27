@@ -1,4 +1,5 @@
 export const USER_TYPES = ['dev', 'admin', 'client'];
+export const USER_STATUSES = ['active', 'disabled', 'archived'];
 
 export function hasPermission(actor, permission) {
   return Array.isArray(actor?.permissions) && actor.permissions.includes(permission);
@@ -20,11 +21,30 @@ export function userType(user) {
   return normalizeType(user?.type || user?.role);
 }
 
+export function readUserStatus(user) {
+  if (!user) return 'disabled';
+  const status = typeof user.status === 'string' ? user.status.trim().toLowerCase() : '';
+  if (USER_STATUSES.includes(status)) return status;
+  if (user.active === false || user.disabled === true) return 'disabled';
+  return 'active';
+}
+
 export function isUserActive(user) {
-  if (!user) return false;
-  if (typeof user.active === 'boolean') return user.active;
-  if (user.disabled === true) return false;
-  return true;
+  return readUserStatus(user) === 'active';
+}
+
+export function statusLabel(value) {
+  const status = typeof value === 'string' ? value.trim().toLowerCase() : readUserStatus(value);
+  if (status === 'disabled') return 'Disabled';
+  if (status === 'archived') return 'Archived';
+  return 'Active';
+}
+
+export function statusHint(user) {
+  const status = readUserStatus(user);
+  if (status === 'disabled') return 'Login is blocked. The record stays in the list.';
+  if (status === 'archived') return 'The account is archived and cannot log in.';
+  return 'This person can log in.';
 }
 
 export function isSelf(actor, target) {
@@ -57,15 +77,42 @@ export function isLastActiveDev(target, users) {
 }
 
 export function disableBlock(actor, target, users) {
+  return statusChangeBlock(actor, target, users, 'disabled');
+}
+
+export function statusChangeBlock(actor, target, users, nextStatus = readUserStatus(target)) {
   if (!target) return { blocked: true, reason: 'No user selected' };
   if (!canManageUser(actor, target)) {
     return { blocked: true, reason: 'You cannot change this account' };
   }
-  if (isSelf(actor, target) && isUserActive(target)) {
-    return { blocked: true, reason: 'You cannot disable your own account' };
+  const current = readUserStatus(target);
+  const wanted = USER_STATUSES.includes(nextStatus) ? nextStatus : current;
+  if (wanted === current) return { blocked: false, reason: '' };
+  if (isSelf(actor, target) && wanted !== 'active') {
+    return {
+      blocked: true,
+      reason: wanted === 'archived' ? 'You cannot archive your own account' : 'You cannot disable your own account',
+    };
   }
-  if (isUserActive(target) && isLastActiveDev(target, users)) {
-    return { blocked: true, reason: 'You cannot disable the last active Dev' };
+  if (isUserActive(target) && wanted !== 'active' && isLastActiveDev(target, users)) {
+    return {
+      blocked: true,
+      reason: wanted === 'archived' ? 'You cannot archive the last active Dev' : 'You cannot disable the last active Dev',
+    };
+  }
+  return { blocked: false, reason: '' };
+}
+
+export function statusSelectBlock(actor, target, users) {
+  if (!target) return { blocked: true, reason: 'No user selected' };
+  if (!canManageUser(actor, target)) {
+    return { blocked: true, reason: 'You cannot change this account' };
+  }
+  if (isSelf(actor, target)) {
+    return { blocked: true, reason: 'You cannot change the status of your own account' };
+  }
+  if (isLastActiveDev(target, users)) {
+    return { blocked: true, reason: 'You cannot change the status of the last active Dev' };
   }
   return { blocked: false, reason: '' };
 }
@@ -110,11 +157,23 @@ export function typeCounts(users) {
   };
 }
 
-export function filterUsers(users, { query = '', type = 'all' } = {}) {
+export function statusCounts(users) {
+  const list = users || [];
+  return {
+    all: list.length,
+    active: list.filter((user) => readUserStatus(user) === 'active').length,
+    disabled: list.filter((user) => readUserStatus(user) === 'disabled').length,
+    archived: list.filter((user) => readUserStatus(user) === 'archived').length,
+  };
+}
+
+export function filterUsers(users, { query = '', type = 'all', status = 'all' } = {}) {
   const needle = String(query || '').trim().toLowerCase();
   const wanted = normalizeType(type);
+  const wantedStatus = String(status || 'all').trim().toLowerCase();
   return (users || []).filter((user) => {
     if (wanted && wanted !== 'all' && userType(user) !== wanted) return false;
+    if (wantedStatus && wantedStatus !== 'all' && readUserStatus(user) !== wantedStatus) return false;
     if (!needle) return true;
     return String(user.login || '').toLowerCase().includes(needle);
   });

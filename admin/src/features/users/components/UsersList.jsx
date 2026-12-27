@@ -10,11 +10,19 @@ import {
   formatCreated,
   formatLastLogin,
   isSelf,
-  isUserActive,
+  readUserStatus,
+  statusCounts,
+  statusLabel,
   typeCounts,
   typeLabel,
   userType,
 } from '../model.js';
+
+const statusTone = {
+  active: { text: 'text-ok', dot: 'bg-ok' },
+  disabled: { text: 'text-danger', dot: 'bg-danger' },
+  archived: { text: 'text-muted', dot: 'bg-muted' },
+};
 
 const roleTone = {
   dev: 'ok',
@@ -29,7 +37,7 @@ function projectLabel(user, projects) {
   return project ? project.name : 'No project';
 }
 
-export function UsersList({ users, query, filter, selectedId, actor, loading, projects, onQuery, onFilter, onClear, onOpen }) {
+export function UsersList({ users, query, filter, statusFilter, selectedId, actor, loading, projects, onQuery, onFilter, onStatusFilter, onClear, onOpen }) {
   if (loading) {
     return (
       <Card className="p-4" aria-busy="true" aria-live="polite">
@@ -45,12 +53,19 @@ export function UsersList({ users, query, filter, selectedId, actor, loading, pr
   }
 
   const counts = typeCounts(users);
-  const visible = filterUsers(users, { query, type: filter });
+  const statuses = statusCounts(users);
+  const visible = filterUsers(users, { query, type: filter, status: statusFilter });
   const chips = [
     { id: 'all', label: 'All', count: counts.all },
     { id: 'dev', label: 'Dev', count: counts.dev },
     { id: 'admin', label: 'Admin', count: counts.admin },
     { id: 'client', label: 'Client', count: counts.client },
+  ];
+  const statusChips = [
+    { id: 'all', label: 'All statuses', count: statuses.all },
+    { id: 'active', label: 'Active', count: statuses.active },
+    { id: 'disabled', label: 'Disabled', count: statuses.disabled },
+    { id: 'archived', label: 'Archived', count: statuses.archived },
   ];
 
   return (
@@ -71,6 +86,12 @@ export function UsersList({ users, query, filter, selectedId, actor, loading, pr
           selected={filter}
           onSelect={onFilter}
         />
+        <FilterChips
+          label="Filter by status"
+          items={statusChips}
+          selected={statusFilter}
+          onSelect={onStatusFilter}
+        />
       </div>
       {visible.length ? (
         <>
@@ -87,7 +108,8 @@ export function UsersList({ users, query, filter, selectedId, actor, loading, pr
               </thead>
               <tbody>
                 {visible.map((user) => {
-                  const active = isUserActive(user);
+                  const status = readUserStatus(user);
+                  const tone = statusTone[status] || statusTone.disabled;
                   const type = userType(user);
                   return (
                     <tr
@@ -113,9 +135,9 @@ export function UsersList({ users, query, filter, selectedId, actor, loading, pr
                       </Td>
                       <Td>{projectLabel(user, projects)}</Td>
                       <Td>
-                        <span className={`inline-flex items-center gap-1.5 ${active ? 'text-ok' : 'text-danger'}`}>
-                          <span className={`size-2 rounded-full ${active ? 'bg-ok' : 'bg-danger'}`} aria-hidden="true" />
-                          {active ? 'Active' : 'Disabled'}
+                        <span className={`inline-flex items-center gap-1.5 ${tone.text}`}>
+                          <span className={`size-2 rounded-full ${tone.dot}`} aria-hidden="true" />
+                          {statusLabel(status)}
                         </span>
                       </Td>
                       <Td>{formatLastLogin(user.lastLoginAt)}</Td>

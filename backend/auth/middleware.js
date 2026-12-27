@@ -9,7 +9,7 @@ export function createAuthMiddleware({ sessions, users, authConfig = config.auth
     const session = await sessions.get(token);
     if (!session) return null;
     const user = await users.findById(session.userId);
-    if (!user || user.disabled) return null;
+    if (!user || user.disabled || user.status === 'disabled' || user.status === 'archived') return null;
     return { user, token, session };
   }
 

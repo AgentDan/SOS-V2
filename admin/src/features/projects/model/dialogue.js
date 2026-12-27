@@ -33,6 +33,7 @@ export const ANSWER_DOES = [
 ];
 
 const ANSWER_DOES_IDS = new Set(ANSWER_DOES.map((item) => item.id));
+export const MAX_ANSWERS = 200;
 const ID_PATTERN = /^[A-Z0-9-]{2,12}$/;
 const PHASE_IDS = new Set(PHASES.map((item) => item.id));
 const IMPORTANCE_IDS = new Set(IMPORTANCE.map((item) => item.id));
@@ -259,7 +260,7 @@ export function cardErrors(card, questions) {
   }
 
   if (!Array.isArray(card.answers)) errors.answers = 'Answers must be a list';
-  else if (card.answers.length > 10) errors.answers = 'A question can have up to 10 answers';
+  else if (card.answers.length > MAX_ANSWERS) errors.answers = `A question can have up to ${MAX_ANSWERS} answers`;
   else {
     const seen = new Set();
     card.answers.forEach((answer, index) => {

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { hashPassword } from '../../auth/passwords.js';
-import { publicUser, USER_ROLES } from '../../auth/users-store.js';
+import { publicUser, readUserStatus, USER_ROLES, USER_STATUSES } from '../../auth/users-store.js';
 import { pickLang } from '../../dialog/langs.js';
 
 const LOGIN_PATTERN = /^[A-Za-z0-9_-]+$/;
@@ -55,25 +55,42 @@ function isDemotion(fromRole, toRole) {
 }
 
 function isLastActiveDev(target, list) {
-  if (!target || target.role !== 'dev' || target.active === false) return false;
-  const activeDevs = list.filter((user) => user.role === 'dev' && user.active !== false);
+  if (!target || target.role !== 'dev' || readUserStatus(target) !== 'active') return false;
+  const activeDevs = list.filter((user) => user.role === 'dev' && readUserStatus(user) === 'active');
   return activeDevs.length <= 1;
 }
 
-function readActivePatch(body) {
+function readStatusPatch(body) {
+  if (Object.prototype.hasOwnProperty.call(body, 'status')) {
+    const status = typeof body.status === 'string' ? body.status.trim().toLowerCase() : '';
+    if (!USER_STATUSES.includes(status)) {
+      return { error: 'Choose Active, Disabled or Archived', field: 'status' };
+    }
+    return { value: status };
+  }
   if (Object.prototype.hasOwnProperty.call(body, 'active')) {
     if (typeof body.active !== 'boolean') {
       return { error: 'Active must be true or false', field: 'active' };
     }
-    return { value: body.active };
+    return { value: body.active ? 'active' : 'disabled' };
   }
   if (Object.prototype.hasOwnProperty.call(body, 'disabled')) {
     if (typeof body.disabled !== 'boolean') {
       return { error: 'Disabled must be true or false', field: 'active' };
     }
-    return { value: !body.disabled };
+    return { value: body.disabled ? 'disabled' : 'active' };
   }
   return { value: undefined };
+}
+
+function statusChangeError(status) {
+  if (status === 'archived') return 'You cannot archive your own account';
+  return 'You cannot disable your own account';
+}
+
+function lastDevStatusError(status) {
+  if (status === 'archived') return 'You cannot archive the last active Dev';
+  return 'You cannot disable the last active Dev';
 }
 
 async function resolveProjectId(projects, type, raw) {
@@ -251,6 +268,7 @@ export function createUsersRoutes({ users, projects, sessions, authConfig, requi
           login,
           role: type,
           passwordHash,
+          status: 'active',
           active: true,
           disabled: false,
           createdBy: req.user.login,
@@ -281,15 +299,15 @@ export function createUsersRoutes({ users, projects, sessions, authConfig, requi
       const hasType =
         Object.prototype.hasOwnProperty.call(body, 'type') ||
         Object.prototype.hasOwnProperty.call(body, 'role');
-      const activePatch = readActivePatch(body);
-      if (activePatch.error) {
-        sendError(res, 400, activePatch.error, activePatch.field);
+      const statusPatch = readStatusPatch(body);
+      if (statusPatch.error) {
+        sendError(res, 400, statusPatch.error, statusPatch.field);
         return;
       }
-      const hasActive = activePatch.value !== undefined;
+      const hasStatus = statusPatch.value !== undefined;
       const hasProject = Object.prototype.hasOwnProperty.call(body, 'projectId');
 
-      if (!hasType && !hasActive && !hasProject) {
+      if (!hasType && !hasStatus && !hasProject) {
         sendError(res, 400, 'Nothing to change');
         return;
       }
@@ -334,23 +352,25 @@ export function createUsersRoutes({ users, projects, sessions, authConfig, requi
         patch.projectId = null;
       }
 
-      if (hasActive) {
-        if (activePatch.value === false && target.id === req.user.id) {
-          sendError(res, 409, 'You cannot disable your own account');
+      if (hasStatus) {
+        const nextStatus = statusPatch.value;
+        const currentStatus = readUserStatus(target);
+        if (nextStatus !== 'active' && target.id === req.user.id) {
+          sendError(res, 409, statusChangeError(nextStatus));
           return;
         }
-        if (activePatch.value === false && target.active !== false) {
+        if (nextStatus !== 'active' && currentStatus === 'active') {
           const list = await users.list();
           if (isLastActiveDev(target, list)) {
-            sendError(res, 409, 'You cannot disable the last active Dev');
+            sendError(res, 409, lastDevStatusError(nextStatus));
             return;
           }
         }
-        patch.active = activePatch.value;
+        patch.status = nextStatus;
       }
 
       const updated = await users.update(target.id, patch);
-      if (hasActive && patch.active === false && sessions) {
+      if (hasStatus && patch.status !== 'active' && sessions) {
         await sessions.destroyByUserId(target.id);
       }
       res.json({ user: publicUser(updated) });

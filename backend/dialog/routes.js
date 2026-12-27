@@ -37,7 +37,8 @@ function readAnswerBody(body) {
 function identity(req) {
   const userId = req.user?.id;
   const projectId = req.user?.projectId;
-  return { userId, projectId };
+  const login = req.user?.login;
+  return { userId, projectId, login };
 }
 
 async function sendTurn(res, work) {
@@ -65,8 +66,8 @@ export function createDialogRoutes({ service }) {
   });
 
   router.get('/start', async (req, res) => {
-    const { userId, projectId } = identity(req);
-    await sendTurn(res, () => service.start({ userId, projectId, lang: langFrom(req) }));
+    const { userId, projectId, login } = identity(req);
+    await sendTurn(res, () => service.start({ userId, projectId, lang: langFrom(req), login }));
   });
 
   router.post('/answer', async (req, res) => {
@@ -75,13 +76,13 @@ export function createDialogRoutes({ service }) {
       res.status(400).json(BAD_BODY);
       return;
     }
-    const { userId, projectId } = identity(req);
-    await sendTurn(res, () => service.answer({ userId, projectId, body, lang: langFrom(req) }));
+    const { userId, projectId, login } = identity(req);
+    await sendTurn(res, () => service.answer({ userId, projectId, body, lang: langFrom(req), login }));
   });
 
   router.post('/restart', async (req, res) => {
-    const { userId, projectId } = identity(req);
-    await sendTurn(res, () => service.restart({ userId, projectId, lang: langFrom(req) }));
+    const { userId, projectId, login } = identity(req);
+    await sendTurn(res, () => service.restart({ userId, projectId, lang: langFrom(req), login }));
   });
 
   return router;

@@ -10,6 +10,7 @@ import {
   ANSWER_FORMS,
   IMPORTANCE,
   langErrorMap,
+  MAX_ANSWERS,
   PHASES,
 } from '../../model/dialogue.js';
 import { applyQuestionTranslations, questionTranslateItems } from '../../model/translate.js';
@@ -214,7 +215,7 @@ export function QuestionCard({
             ))}
           </div>
           <div>
-            <Button kind="secondary" onClick={onAddAnswer} disabled={card.answers.length >= 10}>
+            <Button kind="secondary" onClick={onAddAnswer} disabled={card.answers.length >= MAX_ANSWERS}>
               + Add answer
             </Button>
           </div>

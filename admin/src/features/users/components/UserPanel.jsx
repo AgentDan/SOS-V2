@@ -8,11 +8,14 @@ import { TextInput, controlClassName } from '../../../shared/ui/TextInput.jsx';
 import {
   creatableTypes,
   deleteBlock,
-  disableBlock,
   formatCreatedByLine,
-  isUserActive,
+  readUserStatus,
+  statusHint,
+  statusLabel,
+  statusSelectBlock,
   typeChangeBlock,
   typeLabel,
+  USER_STATUSES,
   userType,
 } from '../model.js';
 import { ClientProfile } from './ClientProfile.jsx';
@@ -153,17 +156,13 @@ const CLIENT_PANEL_TABS = [
   { id: 'profile', label: 'Client profile' },
 ];
 
-export function EditUserPanel({ actor, user, users, draft, errors, projects, onDraft, onGenerate, onSave, onClose, onToggle, onDelete, onNotice }) {
+export function EditUserPanel({ actor, user, users, draft, errors, projects, onDraft, onGenerate, onSave, onClose, onStatus, onDelete, onNotice }) {
   const type = draft.type || userType(user);
-  const active = isUserActive(user);
-  const disable = disableBlock(actor, user, users);
+  const status = readUserStatus(user);
+  const statusLock = statusSelectBlock(actor, user, users);
   const remove = deleteBlock(actor, user, users);
   const typeLock = typeChangeBlock(actor, user);
   const passwordLock = typeLock.blocked;
-  const disableBlocked = active && disable.blocked;
-  const enableBlocked = !active && typeLock.blocked;
-  const statusBlocked = disableBlocked || enableBlocked;
-  const statusReason = disableBlocked ? disable.reason : enableBlocked ? typeLock.reason : '';
   const allowed = creatableTypes(actor);
   const current = userType(user);
   const options = new Set(allowed);
@@ -238,20 +237,27 @@ export function EditUserPanel({ actor, user, users, draft, errors, projects, onD
                 {errors.projectId}
               </p>
             ) : null}
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="m-0 font-semibold">{active ? 'Active' : 'Disabled'}</p>
-                <p className="m-0 text-ui text-muted">{active ? 'Disable to block login and keep the record' : 'Enable to allow this person to log in again'}</p>
-                {statusBlocked ? (
-                  <p className="m-0 text-ui text-muted" id="disable-reason">
-                    {statusReason}
-                  </p>
-                ) : null}
-              </div>
-              <Button kind="secondary" disabled={statusBlocked} title={statusBlocked ? statusReason : undefined} onClick={onToggle}>
-                {active ? 'Disable' : 'Enable'}
-              </Button>
-            </div>
+            <Field
+              id="edit-status"
+              label="Status"
+              error={errors?.status}
+              hint={statusLock.blocked ? statusLock.reason : statusHint(user)}
+            >
+              <select
+                id="edit-status"
+                name="status"
+                value={status}
+                disabled={statusLock.blocked}
+                className={controlClassName()}
+                onChange={(event) => onStatus(event.target.value)}
+              >
+                {USER_STATUSES.map((item) => (
+                  <option key={item} value={item}>
+                    {statusLabel(item)}
+                  </option>
+                ))}
+              </select>
+            </Field>
           </section>
           <section className="mt-4 flex flex-col gap-3">
             <h3 className="m-0 text-sm font-semibold">Password</h3>

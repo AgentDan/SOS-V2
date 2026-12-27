@@ -1,4 +1,6 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
+
+const QUESTION_JSON_LIMIT = '1mb';
 
 function sendError(res, status, error, field) {
   const body = { error };
@@ -24,6 +26,20 @@ function sendKnown(res, err) {
     return true;
   }
   return false;
+}
+
+function readQuestionBody(req, res, next) {
+  express.json({ limit: QUESTION_JSON_LIMIT })(req, res, (err) => {
+    if (!err) {
+      next();
+      return;
+    }
+    if (err.type === 'entity.too.large' || err.status === 413) {
+      sendError(res, 413, 'Request body is too large');
+      return;
+    }
+    next(err);
+  });
 }
 
 export function createDialogueRoutes({ projects, dialogue, requirePermission }) {
@@ -67,7 +83,7 @@ export function createDialogueRoutes({ projects, dialogue, requirePermission }) 
     }
   });
 
-  projectDialogue.put('/questions/:questionId', async (req, res, next) => {
+  projectDialogue.put('/questions/:questionId', readQuestionBody, async (req, res, next) => {
     try {
       const updated = await dialogue.save({
         projectId: req.params.projectId,

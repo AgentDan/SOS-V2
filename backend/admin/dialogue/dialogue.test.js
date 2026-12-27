@@ -619,7 +619,7 @@ describe('dialogue', () => {
       body: card({
         text: 'Start',
         phase: 'situation',
-        answers: Array.from({ length: 11 }, (_, index) => ({
+        answers: Array.from({ length: 201 }, (_, index) => ({
           id: `a${index + 1}`,
           label: `Answer ${index + 1}`,
           synonyms: '',
@@ -712,20 +712,45 @@ describe('dialogue', () => {
     assert.equal(missingProject.data.error, 'Project not found');
   });
 
-  it('stops at 100 questions and removes questions with the project', async () => {
+  it('stops at 1000 questions and removes questions with the project', async () => {
     const projectId = await makeProject('Dialogue limit');
-    for (let index = 1; index <= 100; index += 1) {
-      const created = await addQuestion(projectId, {
-        id: `Q-${String(index).padStart(2, '0')}`,
-        text: `Question ${index}`,
+    const now = new Date().toISOString();
+    const seeded = Array.from({ length: 999 }, (_, index) => {
+      const number = index + 1;
+      const text = `Question ${number}`;
+      return {
+        projectId,
+        id: `Q-${String(number).padStart(3, '0')}`,
+        position: number,
+        createdAt: now,
+        updatedAt: now,
+        text: { ru: text, en: text, sr: text },
+        hint: { ru: '', en: '', sr: '' },
+        why: { ru: '', en: '', sr: '' },
         phase: 'situation',
-      });
-      assert.equal(created.response.status, 201, `create ${index}`);
-    }
+        importance: 'medium',
+        answerForm: 'buttons',
+        freeText: false,
+        helpButton: false,
+        answers: [],
+        rejectNext: 'END',
+      };
+    });
+    const directSeed = new MongoClient(TEST_MONGO_URI, { serverSelectionTimeoutMS: 5000 });
+    await directSeed.connect();
+    await directSeed.db(server.dbName).collection('dialogue_questions').insertMany(seeded);
+    await directSeed.close();
+
+    const thousandth = await addQuestion(projectId, {
+      id: 'Q-1000',
+      text: 'Question 1000',
+      phase: 'situation',
+    });
+    assert.equal(thousandth.response.status, 201);
     const overflow = await addQuestion(projectId, { id: 'Q-LAST', text: 'Too many', phase: 'needs' });
     assert.equal(overflow.response.status, 400);
     assert.equal(overflow.data.field, 'id');
-    assert.equal(overflow.data.error, 'A project can have up to 100 questions');
+    assert.equal(overflow.data.error, 'A project can have up to 1000 questions');
 
     const removed = await request(server.base, `/api/admin/projects/${projectId}`, {
       method: 'DELETE',
@@ -795,5 +820,90 @@ describe('dialogue', () => {
     const listed = await request(server.base, dialoguePath(projectId), { cookie: devCookie });
     assert.deepEqual(listed.data.questions[0].text, { ru: 'Старый текст', en: '', sr: '' });
     assert.deepEqual(listed.data.questions[0].hint, { ru: 'Подсказка', en: '', sr: '' });
+  });
+
+  it('saves a question with 200 answers at the maximum text lengths', async () => {
+    const projectId = await makeProject('Dialogue 200 answers');
+    await addQuestion(projectId, { id: 'Q-01', text: 'Start', phase: 'situation' });
+    const label = 'L'.repeat(60);
+    const synonyms = 'S'.repeat(200);
+    const answers = Array.from({ length: 200 }, (_, index) => ({
+      id: `a${index + 1}`,
+      label: { ru: label, en: label, sr: label },
+      synonyms: { ru: synonyms, en: synonyms, sr: synonyms },
+      does: 'need',
+      next: 'END',
+    }));
+    const body = card({
+      text: 'Start',
+      phase: 'situation',
+      answers,
+    });
+    assert.equal(JSON.stringify(body).length > 10 * 1024, true);
+
+    const saved = await request(server.base, dialoguePath(projectId, 'Q-01'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body,
+    });
+    assert.equal(saved.response.status, 200);
+    assert.equal(saved.data.question.answers.length, 200);
+    assert.equal(saved.data.question.answers[0].label.ru, label);
+    assert.equal(saved.data.question.answers[199].synonyms.sr, synonyms);
+  });
+
+  it('rejects 201 answers with field answers', async () => {
+    const projectId = await makeProject('Dialogue 201 answers');
+    await addQuestion(projectId, { id: 'Q-01', text: 'Start', phase: 'situation' });
+    const tooMany = await request(server.base, dialoguePath(projectId, 'Q-01'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: 'Start',
+        phase: 'situation',
+        answers: Array.from({ length: 201 }, (_, index) => ({
+          id: `a${index + 1}`,
+          label: `Answer ${index + 1}`,
+          synonyms: '',
+          does: 'need',
+          next: 'END',
+        })),
+      }),
+    });
+    assert.equal(tooMany.response.status, 400);
+    assert.equal(tooMany.data.field, 'answers');
+    assert.equal(tooMany.data.error, 'A question can have up to 200 answers');
+  });
+
+  it('still rejects another route whose body is larger than 10kb', async () => {
+    const huge = await request(server.base, '/api/admin/projects', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Huge body', extra: 'x'.repeat(12 * 1024) },
+    });
+    assert.equal(huge.response.status, 413);
+    assert.equal(huge.data.error, 'Request body is too large');
+  });
+
+  it('returns 401 for a large question save without login', async () => {
+    const projectId = await makeProject('Dialogue unauth put');
+    await addQuestion(projectId, { id: 'Q-01', text: 'Start', phase: 'situation' });
+    const body = card({
+      text: 'Start',
+      phase: 'situation',
+      answers: Array.from({ length: 40 }, (_, index) => ({
+        id: `a${index + 1}`,
+        label: 'L'.repeat(60),
+        synonyms: 'S'.repeat(200),
+        does: 'need',
+        next: 'END',
+      })),
+    });
+    assert.equal(JSON.stringify(body).length > 10 * 1024, true);
+    const large = await request(server.base, dialoguePath(projectId, 'Q-01'), {
+      method: 'PUT',
+      body,
+    });
+    assert.equal(large.response.status, 401);
   });
 });

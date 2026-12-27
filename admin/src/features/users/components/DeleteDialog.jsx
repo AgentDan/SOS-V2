@@ -9,7 +9,7 @@ export function DeleteUserDialog({ user, typed, error, onTyped, onConfirm, onClo
   return (
     <Dialog title={`Delete user ${user.login}?`} onClose={onClose}>
       <p className="mt-2 text-sm text-muted">The account is removed, all sessions end at once, and this cannot be undone.</p>
-      <p className="mt-2 rounded-lg bg-amber-soft px-2.5 py-2 text-sm text-amber-ink">Not sure? Use Disable instead</p>
+      <p className="mt-2 rounded-lg bg-amber-soft px-2.5 py-2 text-sm text-amber-ink">Not sure? Disable or archive the account instead</p>
       <Field id="delete-confirm" label={`Type ${user.login} to confirm`} error={error} className="mt-3">
         <TextInput id="delete-confirm" type="text" autoComplete="off" value={typed} onChange={(event) => onTyped(event.target.value)} />
       </Field>

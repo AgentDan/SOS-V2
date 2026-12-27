@@ -171,6 +171,28 @@ describe('auth api', () => {
     assert.equal(denied.data.error, 'Неверный логин или пароль');
   });
 
+  it('does not allow an archived user to log in', async () => {
+    const auth = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
+    const created = await request(server.base, '/api/admin/users', {
+      method: 'POST',
+      cookie: auth.cookie,
+      body: { login: 'archived-user', password: 'password1', role: 'client' },
+    });
+    assert.equal(created.response.status, 201);
+
+    const patched = await request(server.base, `/api/admin/users/${created.data.user.id}`, {
+      method: 'PATCH',
+      cookie: auth.cookie,
+      body: { status: 'archived' },
+    });
+    assert.equal(patched.response.status, 200);
+    assert.equal(patched.data.user.status, 'archived');
+
+    const denied = await login(server.base, 'archived-user', 'password1', 'client');
+    assert.equal(denied.response.status, 401);
+    assert.equal(denied.data.error, 'Неверный логин или пароль');
+  });
+
   it('closes protected routes without login and keeps health open', async () => {
     const me = await request(server.base, '/api/auth/me');
     assert.equal(me.response.status, 401);

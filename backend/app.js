@@ -69,17 +69,19 @@ export async function createApp(options = {}) {
   const environmentCards = createEnvironmentStore(db.collection('environments'));
   const productCards = createProductsStore(db.collection('products'));
   const typeCards = createTypesStore(db.collection('types'));
-  const journalCards = createJournalStore(db.collection('journal'));
+  const journalCards = createJournalStore(db.collection('journal_conversations'));
   const dialogueCards = createDialogueStore(db.collection('dialogue_questions'));
   const clientProfiles = createProfilesStore(db.collection('client_profiles'));
   const dialogQuestions = createQuestionsReader(db.collection('dialogue_questions'));
   const turnTraces = createTurnsStore(db.collection('turn_traces'));
   const findProduct = (projectId, productId) => productCards.get(projectId, productId);
+  const journal = createJournalService({ journal: journalCards, now: options.now });
   const dialog = createDialogService({
     profiles: clientProfiles,
     questions: dialogQuestions,
     findProduct,
     turns: turnTraces,
+    journal,
   });
   await migrateProductTypes({
     products: productCards,
@@ -132,7 +134,6 @@ export async function createApp(options = {}) {
     findProductsByType: (projectId, typeId) => productCards.listByType(projectId, typeId),
     countProductsByType: (projectId, typeId) => productCards.countByType(projectId, typeId),
   });
-  const journal = createJournalService({ journal: journalCards });
   const dialogue = createDialogueService({ questions: dialogueCards, findProduct });
   const openai = Object.prototype.hasOwnProperty.call(options, 'openai')
     ? options.openai
@@ -183,8 +184,10 @@ export async function createApp(options = {}) {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
   const jsonParser = express.json({ limit: authConfig.jsonLimit });
+  const dialogueQuestionPut = /^\/api\/admin\/projects\/[^/]+\/dialogue\/questions\/[^/]+\/?$/;
   app.use((req, res, next) => {
     if (req.method === 'POST' && req.path === '/api/admin/projects/import') return next();
+    if (req.method === 'PUT' && dialogueQuestionPut.test(req.path)) return next();
     return jsonParser(req, res, next);
   });
 
@@ -275,7 +278,7 @@ export async function createApp(options = {}) {
 
   app.use((err, _req, res, _next) => {
     if (err?.type === 'entity.too.large') {
-      res.status(413).json({ error: 'Слишком большой запрос' });
+      res.status(413).json({ error: 'Request body is too large' });
       return;
     }
     if (err?.type === 'entity.parse.failed' || err instanceof SyntaxError) {
