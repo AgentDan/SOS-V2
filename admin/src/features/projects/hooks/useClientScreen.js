@@ -12,7 +12,7 @@ import {
   turnFromPayload,
 } from '../model/clientScreen.js';
 
-export function useClientScreen({ projectId, open, onTurn }) {
+export function useClientScreen({ projectId, open, onTurn, initialUserId = '' }) {
   const [clients, setClients] = useState([]);
   const [clientsReady, setClientsReady] = useState(false);
   const [userId, setUserId] = useState('');
@@ -72,7 +72,11 @@ export function useClientScreen({ projectId, open, onTurn }) {
         if (cancelled) return;
         const next = Array.isArray(data?.clients) ? data.clients : [];
         setClients(next);
-        setUserId((current) => (current && next.some((item) => item.id === current) ? current : (next[0]?.id || '')));
+        setUserId((current) => {
+          if (initialUserId && next.some((item) => item.id === initialUserId)) return initialUserId;
+          if (current && next.some((item) => item.id === current)) return current;
+          return next[0]?.id || '';
+        });
         setClientsReady(true);
       })
       .catch((err) => {
@@ -85,7 +89,7 @@ export function useClientScreen({ projectId, open, onTurn }) {
     return () => {
       cancelled = true;
     };
-  }, [open, projectId]);
+  }, [initialUserId, open, projectId]);
 
   useEffect(() => {
     if (!open) {
@@ -95,6 +99,13 @@ export function useClientScreen({ projectId, open, onTurn }) {
       setDone(false);
       setError('');
       setText('');
+      return undefined;
+    }
+    if (initialUserId) setUserId(initialUserId);
+  }, [initialUserId, open]);
+
+  useEffect(() => {
+    if (!open) {
       return undefined;
     }
     if (!clientsReady || !userId) return undefined;

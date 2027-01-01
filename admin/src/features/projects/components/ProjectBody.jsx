@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
 import { Card } from '../../../shared/ui/Card.jsx';
 import { FrameBody } from '../../../shared/ui/FrameBody.jsx';
@@ -13,6 +13,7 @@ import { DialoguePanel } from './dialogue/DialoguePanel.jsx';
 import { JournalPanel } from './JournalPanel.jsx';
 import { PultPanel } from './PultPanel.jsx';
 import { getUser } from '../../../shared/lib/session.js';
+import { useChrome } from '../../../shared/chrome.js';
 
 export function ProjectBody({
   loading,
@@ -50,6 +51,13 @@ export function ProjectBody({
   const [catalogEpoch, setCatalogEpoch] = useState(0);
   const showPult = getUser()?.role === 'dev';
   const tab = mainTab === 'pult' && !showPult ? 'catalog' : mainTab;
+  const { setHidePageTitle } = useChrome();
+  const compact = tab === 'pult';
+
+  useEffect(() => {
+    setHidePageTitle(compact);
+    return () => setHidePageTitle(false);
+  }, [compact, setHidePageTitle]);
   if (loading) {
     return (
       <p className="text-sm text-muted" role="status">
@@ -118,6 +126,7 @@ export function ProjectBody({
           onExport={onExport}
           onRename={onRename}
           onDelete={onDelete}
+          compact={compact}
         />
       </div>
       <FrameBody>

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getTurn, listTurns } from '../api/turns.api.js';
 import { getPultDialogue, getPultUserDialog, listPultUsers } from '../api/pult.api.js';
 import { mergeTurnPages } from '../model/turns.js';
-import { mergeNewTurns, nextSelectedTurnId } from '../model/pult.js';
+import { mergeNewTurns, nextSelectedTurnId, visibleTurns } from '../model/pult.js';
 
 const POLL_MS = 3000;
 
-export function usePult(projectId) {
+export function usePult(projectId, { showOpenTurns = false } = {}) {
   const [turns, setTurns] = useState([]);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -26,16 +26,18 @@ export function usePult(projectId) {
   const loadedMoreRef = useRef(false);
   const listBusyRef = useRef(false);
   const watchingNewestRef = useRef(true);
+  const showOpenTurnsRef = useRef(showOpenTurns);
 
   turnsRef.current = turns;
   selectedIdRef.current = selectedId;
   hasMoreRef.current = hasMore;
+  showOpenTurnsRef.current = showOpenTurns;
 
   const applyList = useCallback((nextTurns, nextHasMore, { watchingNewest } = {}) => {
     setTurns(nextTurns);
     setHasMore(nextHasMore);
     setSelectedId((current) => nextSelectedTurnId({
-      turns: nextTurns,
+      turns: visibleTurns(nextTurns, showOpenTurnsRef.current),
       selectedId: current,
       watchingNewest: watchingNewest ?? watchingNewestRef.current,
     }));
@@ -84,7 +86,7 @@ export function usePult(projectId) {
     try {
       const data = await listTurns(projectId, { limit: 50 });
       const merged = mergeNewTurns(turnsRef.current, data);
-      const newestId = turnsRef.current[0]?.id || null;
+      const newestId = visibleTurns(turnsRef.current, showOpenTurnsRef.current)[0]?.id || null;
       const selectedIsNewest = !selectedIdRef.current || selectedIdRef.current === newestId;
       const watchingNewest = watchingNewestRef.current || selectedIsNewest;
       watchingNewestRef.current = watchingNewest;
@@ -101,6 +103,14 @@ export function usePult(projectId) {
   useEffect(() => {
     loadInitial();
   }, [loadInitial]);
+
+  useEffect(() => {
+    setSelectedId((current) => nextSelectedTurnId({
+      turns: visibleTurns(turnsRef.current, showOpenTurns),
+      selectedId: current,
+      watchingNewest: watchingNewestRef.current,
+    }));
+  }, [showOpenTurns]);
 
   useEffect(() => {
     if (!projectId) return undefined;
@@ -191,7 +201,7 @@ export function usePult(projectId) {
     clientDialog,
     clientError,
     select: (id) => {
-      watchingNewestRef.current = turnsRef.current[0]?.id === id;
+      watchingNewestRef.current = visibleTurns(turnsRef.current, showOpenTurnsRef.current)[0]?.id === id;
       setSelectedId(id);
     },
     followNewest: async () => {

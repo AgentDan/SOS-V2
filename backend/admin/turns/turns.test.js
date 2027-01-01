@@ -175,6 +175,8 @@ describe('admin turns', () => {
     assert.equal(listed.data.hasMore, false);
     assert.equal(Object.hasOwn(listed.data.turns[0], 'steps'), false);
     assert.equal(listed.data.turns[0].stepCount, 1);
+    assert.equal(listed.data.turns[2].summary.questionId, null);
+    assert.equal(listed.data.turns[2].summary.understood, null);
 
     const page = await request(server.base, turnsPath(projectId, '?limit=2'), { cookie: devCookie });
     assert.equal(page.response.status, 200);
@@ -198,6 +200,96 @@ describe('admin turns', () => {
     const stolen = await request(server.base, `${turnsPath(projectId)}/${foreign.id}`, { cookie: devCookie });
     assert.equal(stolen.response.status, 404);
     assert.equal(stolen.data.error, 'Turn not found');
+  });
+
+  it('adds a short summary from the stored steps and leaves a record without steps unchanged', async () => {
+    const projectId = await makeProject('Turn summary');
+    await store.add({
+      projectId,
+      userId: 'client-1',
+      turn: 2,
+      lang: 'ru',
+      packetType: 'answer',
+      at: '2026-12-20T11:00:00.000Z',
+      ms: 12,
+      failed: false,
+      steps: [
+        {
+          id: 'CL-1',
+          block: 'Entry',
+          file: 'backend/dialog/service.js',
+          ms: 1,
+          input: { type: 'answer', payload: { questionId: 'Q-01', value: 'self' } },
+          output: { type: 'answer', payload: { questionId: 'Q-01', value: 'self' } },
+        },
+        {
+          id: 'DM-1',
+          block: 'Receive · Understand',
+          file: 'backend/understanding/receive.js',
+          ms: 1,
+          input: { type: 'answer', payload: { questionId: 'Q-01', value: 'self' } },
+          output: { type: 'answer', payload: { questionId: 'Q-01', value: 'self' }, answerId: 'self' },
+        },
+      ],
+    });
+    await store.add({
+      projectId,
+      userId: 'client-1',
+      turn: 3,
+      lang: 'ru',
+      packetType: 'text',
+      at: '2026-12-20T12:00:00.000Z',
+      ms: 8,
+      failed: false,
+      steps: [
+        {
+          id: 'CL-1',
+          block: 'Entry',
+          file: 'backend/dialog/service.js',
+          ms: 1,
+          input: { type: 'text', payload: { text: 'абракадабра' } },
+          output: { type: 'text', payload: { text: 'абракадабра' } },
+        },
+        {
+          id: 'AI-1',
+          block: 'AI layer 1 (code)',
+          file: 'backend/understanding/synonyms.js',
+          ms: 1,
+          input: { type: 'text', payload: { text: 'абракадабра' } },
+          output: { type: 'text', payload: { text: 'абракадабра' }, matches: [] },
+        },
+      ],
+    });
+    await mongo.db(server.dbName).collection('turn_traces').insertOne({
+      id: 'old-turn',
+      projectId,
+      userId: 'client-1',
+      turn: 1,
+      lang: 'ru',
+      packetType: 'open',
+      at: '2026-12-20T10:00:00.000Z',
+      ms: 4,
+      failed: false,
+      stepCount: 0,
+    });
+
+    const listed = await request(server.base, turnsPath(projectId), { cookie: devCookie });
+    assert.equal(listed.response.status, 200);
+    assert.equal(Object.hasOwn(listed.data.turns[0], 'steps'), false);
+    assert.deepEqual(listed.data.turns[0].summary, {
+      questionId: null,
+      answerId: null,
+      text: 'абракадабра',
+      understood: false,
+    });
+    assert.deepEqual(listed.data.turns[1].summary, {
+      questionId: 'Q-01',
+      answerId: 'self',
+      text: null,
+      understood: true,
+    });
+    assert.equal(Object.hasOwn(listed.data.turns[2], 'summary'), false);
+    assert.equal(Object.hasOwn(listed.data.turns[2], 'steps'), false);
   });
 
   it('returns the full turn, 404 for a missing turn, 403 for admin and client, and 401 for a visitor', async () => {

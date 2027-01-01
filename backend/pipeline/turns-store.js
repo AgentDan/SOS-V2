@@ -1,8 +1,64 @@
 import { randomUUID } from 'node:crypto';
 
+function isCutField(value) {
+  return Boolean(value) && typeof value === 'object' && value._cut === true;
+}
+
+function asObject(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || isCutField(value)) return null;
+  return value;
+}
+
+function stepById(steps, id) {
+  return steps.find((step) => step?.id === id) || null;
+}
+
+export function turnSummary(doc) {
+  const steps = Array.isArray(doc?.steps) ? doc.steps : [];
+  if (!steps.length) return null;
+
+  const entry = stepById(steps, 'CL-1') || steps[0];
+  const input = asObject(entry?.input);
+  const payload = asObject(input?.payload) || {};
+  const packetType = doc?.packetType || input?.type || '';
+
+  let questionId = typeof payload.questionId === 'string' && payload.questionId ? payload.questionId : null;
+  let answerId = typeof payload.value === 'string' && payload.value ? payload.value : null;
+  const text = typeof payload.text === 'string' ? payload.text : null;
+
+  const dm1 = stepById(steps, 'DM-1');
+  const dm1Out = asObject(dm1?.output);
+  if (!answerId && typeof dm1Out?.answerId === 'string' && dm1Out.answerId) {
+    answerId = dm1Out.answerId;
+  }
+
+  const remembered = asObject(asObject(stepById(steps, 'DM-2')?.output)?.remembered);
+  if (!questionId && typeof remembered?.questionId === 'string' && remembered.questionId) {
+    questionId = remembered.questionId;
+  }
+  if (!answerId && typeof remembered?.answerId === 'string' && remembered.answerId) {
+    answerId = remembered.answerId;
+  }
+
+  const matches = asObject(stepById(steps, 'AI-1')?.output)?.matches;
+  if (!answerId && Array.isArray(matches) && matches.length === 1 && typeof matches[0] === 'string') {
+    answerId = matches[0];
+  }
+
+  let understood = null;
+  if (packetType === 'text') {
+    understood = Boolean(dm1 && !dm1.error && typeof dm1Out?.answerId === 'string' && dm1Out.answerId);
+  } else if (packetType === 'answer') {
+    if (dm1Out?.answerId || answerId) understood = true;
+    else if (dm1) understood = false;
+  }
+
+  return { questionId, answerId, text, understood };
+}
+
 function toListItem(doc) {
   if (!doc) return null;
-  return {
+  const item = {
     id: doc.id,
     at: doc.at,
     userId: doc.userId,
@@ -13,6 +69,9 @@ function toListItem(doc) {
     failed: doc.failed === true,
     stepCount: Number.isInteger(doc.stepCount) ? doc.stepCount : (Array.isArray(doc.steps) ? doc.steps.length : 0),
   };
+  const summary = turnSummary(doc);
+  if (summary) item.summary = summary;
+  return item;
 }
 
 function toRecord(doc) {

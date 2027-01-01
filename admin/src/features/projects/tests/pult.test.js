@@ -5,11 +5,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ProjectTabs } from '../components/ProjectTabs.jsx';
 import {
   clientActionText,
+  dialogStatusLabel,
   highlightForTurn,
   mergeNewTurns,
   nextSelectedTurnId,
+  pultPick,
   systemReplyText,
+  turnAnswerText,
+  turnQuestionText,
+  visibleTurns,
 } from '../model/pult.js';
+import { stepPhrase } from '../model/pultPhrases.js';
 import { PULT_BLOCKS } from '../model/pultBlocks.js';
 
 const questions = [
@@ -112,6 +118,114 @@ describe('pult model', () => {
       ],
     };
     assert.equal(systemReplyText(turn, questions), 'Для кого?\nДля кого?');
+  });
+
+  it('reads questionnaire texts in Russian, then English', () => {
+    assert.equal(pultPick({ ru: 'Для себя', en: 'For myself', sr: 'Za sebe' }), 'Для себя');
+    assert.equal(pultPick({ ru: '', en: 'For myself', sr: 'Za sebe' }), 'For myself');
+    assert.equal(pultPick({ ru: '', en: '', sr: 'Za sebe' }), '');
+  });
+
+  it('hides open turns unless they are shown, and keeps a summary row from ids', () => {
+    const turns = [
+      { id: 'c', packetType: 'text', summary: { questionId: 'Q-01', answerId: null, text: 'играю', understood: false } },
+      { id: 'b', packetType: 'open', summary: { questionId: null, answerId: null, text: null, understood: null } },
+      { id: 'a', packetType: 'answer', summary: { questionId: 'Q-01', answerId: 'self', text: null, understood: true } },
+    ];
+    assert.deepEqual(visibleTurns(turns, false).map((item) => item.id), ['c', 'a']);
+    assert.deepEqual(visibleTurns(turns, true).map((item) => item.id), ['c', 'b', 'a']);
+    assert.equal(turnQuestionText(turns[2], questions), 'Для кого?');
+    assert.equal(turnAnswerText(turns[2], questions), 'Для себя');
+    assert.equal(turnAnswerText(turns[0], questions), '«играю»');
+    assert.equal(dialogStatusLabel('in-progress'), 'Идёт');
+  });
+
+  it('builds block phrases from In and Out, and falls back to the block name', () => {
+    const turn = {
+      packetType: 'answer',
+      steps: [
+        {
+          id: 'CL-1',
+          block: 'Entry',
+          input: { type: 'answer', payload: { questionId: 'Q-01', value: 'self' } },
+        },
+      ],
+    };
+    assert.equal(
+      stepPhrase(turn.steps[0], { questions, turn }).text,
+      'Клиент нажал кнопку «Для себя»',
+    );
+    assert.equal(
+      stepPhrase({
+        id: 'AI-1',
+        block: 'AI layer 1 (code)',
+        output: { matches: [] },
+      }, { questions, turn }).text,
+      'совпадения нет',
+    );
+    assert.equal(
+      stepPhrase({
+        id: 'DM-1',
+        block: 'Receive · Understand',
+        output: { answerId: 'self' },
+      }, { questions, turn }).text,
+      'Ответ понят: «Для себя»',
+    );
+    assert.equal(
+      stepPhrase({
+        id: 'DM-2',
+        block: 'Remember',
+        output: { remembered: { questionId: 'Q-01', answerId: 'self' } },
+      }, { questions, turn }).text,
+      'Записан ответ клиента',
+    );
+    assert.equal(
+      stepPhrase({
+        id: 'SC-1',
+        block: 'Scene',
+        output: { scene: { items: [] } },
+      }, { questions, turn }).text,
+      'На сцене пусто',
+    );
+    assert.equal(
+      stepPhrase({
+        id: 'DM-5',
+        block: 'Next step',
+        output: { done: true, currentQuestionId: null },
+      }, { questions, turn }).text,
+      'Вопросы закончились',
+    );
+    assert.equal(
+      stepPhrase({
+        id: 'DM-6',
+        block: 'Response',
+        output: { question: { id: 'Q-01' }, done: false },
+      }, { questions, turn }).text,
+      'Клиенту отправлен вопрос',
+    );
+    assert.equal(
+      stepPhrase({
+        id: 'CL-1',
+        block: 'Entry',
+        input: { type: 'open', payload: {} },
+      }, { questions, turn }).text,
+      'Клиент открыл чат',
+    );
+    assert.equal(
+      stepPhrase({
+        id: 'NP-1',
+        block: 'Needs Picture',
+        output: {},
+      }, { questions, turn }).text,
+      'Needs Picture',
+    );
+    const failed = stepPhrase({
+      id: 'DM-1',
+      block: 'Receive · Understand',
+      error: 'step failed',
+    }, { questions, turn });
+    assert.equal(failed.failed, true);
+    assert.equal(failed.text, 'step failed');
   });
 
   it('keeps fourteen blocks with the catalog codes', () => {

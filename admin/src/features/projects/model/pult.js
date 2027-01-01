@@ -1,6 +1,14 @@
-import { pick } from '../../../shared/lang.js';
+import { asTexts } from '../../../shared/lang.js';
 import { isPultBlockCode } from './pultBlocks.js';
 import { isCutField, shortClientId } from './turns.js';
+
+export function pultPick(value) {
+  if (typeof value === 'string') return value.trim();
+  const map = asTexts(value);
+  if (map.ru.trim()) return map.ru;
+  if (map.en.trim()) return map.en;
+  return '';
+}
 
 export function turnSteps(turn) {
   return Array.isArray(turn?.steps) ? turn.steps : [];
@@ -36,6 +44,26 @@ export function mergeNewTurns(loaded, newestPage) {
   return turns;
 }
 
+export function isOpenTurn(turn) {
+  return turn?.packetType === 'open';
+}
+
+export function visibleTurns(turns, showOpenTurns) {
+  const list = Array.isArray(turns) ? turns : [];
+  if (showOpenTurns) return list;
+  return list.filter((turn) => !isOpenTurn(turn));
+}
+
+export function hasTurnSummary(summary) {
+  if (!summary || typeof summary !== 'object') return false;
+  return Boolean(
+    summary.questionId
+    || summary.answerId
+    || (typeof summary.text === 'string' && summary.text)
+    || summary.understood === false,
+  );
+}
+
 export function nextSelectedTurnId({ turns, selectedId, watchingNewest }) {
   const list = Array.isArray(turns) ? turns : [];
   if (!list.length) return null;
@@ -53,24 +81,24 @@ export function neighborTurnId(turns, selectedId, direction) {
   return list[next].id;
 }
 
-function questionById(questions, id) {
+export function questionById(questions, id) {
   if (!id) return null;
   return (questions || []).find((item) => item.id === id) || null;
 }
 
-function questionLabel(questions, id, lang) {
+function questionLabel(questions, id) {
   if (!id) return '';
   const question = questionById(questions, id);
   if (!question) return id;
-  return pick(question.text, lang) || id;
+  return pultPick(question.text) || id;
 }
 
-function answerLabel(questions, questionId, answerId, lang) {
+function answerLabel(questions, questionId, answerId) {
   if (!answerId) return '';
   const question = questionById(questions, questionId);
   const answer = (question?.answers || []).find((item) => item.id === answerId);
   if (!answer) return answerId;
-  return pick(answer.label, lang) || answerId;
+  return pultPick(answer.label) || answerId;
 }
 
 function entryPacket(turn) {
@@ -81,8 +109,68 @@ function entryPacket(turn) {
   return input;
 }
 
+function rememberedAnswer(turn) {
+  const output = turnSteps(turn).find((step) => step.id === 'DM-2')?.output;
+  if (!output || typeof output !== 'object' || isCutField(output)) return null;
+  const remembered = output.remembered;
+  if (!remembered || typeof remembered !== 'object' || isCutField(remembered)) return null;
+  return remembered;
+}
+
+export function turnQuestionId(turn) {
+  const summary = turn?.summary;
+  if (typeof summary?.questionId === 'string' && summary.questionId) return summary.questionId;
+  const packet = entryPacket(turn);
+  if (typeof packet?.payload?.questionId === 'string' && packet.payload.questionId) {
+    return packet.payload.questionId;
+  }
+  const remembered = rememberedAnswer(turn);
+  if (typeof remembered?.questionId === 'string' && remembered.questionId) return remembered.questionId;
+  return '';
+}
+
+export function turnQuestionText(turn, questions) {
+  const questionId = turnQuestionId(turn);
+  if (questionId) return questionLabel(questions, questionId);
+  return '';
+}
+
+export function turnAnswerText(turn, questions) {
+  const summary = turn?.summary;
+  const packet = entryPacket(turn);
+  const type = turn?.packetType || packet?.type || '';
+  if (type === 'text') {
+    const text = typeof summary?.text === 'string' ? summary.text : packet?.payload?.text;
+    return typeof text === 'string' && text ? `«${text}»` : '';
+  }
+  if (type === 'answer') {
+    const questionId = turnQuestionId(turn);
+    const answerId = summary?.answerId || packet?.payload?.value || rememberedAnswer(turn)?.answerId;
+    const chosen = answerLabel(questions, questionId, answerId);
+    return chosen || '';
+  }
+  return '';
+}
+
+export function turnUnderstood(turn) {
+  if (turn?.summary && Object.hasOwn(turn.summary, 'understood')) return turn.summary.understood;
+  if (turn?.packetType === 'text') {
+    const dm1 = turnSteps(turn).find((step) => step.id === 'DM-1');
+    const output = dm1?.output;
+    return Boolean(
+      dm1
+      && !dm1.error
+      && output
+      && typeof output === 'object'
+      && !isCutField(output)
+      && typeof output.answerId === 'string'
+      && output.answerId,
+    );
+  }
+  return null;
+}
+
 export function clientActionText(turn, questions) {
-  const lang = turn?.lang || 'ru';
   const packet = entryPacket(turn);
   const type = turn?.packetType || packet?.type || '';
   if (type === 'text') {
@@ -92,8 +180,8 @@ export function clientActionText(turn, questions) {
   if (type === 'answer') {
     const questionId = packet?.payload?.questionId;
     const answerId = packet?.payload?.value;
-    const questionText = questionLabel(questions, questionId, lang);
-    const chosen = answerLabel(questions, questionId, answerId, lang);
+    const questionText = questionLabel(questions, questionId);
+    const chosen = answerLabel(questions, questionId, answerId);
     if (questionText && chosen) return `${questionText}: ${chosen}`;
     return chosen || questionText;
   }
@@ -112,18 +200,37 @@ function lastClientOutput(turn) {
   return null;
 }
 
-export function systemReplyText(turn, questions) {
+export function clientSaw(turn, questions) {
   const output = lastClientOutput(turn);
-  if (!output) return '';
-  const lang = turn?.lang || 'ru';
-  const parts = [];
-  if (typeof output.reply === 'string' && output.reply) parts.push(output.reply);
-  const questionId = output.question?.id;
-  if (questionId) {
-    parts.push(questionLabel(questions, questionId, lang));
-  } else if (typeof output.question?.text === 'string' && output.question.text) {
-    parts.push(output.question.text);
+  const questionId = output?.question?.id || '';
+  const question = questionId ? questionById(questions, questionId) : null;
+  const hint = question ? pultPick(question.hint) : '';
+  const questionText = questionId
+    ? (questionLabel(questions, questionId) || (typeof output?.question?.text === 'string' ? output.question.text : ''))
+    : (typeof output?.question?.text === 'string' ? output.question.text : '');
+  let reply = '';
+  if (hint) reply = hint;
+  else if (typeof output?.reply === 'string') reply = output.reply;
+  if (!output && turnUnderstood(turn) === false) {
+    const currentId = turnQuestionId(turn);
+    return {
+      reply: '',
+      question: currentId ? questionLabel(questions, currentId) : '',
+      done: false,
+    };
   }
+  return {
+    reply,
+    question: questionText,
+    done: output?.done === true,
+  };
+}
+
+export function systemReplyText(turn, questions) {
+  const seen = clientSaw(turn, questions);
+  const parts = [];
+  if (seen.reply) parts.push(seen.reply);
+  if (seen.question) parts.push(seen.question);
   return parts.join('\n');
 }
 
@@ -134,16 +241,25 @@ export function clientLogin(userId, users) {
 }
 
 export function dialogStatusLabel(status) {
-  if (status === 'not-started') return 'Not started';
-  if (status === 'in-progress') return 'In progress';
-  if (status === 'done') return 'Done';
-  if (status === 'no-project') return 'No project';
+  if (status === 'not-started') return 'Не начат';
+  if (status === 'in-progress') return 'Идёт';
+  if (status === 'done') return 'Завершён';
+  if (status === 'no-project') return 'Нет проекта';
   return status || '';
 }
 
-export function dialogQuestionLabel(text, id) {
+export function dialogQuestionLabel(text, id, questions) {
+  const fromCatalog = questionById(questions, id);
+  if (fromCatalog) return pultPick(fromCatalog.text) || id || '';
   if (typeof text === 'string' && text.trim()) return text;
   return id || '';
+}
+
+export function dialogAnswerLabel(questions, questionId, answerId, fallback) {
+  const label = answerLabel(questions, questionId, answerId);
+  if (label && label !== answerId) return label;
+  if (typeof fallback === 'string' && fallback.trim()) return fallback;
+  return label || '';
 }
 
 export function blockStepInTurn(turn, code) {
