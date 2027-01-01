@@ -442,6 +442,103 @@ describe('admin users api', () => {
     });
     assert.equal(deleted.response.status, 200);
   });
+
+  it('stores the test flag, defaults to false, and resets it when the role leaves Client', async () => {
+    const created = await createUser(server.base, devCookie, {
+      login: 'plain-flag-client',
+      password: 'password1',
+      type: 'client',
+    });
+    assert.equal(created.response.status, 201);
+    assert.equal(created.data.user.test, false);
+
+    const marked = await createUser(server.base, devCookie, {
+      login: 'test-flag-client',
+      password: 'password1',
+      type: 'client',
+      test: true,
+    });
+    assert.equal(marked.response.status, 201);
+    assert.equal(marked.data.user.test, true);
+
+    const listed = await request(server.base, '/api/admin/users', { cookie: devCookie });
+    const fromList = listed.data.users.find((user) => user.id === marked.data.user.id);
+    assert.equal(fromList.test, true);
+
+    const cleared = await request(server.base, `/api/admin/users/${marked.data.user.id}`, {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { test: false },
+    });
+    assert.equal(cleared.response.status, 200);
+    assert.equal(cleared.data.user.test, false);
+
+    const again = await request(server.base, `/api/admin/users/${marked.data.user.id}`, {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { test: true },
+    });
+    assert.equal(again.response.status, 200);
+    assert.equal(again.data.user.test, true);
+
+    const demoted = await request(server.base, `/api/admin/users/${marked.data.user.id}`, {
+      method: 'PATCH',
+      cookie: devCookie,
+      body: { type: 'admin' },
+    });
+    assert.equal(demoted.response.status, 200);
+    assert.equal(demoted.data.user.test, false);
+    assert.equal(demoted.data.user.type, 'admin');
+  });
+
+  it('treats an old user without the test field as false', async () => {
+    const created = await createUser(server.base, devCookie, {
+      login: 'legacy-client',
+      password: 'password1',
+      type: 'client',
+    });
+    assert.equal(created.response.status, 201);
+    const mongo = new MongoClient(TEST_MONGO_URI, { serverSelectionTimeoutMS: 5000 });
+    await mongo.connect();
+    await mongo.db(server.dbName).collection('users').updateOne(
+      { id: created.data.user.id },
+      { $unset: { test: '' } },
+    );
+    await mongo.close();
+
+    const listed = await request(server.base, '/api/admin/users', { cookie: devCookie });
+    const legacy = listed.data.users.find((user) => user.id === created.data.user.id);
+    assert.equal(legacy.test, false);
+  });
+
+  it('lets only Dev change the test flag', async () => {
+    const created = await createUser(server.base, adminCookie, {
+      login: 'admin-sees-test',
+      password: 'password1',
+      type: 'client',
+    });
+    assert.equal(created.response.status, 201);
+    assert.equal(created.data.user.test, false);
+
+    const adminCreate = await createUser(server.base, adminCookie, {
+      login: 'admin-sets-test',
+      password: 'password1',
+      type: 'client',
+      test: true,
+    });
+    assert.equal(adminCreate.response.status, 403);
+
+    const adminPatch = await request(server.base, `/api/admin/users/${created.data.user.id}`, {
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { test: true },
+    });
+    assert.equal(adminPatch.response.status, 403);
+
+    const still = await request(server.base, '/api/admin/users', { cookie: adminCookie });
+    const seen = still.data.users.find((user) => user.id === created.data.user.id);
+    assert.equal(seen.test, false);
+  });
 });
 
 describe('admin users client dialog', () => {

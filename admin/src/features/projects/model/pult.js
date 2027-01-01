@@ -129,8 +129,8 @@ export function systemReplyText(turn, questions) {
 
 export function clientLogin(userId, users) {
   const user = (users || []).find((item) => item.id === userId);
-  if (user?.login) return { login: user.login, deleted: false };
-  return { login: shortClientId(userId), deleted: true };
+  if (user?.login) return { login: user.login, deleted: false, test: user.test === true };
+  return { login: shortClientId(userId), deleted: true, test: false };
 }
 
 export function dialogStatusLabel(status) {

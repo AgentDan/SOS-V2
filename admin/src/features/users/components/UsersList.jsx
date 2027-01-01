@@ -16,6 +16,7 @@ import {
   typeCounts,
   typeLabel,
   userType,
+  isTestClient,
 } from '../model.js';
 
 const statusTone = {
@@ -128,6 +129,7 @@ export function UsersList({ users, query, filter, statusFilter, selectedId, acto
                         >
                           {user.login}
                           {isSelf(actor, user) ? <span className="font-normal text-muted"> (you)</span> : null}
+                          {isTestClient(user) ? <span className="ml-2 font-normal text-muted">test</span> : null}
                         </button>
                       </Td>
                       <Td>

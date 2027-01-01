@@ -10,6 +10,7 @@ import { createJournalRoutes } from './journal/index.js';
 import { createDialogueRoutes } from './dialogue/index.js';
 import { createAiRoutes } from './ai/index.js';
 import { createTranslateRoutes } from './translate/index.js';
+import { createTestClientsRoutes } from './test-clients/index.js';
 
 export function createAdminRoutes(deps) {
   const router = Router();
@@ -21,6 +22,7 @@ export function createAdminRoutes(deps) {
   router.use(createTypesRoutes(deps));
   router.use(createJournalRoutes(deps));
   router.use(createDialogueRoutes(deps));
+  router.use(createTestClientsRoutes(deps));
   router.use(createUsersRoutes(deps));
   router.use(createAiRoutes(deps));
   router.use(createTranslateRoutes(deps));

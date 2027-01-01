@@ -21,6 +21,14 @@ export function userType(user) {
   return normalizeType(user?.type || user?.role);
 }
 
+export function isTestClient(user) {
+  return userType(user) === 'client' && user?.test === true;
+}
+
+export function canEditTestFlag(actor) {
+  return actor?.role === 'dev';
+}
+
 export function readUserStatus(user) {
   if (!user) return 'disabled';
   const status = typeof user.status === 'string' ? user.status.trim().toLowerCase() : '';

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
 import { Table, Td, Th } from '../../../shared/ui/Table.jsx';
+import { ClientScreenWindow } from './ClientScreenWindow.jsx';
 import { usePult } from '../hooks/usePult.js';
 import {
   blockStepInTurn,
@@ -19,6 +20,26 @@ import {
   formatTurnTime,
   isCutField,
 } from '../model/turns.js';
+
+function PhoneIcon() {
+  return (
+    <svg className="size-4" viewBox="0 0 16 16" aria-hidden="true">
+      <path
+        d="M5.2 2.5h5.6c.6 0 1 .4 1 1v9c0 .6-.4 1-1 1H5.2c-.6 0-1-.4-1-1v-9c0-.6.4-1 1-1Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <path
+        d="M7 12.2h2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 
 function RefreshIcon() {
   return (
@@ -102,8 +123,7 @@ function LinksTable({ title, rows }) {
         <thead>
           <tr>
             <Th>Link</Th>
-            <Th>From</Th>
-            <Th>To</Th>
+            <Th>Route</Th>
             <Th>Что идёт</Th>
           </tr>
         </thead>
@@ -111,13 +131,12 @@ function LinksTable({ title, rows }) {
           {rows.length ? rows.map((link) => (
             <tr key={link.id}>
               <Td>{link.id}</Td>
-              <Td>{link.from}</Td>
-              <Td>{link.to}</Td>
+              <Td>{`${link.from} → ${link.to}`}</Td>
               <Td>{link.what}</Td>
             </tr>
           )) : (
             <tr>
-              <Td colSpan={4} className="text-ui text-muted">—</Td>
+              <Td colSpan={3} className="text-ui text-muted">—</Td>
             </tr>
           )}
         </tbody>
@@ -159,13 +178,8 @@ function BlockPage({ block, turn, onOpenTab }) {
       <LinksTable title="Links out" rows={links.outgoing} />
 
       <h3 className="mt-4 mb-2 font-display text-base font-semibold">Settings</h3>
-      <p className="m-0 text-ui text-ink">
-        где настраивается
-        {': '}
-        {block.settings}
-      </p>
       {block.settingsLinks.length ? (
-        <p className="mt-2 flex flex-wrap gap-2">
+        <p className="m-0 flex flex-wrap gap-2">
           {block.settingsLinks.map((link) => (
             <button
               key={`${link.kind}-${link.tab || link.hash}`}
@@ -177,7 +191,9 @@ function BlockPage({ block, turn, onOpenTab }) {
             </button>
           ))}
         </p>
-      ) : null}
+      ) : (
+        <p className="m-0 text-ui text-ink">—</p>
+      )}
     </div>
   );
 }
@@ -202,7 +218,10 @@ function ClientColumn({ turn, users, dialog, error }) {
   return (
     <div className="min-w-0">
       <p className="m-0 text-ui text-muted">Это текущее состояние клиента, а не состояние на момент хода.</p>
-      <p className="mt-2 m-0 font-semibold text-ink">{info.login}</p>
+      <p className="mt-2 m-0 font-semibold text-ink">
+        {info.login}
+        {info.test ? <span className="ml-2 font-normal text-muted">test</span> : null}
+      </p>
       {error ? <p className="mt-2 text-ui text-danger" role="alert">{error}</p> : null}
       {dialog ? (
         <>
@@ -236,6 +255,7 @@ export function PultPanel({ projectId, onOpenTab }) {
   const pult = usePult(projectId);
   const [openBlock, setOpenBlock] = useState(null);
   const [openSteps, setOpenSteps] = useState(() => new Set());
+  const [clientScreenOpen, setClientScreenOpen] = useState(false);
   const selectedReady = pult.selected?.id === pult.selectedId ? pult.selected : null;
   const highlight = useMemo(() => highlightForTurn(selectedReady), [selectedReady]);
   const selectedTurn = selectedReady || pult.turns.find((item) => item.id === pult.selectedId) || null;
@@ -247,6 +267,11 @@ export function PultPanel({ projectId, onOpenTab }) {
 
   useEffect(() => {
     function onKey(event) {
+      if (event.key === 'Escape' && clientScreenOpen) {
+        event.preventDefault();
+        setClientScreenOpen(false);
+        return;
+      }
       if (event.key === 'Escape' && openBlock) {
         event.preventDefault();
         setOpenBlock(null);
@@ -261,7 +286,7 @@ export function PultPanel({ projectId, onOpenTab }) {
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [openBlock, pult]);
+  }, [clientScreenOpen, openBlock, pult]);
 
   if (pult.loading) {
     return <p className="mt-4 text-sm text-muted" role="status">Loading…</p>;
@@ -306,6 +331,16 @@ export function PultPanel({ projectId, onOpenTab }) {
         <Button
           kind="secondary"
           className="ml-auto px-2"
+          title="Client screen"
+          aria-label="Client screen"
+          aria-pressed={clientScreenOpen}
+          onClick={() => setClientScreenOpen((value) => !value)}
+        >
+          <PhoneIcon />
+        </Button>
+        <Button
+          kind="secondary"
+          className="px-2"
           title="Refresh"
           aria-label="Refresh"
           onClick={() => pult.reload()}
@@ -340,6 +375,7 @@ export function PultPanel({ projectId, onOpenTab }) {
                           </span>
                           <span className="text-cap text-muted">
                             {info.login}
+                            {info.test ? ' · test' : ''}
                             {' · '}
                             {turn.packetType}
                           </span>
@@ -413,6 +449,12 @@ export function PultPanel({ projectId, onOpenTab }) {
       ) : (
         <p className="text-ui text-muted">No turns yet</p>
       )}
+      <ClientScreenWindow
+        projectId={projectId}
+        open={clientScreenOpen}
+        onClose={() => setClientScreenOpen(false)}
+        onTurn={() => pult.followNewest()}
+      />
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { UsersList } from '../components/UsersList.jsx';
 import { BlockedUserDialog, DeleteUserDialog } from '../components/DeleteDialog.jsx';
 import { EditUserPanel, EmptyUserPanel, NewUserPanel } from '../components/UserPanel.jsx';
 
-const emptyDraft = { login: '', password: '', type: 'client', projectId: '', savedPassword: '' };
+const emptyDraft = { login: '', password: '', type: 'client', projectId: '', savedPassword: '', test: false };
 
 function fieldFromError(err) {
   return err?.data?.field || '';
@@ -83,6 +83,7 @@ export function UsersPage() {
       type: userType(user),
       projectId: user.projectId || '',
       savedPassword: '',
+      test: user.test === true,
     });
     setNotice('');
   }
@@ -109,6 +110,7 @@ export function UsersPage() {
         password: draft.password,
         type: draft.type,
         projectId: draft.type === 'client' ? draft.projectId || null : null,
+        test: draft.type === 'client' ? draft.test === true : false,
       });
       setCreated({ login: draft.login.trim(), password: draft.password });
       setNotice('User created');
@@ -128,6 +130,9 @@ export function UsersPage() {
       const body = {};
       if (type !== userType(selectedUser)) body.type = type;
       if ((selectedUser.projectId || '') !== projectId || type !== 'client') body.projectId = projectId || null;
+      if (actor.role === 'dev' && type === 'client' && (selectedUser.test === true) !== (draft.test === true)) {
+        body.test = draft.test === true;
+      }
       if (Object.keys(body).length) await usersApi.update(selectedUser.id, body);
       else if (!password) await usersApi.update(selectedUser.id, { type });
       if (password) {

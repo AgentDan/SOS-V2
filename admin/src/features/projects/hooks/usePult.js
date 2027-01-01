@@ -85,7 +85,8 @@ export function usePult(projectId) {
       const data = await listTurns(projectId, { limit: 50 });
       const merged = mergeNewTurns(turnsRef.current, data);
       const newestId = turnsRef.current[0]?.id || null;
-      const watchingNewest = !selectedIdRef.current || selectedIdRef.current === newestId;
+      const selectedIsNewest = !selectedIdRef.current || selectedIdRef.current === newestId;
+      const watchingNewest = watchingNewestRef.current || selectedIsNewest;
       watchingNewestRef.current = watchingNewest;
       const nextHasMore = loadedMoreRef.current ? hasMoreRef.current : data?.hasMore === true;
       applyList(merged, nextHasMore, { watchingNewest });
@@ -192,6 +193,13 @@ export function usePult(projectId) {
     select: (id) => {
       watchingNewestRef.current = turnsRef.current[0]?.id === id;
       setSelectedId(id);
+    },
+    followNewest: async () => {
+      watchingNewestRef.current = true;
+      while (listBusyRef.current) {
+        await new Promise((resolve) => setTimeout(resolve, 40));
+      }
+      await pollTurns();
     },
     reload: async () => {
       if (listBusyRef.current) return;

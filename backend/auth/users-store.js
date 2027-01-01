@@ -19,6 +19,11 @@ export function isUserActive(user) {
   return readUserStatus(user) === 'active';
 }
 
+export function readUserTest(user) {
+  const role = user?.role || user?.type || null;
+  return role === 'client' && user?.test === true;
+}
+
 function statusFlags(status) {
   const next = USER_STATUSES.includes(status) ? status : 'active';
   return {
@@ -42,6 +47,7 @@ export function publicUser(user) {
     createdBy: user.createdBy || null,
     lastLoginAt: user.lastLoginAt || null,
     projectId: user.projectId || null,
+    test: readUserTest(user),
   };
 }
 
@@ -60,6 +66,7 @@ function toUser(doc) {
     createdBy: doc.createdBy || null,
     lastLoginAt: doc.lastLoginAt || null,
     projectId: doc.projectId || null,
+    test: readUserTest(doc),
   };
 }
 
@@ -111,6 +118,7 @@ export function createUsersStore(collection) {
       createdBy = null,
       lastLoginAt = null,
       projectId = null,
+      test = false,
     }) {
       await ready();
       const flags = statusFlags(
@@ -136,6 +144,7 @@ export function createUsersStore(collection) {
         createdBy: createdBy || null,
         lastLoginAt: lastLoginAt || null,
         projectId: projectId || null,
+        test: role === 'client' && test === true,
       };
       try {
         await collection.insertOne({ ...user, loginKey: normalizeLogin(login) });
@@ -173,6 +182,9 @@ export function createUsersStore(collection) {
       if (patch.lastLoginAt !== undefined) next.lastLoginAt = patch.lastLoginAt;
       if (patch.createdBy !== undefined) next.createdBy = patch.createdBy;
       if (patch.projectId !== undefined) next.projectId = patch.projectId || null;
+      if (next.role !== 'client') next.test = false;
+      else if (patch.test !== undefined) next.test = patch.test === true;
+      else next.test = current.test === true;
       try {
         await collection.updateOne(
           { id },
@@ -188,6 +200,7 @@ export function createUsersStore(collection) {
               createdBy: next.createdBy,
               lastLoginAt: next.lastLoginAt,
               projectId: next.projectId || null,
+              test: next.test === true,
               loginKey: normalizeLogin(next.login),
             },
           },

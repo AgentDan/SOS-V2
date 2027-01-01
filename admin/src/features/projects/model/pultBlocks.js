@@ -13,7 +13,7 @@ export const PULT_BLOCKS = [
     description: 'Это словарик. Если фраза клиента есть в списке готовых слов, дорогой ИИ не нужен.',
     inCode: true,
     settings: 'вкладка Dialogue (синонимы ответов)',
-    settingsLinks: [{ kind: 'tab', tab: 'dialogue', label: 'Dialogue' }],
+    settingsLinks: [{ kind: 'tab', tab: 'dialogue', label: 'вкладка Dialogue (синонимы ответов)' }],
   },
   {
     code: 'AI-2',
@@ -21,7 +21,7 @@ export const PULT_BLOCKS = [
     description: 'Это переводчик. Он переводит свободную фразу в один понятный системе вариант и говорит, насколько уверен.',
     inCode: false,
     settings: 'раздел AI',
-    settingsLinks: [{ kind: 'section', hash: '#/ai', label: 'AI' }],
+    settingsLinks: [{ kind: 'section', hash: '#/ai', label: 'раздел AI' }],
   },
   {
     code: 'AI-3',
@@ -29,7 +29,7 @@ export const PULT_BLOCKS = [
     description: 'Это контролёр с тремя дверями: уверен — пропустить, сомневаюсь — переспросить, не понял — показать кнопки.',
     inCode: false,
     settings: 'раздел AI (пороги)',
-    settingsLinks: [{ kind: 'section', hash: '#/ai', label: 'AI' }],
+    settingsLinks: [{ kind: 'section', hash: '#/ai', label: 'раздел AI (пороги)' }],
   },
   {
     code: 'DM-1',
@@ -45,7 +45,7 @@ export const PULT_BLOCKS = [
     description: 'Это блокнот продавца: ответ клиента записывается как потребность, например «стол не уже 140 см».',
     inCode: true,
     settings: 'вкладка Dialogue',
-    settingsLinks: [{ kind: 'tab', tab: 'dialogue', label: 'Dialogue' }],
+    settingsLinks: [{ kind: 'tab', tab: 'dialogue', label: 'вкладка Dialogue' }],
   },
   {
     code: 'NP-1',
@@ -53,7 +53,7 @@ export const PULT_BLOCKS = [
     description: 'Это подборщик на складе: после каждой записи заново смотрит, какие товары подходят.',
     inCode: false,
     settings: 'вкладка Catalog',
-    settingsLinks: [{ kind: 'tab', tab: 'catalog', label: 'Catalog' }],
+    settingsLinks: [{ kind: 'tab', tab: 'catalog', label: 'вкладка Catalog' }],
   },
   {
     code: 'DM-3',
@@ -69,7 +69,7 @@ export const PULT_BLOCKS = [
     description: 'Это бригадир: говорит, что именно сделать — поставить, убрать, заменить или передвинуть.',
     inCode: false,
     settings: 'вкладка Dialogue',
-    settingsLinks: [{ kind: 'tab', tab: 'dialogue', label: 'Dialogue' }],
+    settingsLinks: [{ kind: 'tab', tab: 'dialogue', label: 'вкладка Dialogue' }],
   },
   {
     code: 'ST-2',
@@ -78,8 +78,8 @@ export const PULT_BLOCKS = [
     inCode: false,
     settings: 'вкладки Catalog и Placement',
     settingsLinks: [
-      { kind: 'tab', tab: 'catalog', label: 'Catalog' },
-      { kind: 'tab', tab: 'placement', label: 'Placement' },
+      { kind: 'tab', tab: 'catalog', label: 'вкладка Catalog' },
+      { kind: 'tab', tab: 'placement', label: 'вкладка Placement' },
     ],
   },
   {
@@ -88,7 +88,7 @@ export const PULT_BLOCKS = [
     description: 'Это дипломат: объясняет, почему не получилось, и предлагает выход.',
     inCode: false,
     settings: 'вкладка Dialogue',
-    settingsLinks: [{ kind: 'tab', tab: 'dialogue', label: 'Dialogue' }],
+    settingsLinks: [{ kind: 'tab', tab: 'dialogue', label: 'вкладка Dialogue' }],
   },
   {
     code: 'SC-1',
@@ -97,8 +97,8 @@ export const PULT_BLOCKS = [
     inCode: true,
     settings: 'вкладки Catalog и Placement',
     settingsLinks: [
-      { kind: 'tab', tab: 'catalog', label: 'Catalog' },
-      { kind: 'tab', tab: 'placement', label: 'Placement' },
+      { kind: 'tab', tab: 'catalog', label: 'вкладка Catalog' },
+      { kind: 'tab', tab: 'placement', label: 'вкладка Placement' },
     ],
   },
   {
@@ -107,7 +107,7 @@ export const PULT_BLOCKS = [
     description: 'Это очередь вопросов: выбирает ровно один следующий.',
     inCode: true,
     settings: 'вкладка Dialogue',
-    settingsLinks: [{ kind: 'tab', tab: 'dialogue', label: 'Dialogue' }],
+    settingsLinks: [{ kind: 'tab', tab: 'dialogue', label: 'вкладка Dialogue' }],
   },
   {
     code: 'DM-6',
@@ -115,7 +115,7 @@ export const PULT_BLOCKS = [
     description: 'Это голос системы: превращает решение в слова на экране клиента.',
     inCode: true,
     settings: 'вкладка Dialogue',
-    settingsLinks: [{ kind: 'tab', tab: 'dialogue', label: 'Dialogue' }],
+    settingsLinks: [{ kind: 'tab', tab: 'dialogue', label: 'вкладка Dialogue' }],
   },
 ];
 

@@ -233,6 +233,7 @@ export async function createApp(options = {}) {
       requirePermission,
       profiles: clientProfiles,
       questions: dialogQuestions,
+      dialog,
     }),
   );
 

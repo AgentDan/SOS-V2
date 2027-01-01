@@ -17,6 +17,18 @@ function readType(body) {
   return raw.trim().toLowerCase();
 }
 
+function readTestFlag(body) {
+  if (!Object.prototype.hasOwnProperty.call(body, 'test')) return { present: false };
+  if (typeof body.test !== 'boolean') {
+    return { present: true, error: 'Test client must be true or false', field: 'test' };
+  }
+  return { present: true, value: body.test };
+}
+
+function actorMaySetTest(req) {
+  return req.user?.role === 'dev';
+}
+
 function validateLoginValue(login) {
   if (typeof login !== 'string' || !login.trim()) {
     return 'Login is required';
@@ -256,6 +268,20 @@ export function createUsersRoutes({ users, projects, sessions, authConfig, requi
         return;
       }
 
+      const testFlag = readTestFlag(body);
+      if (testFlag.error) {
+        sendError(res, 400, testFlag.error, testFlag.field);
+        return;
+      }
+      if (testFlag.present && testFlag.value === true && !actorMaySetTest(req)) {
+        sendError(res, 403, 'Недостаточно прав');
+        return;
+      }
+      if (testFlag.present && testFlag.value === true && type !== 'client') {
+        sendError(res, 400, 'Only a Client can be a test client', 'test');
+        return;
+      }
+
       const existing = await users.findByLogin(login);
       if (existing) {
         sendError(res, 409, 'This login is already taken', 'login');
@@ -273,6 +299,7 @@ export function createUsersRoutes({ users, projects, sessions, authConfig, requi
           disabled: false,
           createdBy: req.user.login,
           projectId: projectChoice.value,
+          test: type === 'client' && testFlag.present && testFlag.value === true,
         });
         res.status(201).json({ user: publicUser(created) });
       } catch (err) {
@@ -306,9 +333,20 @@ export function createUsersRoutes({ users, projects, sessions, authConfig, requi
       }
       const hasStatus = statusPatch.value !== undefined;
       const hasProject = Object.prototype.hasOwnProperty.call(body, 'projectId');
+      const testFlag = readTestFlag(body);
+      if (testFlag.error) {
+        sendError(res, 400, testFlag.error, testFlag.field);
+        return;
+      }
+      const hasTest = testFlag.present;
 
-      if (!hasType && !hasStatus && !hasProject) {
+      if (!hasType && !hasStatus && !hasProject && !hasTest) {
         sendError(res, 400, 'Nothing to change');
+        return;
+      }
+
+      if (hasTest && !actorMaySetTest(req)) {
+        sendError(res, 403, 'Недостаточно прав');
         return;
       }
 
@@ -367,6 +405,12 @@ export function createUsersRoutes({ users, projects, sessions, authConfig, requi
           }
         }
         patch.status = nextStatus;
+      }
+
+      if (nextType !== 'client') {
+        patch.test = false;
+      } else if (hasTest) {
+        patch.test = testFlag.value;
       }
 
       const updated = await users.update(target.id, patch);

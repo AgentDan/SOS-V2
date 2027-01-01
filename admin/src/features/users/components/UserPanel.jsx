@@ -17,6 +17,7 @@ import {
   typeLabel,
   USER_STATUSES,
   userType,
+  canEditTestFlag,
 } from '../model.js';
 import { ClientProfile } from './ClientProfile.jsx';
 
@@ -134,6 +135,17 @@ export function NewUserPanel({ actor, draft, errors, created, projects, onDraft,
           </p>
         ) : null}
         <ProjectField id="new-project" projects={projects} value={draft.projectId} type={type} disabled={false} onChange={(projectId) => onDraft({ projectId })} />
+        {type === 'client' ? (
+          <label className="flex items-center gap-2 text-ui text-ink">
+            <input
+              type="checkbox"
+              checked={draft.test === true}
+              disabled={!canEditTestFlag(actor)}
+              onChange={(event) => onDraft({ test: event.target.checked })}
+            />
+            Test client
+          </label>
+        ) : null}
         {errors?.projectId ? (
           <p className="m-0 text-ui text-danger" id="projectId-error">
             {errors.projectId}
@@ -232,6 +244,17 @@ export function EditUserPanel({ actor, user, users, draft, errors, projects, onD
               disabled={typeLock.blocked}
               onChange={(projectId) => onDraft({ projectId })}
             />
+            {type === 'client' ? (
+              <label className="flex items-center gap-2 text-ui text-ink">
+                <input
+                  type="checkbox"
+                  checked={draft.test === true}
+                  disabled={!canEditTestFlag(actor) || typeLock.blocked}
+                  onChange={(event) => onDraft({ test: event.target.checked })}
+                />
+                Test client
+              </label>
+            ) : null}
             {errors?.projectId ? (
               <p className="m-0 text-ui text-danger" id="projectId-error">
                 {errors.projectId}

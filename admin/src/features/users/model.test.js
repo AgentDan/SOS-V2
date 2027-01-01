@@ -10,6 +10,8 @@ import {
   filterUsers,
   formatDialogDate,
   generatePassword,
+  canEditTestFlag,
+  isTestClient,
   readUserStatus,
   statusChangeBlock,
   statusCounts,
@@ -95,6 +97,16 @@ describe('password generator', () => {
   it('creates a password of at least 12 characters', () => {
     const password = generatePassword();
     assert.ok(password.length >= 12);
+  });
+});
+
+describe('test client flag', () => {
+  it('marks only a Client with test true, and lets only Dev edit the flag', () => {
+    assert.equal(isTestClient({ type: 'client', test: true }), true);
+    assert.equal(isTestClient({ type: 'client' }), false);
+    assert.equal(isTestClient({ type: 'admin', test: true }), false);
+    assert.equal(canEditTestFlag({ role: 'dev' }), true);
+    assert.equal(canEditTestFlag({ role: 'admin' }), false);
   });
 });
 
