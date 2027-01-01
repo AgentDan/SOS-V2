@@ -11,7 +11,8 @@ import { ProjectHeader } from './ProjectHeader.jsx';
 import { ProjectTabs } from './ProjectTabs.jsx';
 import { DialoguePanel } from './dialogue/DialoguePanel.jsx';
 import { JournalPanel } from './JournalPanel.jsx';
-import { TurnsPanel } from './TurnsPanel.jsx';
+import { PultPanel } from './PultPanel.jsx';
+import { getUser } from '../../../shared/lib/session.js';
 
 export function ProjectBody({
   loading,
@@ -47,6 +48,8 @@ export function ProjectBody({
   onTypesCount,
 }) {
   const [catalogEpoch, setCatalogEpoch] = useState(0);
+  const showPult = getUser()?.role === 'dev';
+  const tab = mainTab === 'pult' && !showPult ? 'catalog' : mainTab;
   if (loading) {
     return (
       <p className="text-sm text-muted" role="status">
@@ -118,9 +121,9 @@ export function ProjectBody({
         />
       </div>
       <FrameBody>
-        <ProjectTabs mainTab={mainTab} onSelect={onMainTab} />
-        <Sheet attached tabsInside={mainTab === 'catalog'}>
-          {mainTab === 'catalog' ? (
+        <ProjectTabs mainTab={tab} onSelect={onMainTab} showPult={showPult} />
+        <Sheet attached tabsInside={tab === 'catalog'}>
+          {tab === 'catalog' ? (
             <>
               <CatalogTabs counts={project.counts} section={section} onSelect={onSection} />
               <div hidden={section !== 'products'}>
@@ -143,12 +146,12 @@ export function ProjectBody({
                 <EnvironmentPanel key={project.id} projectId={project.id} />
               ) : null}
             </>
-          ) : mainTab === 'dialogue' ? (
+          ) : tab === 'dialogue' ? (
             <DialoguePanel key={project.id} projectId={project.id} />
-          ) : mainTab === 'journal' ? (
+          ) : tab === 'journal' ? (
             <JournalPanel key={project.id} projectId={project.id} />
-          ) : mainTab === 'turns' ? (
-            <TurnsPanel key={project.id} projectId={project.id} />
+          ) : tab === 'pult' ? (
+            <PultPanel key={project.id} projectId={project.id} onOpenTab={onMainTab} />
           ) : (
             <p className="mt-4 text-muted">Not built yet</p>
           )}

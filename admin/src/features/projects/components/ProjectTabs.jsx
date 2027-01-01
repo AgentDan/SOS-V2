@@ -5,9 +5,10 @@ const TABS = [
   { id: 'dialogue', label: 'Dialogue' },
   { id: 'placement', label: 'Placement' },
   { id: 'journal', label: 'Journal' },
-  { id: 'turns', label: 'Turns' },
+  { id: 'pult', label: 'Pult' },
 ];
 
-export function ProjectTabs({ mainTab, onSelect }) {
-  return <FolderTabs label="Project" tabs={TABS} selected={mainTab} onSelect={onSelect} />;
+export function ProjectTabs({ mainTab, onSelect, showPult = false }) {
+  const tabs = showPult ? TABS : TABS.filter((tab) => tab.id !== 'pult');
+  return <FolderTabs label="Project" tabs={tabs} selected={mainTab} onSelect={onSelect} />;
 }

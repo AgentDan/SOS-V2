@@ -5,6 +5,7 @@ npm install
 npm run dev
 npm run build && npm start
 ```
+89.168.87.13
 
 All server files except `backend/server.js` are stubs for future blocks. Each stub exports a placeholder and contains no logic. `npm run dev` opens the 3D room at http://localhost:5173 (API on port 3000). The admin app runs separately and is available at http://localhost:5173/admin/. After `npm run build && npm start`, the room is served at http://localhost:3000, the admin app at http://localhost:3000/admin/, and `GET /api/health` returns `{"ok":true}`. Set `PORT` to change the API port. Without `PORT`, the server listens on 3000.
 

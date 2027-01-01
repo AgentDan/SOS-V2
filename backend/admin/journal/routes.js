@@ -75,7 +75,7 @@ async function requireProject(projects, req, res, next) {
   }
 }
 
-export function createJournalRoutes({ projects, journal, turns, requirePermission }) {
+export function createJournalRoutes({ projects, journal, turns, requirePermission, requireRole }) {
   const router = Router();
   const projectJournal = Router({ mergeParams: true });
   projectJournal.use(requirePermission('projects'));
@@ -118,6 +118,7 @@ export function createJournalRoutes({ projects, journal, turns, requirePermissio
 
   const projectTurns = Router({ mergeParams: true });
   projectTurns.use(requirePermission('projects'));
+  projectTurns.use(requireRole('dev'));
   projectTurns.use((req, res, next) => requireProject(projects, req, res, next));
 
   projectTurns.get('/', async (req, res, next) => {

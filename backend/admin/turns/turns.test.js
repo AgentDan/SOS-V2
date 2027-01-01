@@ -88,6 +88,7 @@ function turnsPath(projectId, query = '') {
 describe('admin turns', () => {
   let server;
   let devCookie;
+  let adminCookie;
   let clientCookie;
   let store;
   let mongo;
@@ -100,6 +101,15 @@ describe('admin turns', () => {
     const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
     assert.equal(dev.response.status, 200);
     devCookie = dev.cookie;
+    const admin = await request(server.base, '/api/admin/users', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { login: 'admin-turns', password: 'password1', type: 'admin' },
+    });
+    assert.equal(admin.response.status, 201);
+    const adminSignedIn = await login(server.base, 'admin-turns', 'password1', 'admin');
+    assert.equal(adminSignedIn.response.status, 200);
+    adminCookie = adminSignedIn.cookie;
     const client = await request(server.base, '/api/admin/users', {
       method: 'POST',
       cookie: devCookie,
@@ -159,6 +169,8 @@ describe('admin turns', () => {
 
     const listed = await request(server.base, turnsPath(projectId), { cookie: devCookie });
     assert.equal(listed.response.status, 200);
+    const adminListed = await request(server.base, turnsPath(projectId), { cookie: adminCookie });
+    assert.equal(adminListed.response.status, 403);
     assert.deepEqual(listed.data.turns.map((item) => item.packetType), ['text', 'answer', 'open']);
     assert.equal(listed.data.hasMore, false);
     assert.equal(Object.hasOwn(listed.data.turns[0], 'steps'), false);
@@ -188,7 +200,7 @@ describe('admin turns', () => {
     assert.equal(stolen.data.error, 'Turn not found');
   });
 
-  it('returns the full turn, 404 for a missing turn, 403 for a client, and 401 for a visitor', async () => {
+  it('returns the full turn, 404 for a missing turn, 403 for admin and client, and 401 for a visitor', async () => {
     const missingProject = await request(server.base, turnsPath(randomUUID()), { cookie: devCookie });
     assert.equal(missingProject.response.status, 404);
     assert.equal(missingProject.data.error, 'Project not found');
@@ -208,6 +220,11 @@ describe('admin turns', () => {
 
     const denied = await request(server.base, turnsPath(projectId), { cookie: clientCookie });
     assert.equal(denied.response.status, 403);
+
+    const adminDenied = await request(server.base, turnsPath(projectId), { cookie: adminCookie });
+    assert.equal(adminDenied.response.status, 403);
+    const adminDetailDenied = await request(server.base, `${turnsPath(projectId)}/${saved.id}`, { cookie: adminCookie });
+    assert.equal(adminDetailDenied.response.status, 403);
 
     const visitor = await request(server.base, turnsPath(projectId));
     assert.equal(visitor.response.status, 401);
