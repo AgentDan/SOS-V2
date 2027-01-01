@@ -1,2 +1,2 @@
-// Block 10 · staging validate (stub)
+// Block ST-2 · staging validate (stub)
 export function limit() { return { ok: true }; }

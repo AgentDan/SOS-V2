@@ -25,7 +25,6 @@ function toRecord(doc) {
     lang: doc.lang,
     packetType: doc.packetType,
     at: doc.at,
-    expireAt: doc.expireAt,
     ms: doc.ms,
     failed: doc.failed === true,
     steps: Array.isArray(doc.steps) ? doc.steps : [],
@@ -37,10 +36,14 @@ export function createTurnsStore(collection) {
 
   function ready() {
     if (!indexesReady) {
-      indexesReady = Promise.all([
-        collection.createIndex({ projectId: 1, at: -1 }),
-        collection.createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
-      ]);
+      indexesReady = (async () => {
+        await collection.createIndex({ projectId: 1, at: -1 });
+        try {
+          await collection.dropIndex('expireAt_1');
+        } catch (err) {
+          if (err?.code !== 26 && err?.code !== 27) throw err;
+        }
+      })();
     }
     return indexesReady;
   }
@@ -57,7 +60,6 @@ export function createTurnsStore(collection) {
         lang: record.lang,
         packetType: record.packetType,
         at: record.at || new Date().toISOString(),
-        expireAt: record.expireAt instanceof Date ? record.expireAt : new Date(record.expireAt || Date.now()),
         ms: record.ms,
         failed: record.failed === true,
         stepCount: steps.length,

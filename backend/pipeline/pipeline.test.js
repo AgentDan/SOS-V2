@@ -4,6 +4,7 @@ import { createPacket } from './packets.js';
 import { router } from './router.js';
 import { runTurn } from './run-turn.js';
 import { createTrace } from './trace.js';
+import { createTurnsStore } from './turns-store.js';
 
 function packet(type) {
   return createPacket({
@@ -26,9 +27,9 @@ function step(id, extra = {}) {
 
 describe('pipeline router', () => {
   it('returns the step order for text, answer and open', () => {
-    assert.deepEqual(router(packet('text')), ['1', '2A', '5', '6', '11', '12', '13']);
-    assert.deepEqual(router(packet('answer')), ['1', '5', '6', '11', '12', '13']);
-    assert.deepEqual(router(packet('open')), ['1', '11', '12', '13']);
+    assert.deepEqual(router(packet('text')), ['CL-1', 'AI-1', 'DM-1', 'DM-2', 'SC-1', 'DM-5', 'DM-6']);
+    assert.deepEqual(router(packet('answer')), ['CL-1', 'DM-1', 'DM-2', 'SC-1', 'DM-5', 'DM-6']);
+    assert.deepEqual(router(packet('open')), ['CL-1', 'SC-1', 'DM-5', 'DM-6']);
   });
 });
 
@@ -43,16 +44,16 @@ describe('runTurn', () => {
     });
     const result = await runTurn({
       steps: [
-        step('1'),
-        step('2A', { when: () => false }),
-        step('5'),
+        step('CL-1'),
+        step('AI-1', { when: () => false }),
+        step('DM-1'),
       ],
       packet: packet('answer'),
       ctx: {},
       trace,
     });
-    assert.deepEqual(result.seen, ['1', '5']);
-    assert.deepEqual(trace.toRecord().steps.map((item) => item.id), ['1', '5']);
+    assert.deepEqual(result.seen, ['CL-1', 'DM-1']);
+    assert.deepEqual(trace.toRecord().steps.map((item) => item.id), ['CL-1', 'DM-1']);
   });
 
   it('records a failed step and rethrows the same error', async () => {
@@ -67,10 +68,10 @@ describe('runTurn', () => {
     await assert.rejects(
       () => runTurn({
         steps: [
-          step('1'),
+          step('CL-1'),
           {
-            id: '2A',
-            block: '2 AI layer 1 (code)',
+            id: 'AI-1',
+            block: 'AI layer 1 (code)',
             file: 'backend/understanding/synonyms.js',
             run() {
               throw boom;
@@ -85,7 +86,7 @@ describe('runTurn', () => {
     );
     const record = trace.toRecord();
     assert.equal(record.failed, true);
-    assert.equal(record.steps[1].id, '2A');
+    assert.equal(record.steps[1].id, 'AI-1');
     assert.equal(record.steps[1].error, 'step failed');
   });
 });
@@ -102,8 +103,8 @@ describe('trace limits', () => {
     const long = 'x'.repeat(501);
     const huge = { blob: 'y'.repeat(8001) };
     trace.addStep({
-      id: '1',
-      block: '1 Entry',
+      id: 'CL-1',
+      block: 'Entry',
       file: 'backend/dialog/service.js',
       ms: 1,
       input: {
@@ -135,7 +136,7 @@ describe('trace limits', () => {
     for (let index = 0; index < 45; index += 1) {
       trace.addStep({
         id: String(index + 1),
-        block: '1 Entry',
+        block: 'Entry',
         file: 'backend/dialog/service.js',
         ms: 1,
         input: { index },
@@ -143,5 +144,74 @@ describe('trace limits', () => {
       });
     }
     assert.equal(trace.toRecord().steps.length, 40);
+  });
+});
+
+function mongoError(code, message) {
+  const err = new Error(message);
+  err.code = code;
+  return err;
+}
+
+function createFakeCollection({ dropIndexError } = {}) {
+  const createdIndexes = [];
+  const droppedIndexes = [];
+  const docs = [];
+  return {
+    createdIndexes,
+    droppedIndexes,
+    docs,
+    async createIndex(spec, options) {
+      createdIndexes.push({ spec, options });
+      return 'ok';
+    },
+    async dropIndex(name) {
+      droppedIndexes.push(name);
+      if (dropIndexError) throw dropIndexError;
+      return { ok: 1 };
+    },
+    async insertOne(doc) {
+      docs.push(doc);
+      return { insertedId: doc.id };
+    },
+  };
+}
+
+function sampleTurn() {
+  return {
+    projectId: 'p1',
+    userId: 'u1',
+    turn: 1,
+    lang: 'ru',
+    packetType: 'open',
+    at: '2026-12-20T10:00:00.000Z',
+    ms: 12,
+    failed: false,
+    steps: [{ id: 'CL-1', block: 'Entry', file: 'backend/dialog/service.js', ms: 1, input: {}, output: {} }],
+  };
+}
+
+describe('createTurnsStore', () => {
+  it('does not create a TTL index, drops expireAt_1, ignores missing index or collection, and does not swallow other drop errors', async () => {
+    const collection = createFakeCollection();
+    const store = createTurnsStore(collection);
+    const saved = await store.add(sampleTurn());
+    assert.equal(collection.createdIndexes.some((item) => item.spec?.expireAt === 1 || item.options?.expireAfterSeconds === 0), false);
+    assert.deepEqual(collection.droppedIndexes, ['expireAt_1']);
+    assert.equal(Object.hasOwn(collection.docs[0], 'expireAt'), false);
+    assert.equal(Object.hasOwn(saved, 'expireAt'), false);
+
+    for (const code of [26, 27]) {
+      const missing = createFakeCollection({ dropIndexError: mongoError(code, 'missing') });
+      const missingStore = createTurnsStore(missing);
+      const stored = await missingStore.add(sampleTurn());
+      assert.equal(typeof stored.id, 'string');
+      assert.equal(missing.docs.length, 1);
+    }
+
+    const failing = createFakeCollection({ dropIndexError: mongoError(13, 'unauthorized') });
+    const failingStore = createTurnsStore(failing);
+    await assert.rejects(() => failingStore.add(sampleTurn()), (err) => err.code === 13);
+    assert.equal(failing.docs.length, 0);
   });
 });

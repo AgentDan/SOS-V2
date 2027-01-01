@@ -2,7 +2,6 @@ const MAX_STRING = 500;
 const MAX_FIELD_JSON = 8000;
 const MAX_STEPS = 40;
 const HIDDEN_KEYS = new Set(['password', 'token', 'secret', 'apikey', 'authorization']);
-const TRACE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 function cutString(value) {
   if (typeof value !== 'string' || value.length <= MAX_STRING) return value;
@@ -87,7 +86,6 @@ export function createTrace({ projectId, userId, turn, lang, packetType }) {
         lang,
         packetType,
         at: at.toISOString(),
-        expireAt: new Date(at.getTime() + TRACE_TTL_MS),
         ms: Date.now() - started,
         failed,
         steps: steps.slice(),

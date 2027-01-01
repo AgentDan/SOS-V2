@@ -1,6 +1,6 @@
-const TEXT_STEPS = ['1', '2A', '5', '6', '11', '12', '13'];
-const ANSWER_STEPS = ['1', '5', '6', '11', '12', '13'];
-const OPEN_STEPS = ['1', '11', '12', '13'];
+const TEXT_STEPS = ['CL-1', 'AI-1', 'DM-1', 'DM-2', 'SC-1', 'DM-5', 'DM-6'];
+const ANSWER_STEPS = ['CL-1', 'DM-1', 'DM-2', 'SC-1', 'DM-5', 'DM-6'];
+const OPEN_STEPS = ['CL-1', 'SC-1', 'DM-5', 'DM-6'];
 
 export function router(packet) {
   if (packet?.type === 'text') return TEXT_STEPS.slice();

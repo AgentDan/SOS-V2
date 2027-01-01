@@ -134,13 +134,12 @@ describe('admin turns', () => {
       lang: 'ru',
       packetType,
       at,
-      expireAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
       ms: 12,
       failed: false,
       steps: [
         {
-          id: '1',
-          block: '1 Entry',
+          id: 'CL-1',
+          block: 'Entry',
           file: 'backend/dialog/service.js',
           ms: 1,
           input: { type: packetType },
@@ -201,7 +200,7 @@ describe('admin turns', () => {
     assert.equal(detail.response.status, 200);
     assert.equal(detail.data.id, saved.id);
     assert.equal(Array.isArray(detail.data.steps), true);
-    assert.equal(detail.data.steps[0].id, '1');
+    assert.equal(detail.data.steps[0].id, 'CL-1');
 
     const missing = await request(server.base, `${turnsPath(projectId)}/${randomUUID()}`, { cookie: devCookie });
     assert.equal(missing.response.status, 404);

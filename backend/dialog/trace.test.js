@@ -42,7 +42,7 @@ function createMemoryTurns() {
   return {
     rows,
     async add(record) {
-      const stored = { ...clone({ ...record, expireAt: undefined }), id: `t${rows.length + 1}` };
+      const stored = { ...clone(record), id: `t${rows.length + 1}` };
       rows.push(stored);
       return stored;
     },
@@ -85,7 +85,7 @@ function stepIds(record) {
 }
 
 describe('dialog turn traces', () => {
-  it('records steps 1, 5, 6, 11, 12, 13 for a button answer', async () => {
+  it('records steps CL-1, DM-1, DM-2, SC-1, DM-5, DM-6 for a button answer', async () => {
     const { service, turns } = setup();
     await service.start(ids);
     await service.answer({
@@ -93,10 +93,10 @@ describe('dialog turn traces', () => {
       body: { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'self' },
     });
     const answerTurn = turns.rows.find((row) => row.packetType === 'answer');
-    assert.deepEqual(stepIds(answerTurn), ['1', '5', '6', '11', '12', '13']);
+    assert.deepEqual(stepIds(answerTurn), ['CL-1', 'DM-1', 'DM-2', 'SC-1', 'DM-5', 'DM-6']);
   });
 
-  it('records steps 1, 2A, 5, 6, 11, 12, 13 for an exact phrase', async () => {
+  it('records steps CL-1, AI-1, DM-1, DM-2, SC-1, DM-5, DM-6 for an exact phrase', async () => {
     const { service, turns } = setup();
     await service.start(ids);
     await service.answer({
@@ -104,10 +104,10 @@ describe('dialog turn traces', () => {
       body: { type: 'text', text: 'Для себя' },
     });
     const textTurn = turns.rows.find((row) => row.packetType === 'text');
-    assert.deepEqual(stepIds(textTurn), ['1', '2A', '5', '6', '11', '12', '13']);
+    assert.deepEqual(stepIds(textTurn), ['CL-1', 'AI-1', 'DM-1', 'DM-2', 'SC-1', 'DM-5', 'DM-6']);
   });
 
-  it('records steps 1 and 2A when a phrase matches nothing and leaves the profile unchanged', async () => {
+  it('records steps CL-1 and AI-1 when a phrase matches nothing and leaves the profile unchanged', async () => {
     const { service, profiles, turns } = setup();
     await service.start(ids);
     const before = await profiles.get('u1', 'p1');
@@ -120,15 +120,15 @@ describe('dialog turn traces', () => {
     assert.deepEqual(after.answers, before.answers);
     assert.equal(after.currentQuestionId, before.currentQuestionId);
     const textTurn = turns.rows.find((row) => row.packetType === 'text');
-    assert.deepEqual(stepIds(textTurn), ['1', '2A']);
+    assert.deepEqual(stepIds(textTurn), ['CL-1', 'AI-1']);
   });
 
-  it('records steps 1, 11, 12, 13 when the chat opens', async () => {
+  it('records steps CL-1, SC-1, DM-5, DM-6 when the chat opens', async () => {
     const { service, turns } = setup();
     await service.start(ids);
     assert.equal(turns.rows.length, 1);
     assert.equal(turns.rows[0].packetType, 'open');
-    assert.deepEqual(stepIds(turns.rows[0]), ['1', '11', '12', '13']);
+    assert.deepEqual(stepIds(turns.rows[0]), ['CL-1', 'SC-1', 'DM-5', 'DM-6']);
   });
 
   it('still completes the client turn when saving the trace fails', async () => {
