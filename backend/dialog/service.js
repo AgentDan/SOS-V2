@@ -1,5 +1,5 @@
 import { readLang } from '../i18n/texts.js';
-import { assembleScene } from '../blocks/shared/scene.js';
+import { assembleScene } from '../blocks/sc-1-scene/index.js';
 import { DialogFault } from '../blocks/shared/fault.js';
 import { findQuestion } from '../blocks/shared/questions.js';
 import { DONE_STATE, turnFor } from '../blocks/shared/turn.js';

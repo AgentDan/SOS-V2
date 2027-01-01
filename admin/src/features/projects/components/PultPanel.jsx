@@ -23,8 +23,7 @@ import {
   turnAnswerText,
   turnQuestionText,
 } from '../model/pult.js';
-import { stepPhrase } from '../model/pultPhrases.js';
-import { linksForBlock, PULT_BLOCKS, pultBlockByCode } from '../model/pultBlocks.js';
+import { linksForBlock, PULT_BLOCKS, pultBlockByCode, stepPhrase } from '../blocks/index.js';
 import {
   formatTurnMs,
   isCutField,

@@ -1,4 +1,6 @@
-import { sceneStep } from './build-scene.js';
+import { assembleScene, sceneStep } from './build-scene.js';
+
+export { assembleScene };
 
 export const code = 'SC-1';
 export const title = 'Scene';

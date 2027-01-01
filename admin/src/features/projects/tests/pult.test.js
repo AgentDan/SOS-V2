@@ -22,8 +22,7 @@ import {
   turnsForQuestion,
   visibleTurns,
 } from '../model/pult.js';
-import { stepPhrase } from '../model/pultPhrases.js';
-import { PULT_BLOCKS } from '../model/pultBlocks.js';
+import { PULT_BLOCKS, stepPhrase } from '../blocks/index.js';
 
 const questions = [
   {

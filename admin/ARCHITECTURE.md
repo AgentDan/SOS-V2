@@ -7,6 +7,7 @@
 - `main.jsx` — точка входа.
 - `app/` — оболочка: `App`, `router`, список разделов `sections.js`, каркас `layout/` (AppShell, Sidebar, PageHeader, AccountMenu), вход `auth/` (AuthProvider, RequireAuth, RequireRole).
 - `features/` — один каталог на раздел. Снаружи раздела виден только `index`.
+- `features/projects/blocks/` — блоки пульта, те же имена папок, что у сервера в `backend/blocks/`. В папке блока `index.js`: код, название, описание, `inCode`, ссылки на настройки и фраза хода, если она есть. Список блоков по порядку — `features/projects/blocks/index.js`. Только он импортирует папки блоков. Общие связи и вспомогательные функции фраз лежат в `features/projects/blocks/shared/`. Блоки не импортируют друг друга. Чтобы убрать блок, удалите папку и строку в списке.
 - `shared/` — общий коридор: UI, стили, клиент API, мелкие функции, публикация.
 - На сервере `backend/admin/` повторяет имена разделов. `index` вешает их на `/api/admin`. Адреса `/api/auth/*` и `/api/admin/users` не меняются.
 

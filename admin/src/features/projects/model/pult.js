@@ -1,5 +1,5 @@
 import { asTexts } from '../../../shared/lang.js';
-import { isPultBlockCode } from './pultBlocks.js';
+import { isPultBlockCode } from '../blocks/index.js';
 import { isCutField, shortClientId } from './turns.js';
 
 export function pultPick(value) {
