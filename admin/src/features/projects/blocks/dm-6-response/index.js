@@ -6,6 +6,8 @@ export const description = 'Это голос системы: превращае
 export const inCode = true;
 export const settings = 'вкладка Dialogue';
 export const settingsLinks = [{ kind: 'tab', tab: 'dialogue', label: 'вкладка Dialogue' }];
+export const diagramCaption = 'ответить клиенту';
+export const boardCaption = 'ответ';
 
 export function phrase(step) {
   const output = asObject(step.output);

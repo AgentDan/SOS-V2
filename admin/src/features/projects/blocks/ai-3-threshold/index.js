@@ -4,3 +4,5 @@ export const description = 'Это контролёр с тремя дверям
 export const inCode = false;
 export const settings = 'раздел AI (пороги)';
 export const settingsLinks = [{ kind: 'section', hash: '#/ai', label: 'раздел AI (пороги)' }];
+export const diagramCaption = 'проверить порог';
+export const boardCaption = 'порог';

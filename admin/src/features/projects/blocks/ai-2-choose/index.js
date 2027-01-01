@@ -4,3 +4,5 @@ export const description = 'Это переводчик. Он переводит
 export const inCode = false;
 export const settings = 'раздел AI';
 export const settingsLinks = [{ kind: 'section', hash: '#/ai', label: 'раздел AI' }];
+export const diagramCaption = 'понять фразу';
+export const boardCaption = 'ИИ';

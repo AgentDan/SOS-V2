@@ -6,6 +6,8 @@ export const description = 'Это словарик. Если фраза кли�
 export const inCode = true;
 export const settings = 'вкладка Dialogue (синонимы ответов)';
 export const settingsLinks = [{ kind: 'tab', tab: 'dialogue', label: 'вкладка Dialogue (синонимы ответов)' }];
+export const diagramCaption = 'искать слово';
+export const boardCaption = 'словарь';
 
 export function phrase(step, questions, turn) {
   const output = asObject(step.output);

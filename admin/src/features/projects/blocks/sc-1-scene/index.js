@@ -4,6 +4,8 @@ export const code = 'SC-1';
 export const title = 'Scene';
 export const description = 'Это витрина: показывает клиенту комнату в том виде, какой она стала.';
 export const inCode = true;
+export const diagramCaption = 'собрать сцену';
+export const boardCaption = 'сцена';
 export const settings = 'вкладки Catalog и Placement';
 export const settingsLinks = [
   { kind: 'tab', tab: 'catalog', label: 'вкладка Catalog' },

@@ -26,6 +26,9 @@ function asBlock(mod) {
     settings: mod.settings,
     settingsLinks: mod.settingsLinks,
     phrase: mod.phrase,
+    diagramCaption: mod.diagramCaption,
+    diagramTurnCaption: mod.diagramTurnCaption,
+    boardCaption: mod.boardCaption,
   };
 }
 

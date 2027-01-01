@@ -4,3 +4,5 @@ export const description = 'Это стрелочник: решает, куда 
 export const inCode = false;
 export const settings = '—';
 export const settingsLinks = [];
+export const diagramCaption = 'решить дальше';
+export const boardCaption = 'решение';

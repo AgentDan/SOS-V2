@@ -4,3 +4,5 @@ export const description = 'Это бригадир: говорит, что им
 export const inCode = false;
 export const settings = 'вкладка Dialogue';
 export const settingsLinks = [{ kind: 'tab', tab: 'dialogue', label: 'вкладка Dialogue' }];
+export const diagramCaption = 'что сделать';
+export const boardCaption = 'что сделать';

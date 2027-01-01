@@ -6,6 +6,8 @@ export const description = 'Это дверь. Всё от клиента вхо
 export const inCode = true;
 export const settings = '—';
 export const settingsLinks = [];
+export const diagramCaption = 'принять сообщение';
+export const boardCaption = 'клиент';
 
 export function phrase(step, questions, turn) {
   const input = asObject(step.input);

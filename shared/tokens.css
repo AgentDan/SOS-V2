@@ -23,6 +23,7 @@
   --color-sand: #ece7dc;
   --color-orange-soft: #fbe8df;
   --color-warn: #c9841a;
+  --color-faint: #b7b1a4;
   --color-rail-muted: #c4beb2;
   --color-rail-text: #d7d2c8;
   --color-rail-hover: #2a2b2f;
@@ -37,5 +38,7 @@
   --radius-chip: 4px;
   --text-ui: 13px;
   --text-cap: 11px;
+  --text-node: 12px;
+  --text-code: 14px;
   --text-title: 26px;
 }

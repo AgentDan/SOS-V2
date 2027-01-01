@@ -6,6 +6,8 @@ export const description = 'Это очередь вопросов: выбира
 export const inCode = true;
 export const settings = 'вкладка Dialogue';
 export const settingsLinks = [{ kind: 'tab', tab: 'dialogue', label: 'вкладка Dialogue' }];
+export const diagramCaption = 'выбрать вопрос';
+export const boardCaption = 'вопрос';
 
 export function phrase(step, questions) {
   const output = asObject(step.output);

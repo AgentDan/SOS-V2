@@ -1,19 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
 import { Dialog } from '../../../shared/ui/Dialog.jsx';
-import { Table, Td, Th } from '../../../shared/ui/Table.jsx';
-import { Tabs } from '../../../shared/ui/Tabs.jsx';
 import { TextInput } from '../../../shared/ui/TextInput.jsx';
+import { BlockDiagram } from './BlockDiagram.jsx';
+import { BoardDiagram } from './BoardDiagram.jsx';
 import { ClientScreenWindow } from './ClientScreenWindow.jsx';
 import { usePult } from '../hooks/usePult.js';
 import {
   answeredQuestionIds,
   answersProgress,
-  blockStepInTurn,
   clientLogin,
   clientSaw,
   filterPultQuestions,
-  highlightForTurn,
   isTypingTarget,
   neighborQuestionId,
   pultClientChoices,
@@ -23,17 +21,7 @@ import {
   turnAnswerText,
   turnQuestionText,
 } from '../model/pult.js';
-import { linksForBlock, PULT_BLOCKS, pultBlockByCode, stepPhrase } from '../blocks/index.js';
-import {
-  formatTurnMs,
-  isCutField,
-} from '../model/turns.js';
-
-const BLOCK_TABS = [
-  { id: 'turn', label: 'В этом ходе' },
-  { id: 'links', label: 'Связи' },
-  { id: 'settings', label: 'Настройки' },
-];
+import { pultBlockByCode } from '../blocks/index.js';
 
 function PhoneIcon() {
   return (
@@ -89,162 +77,6 @@ function JsonIcon() {
         strokeLinejoin="round"
       />
     </svg>
-  );
-}
-
-function FieldBlock({ title, value }) {
-  if (isCutField(value)) {
-    return (
-      <div>
-        <p className="m-0 text-cap font-semibold text-muted">{title}</p>
-        <p className="mt-1 text-ui text-muted">Cut: too large</p>
-        {typeof value.preview === 'string' ? (
-          <pre className="mt-1 max-h-48 overflow-auto rounded-ctl border border-line bg-cream p-2 font-mono text-cap text-ink">{value.preview}</pre>
-        ) : null}
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      <p className="m-0 text-cap font-semibold text-muted">{title}</p>
-      <pre className="mt-1 max-h-48 overflow-auto rounded-ctl border border-line bg-cream p-2 font-mono text-cap text-ink">
-        {JSON.stringify(value, null, 2)}
-      </pre>
-    </div>
-  );
-}
-
-function StepDetails({ step }) {
-  return (
-    <div className="mt-3 grid gap-3">
-      {step.file ? <p className="m-0 font-mono text-cap text-muted">{step.file}</p> : null}
-      <FieldBlock title="In" value={step.input} />
-      <FieldBlock title="Out" value={step.output} />
-    </div>
-  );
-}
-
-function StepRow({ step, phrase, open, onToggle }) {
-  const failed = Boolean(step.error);
-
-  return (
-    <li className={`border-t border-line py-2 ${failed ? 'text-danger' : ''}`}>
-      <button
-        type="button"
-        className="flex w-full cursor-pointer items-baseline gap-3 border-0 bg-transparent p-0 text-left"
-        onClick={onToggle}
-        aria-expanded={open}
-      >
-        <span className="min-w-10 font-mono text-cap font-semibold text-ember">{step.id}</span>
-        <span className={`min-w-0 flex-1 text-ui ${failed ? 'text-danger' : 'text-ink'}`}>{phrase.text}</span>
-        <span className="text-cap text-muted">{formatTurnMs(step.ms)}</span>
-      </button>
-      {open ? <StepDetails step={step} /> : null}
-    </li>
-  );
-}
-
-function LinksTable({ title, rows }) {
-  return (
-    <div>
-      <h3 className="mt-4 mb-2 font-display text-base font-semibold">{title}</h3>
-      <Table>
-        <thead>
-          <tr>
-            <Th>Link</Th>
-            <Th>Route</Th>
-            <Th>Что идёт</Th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length ? rows.map((link) => (
-            <tr key={link.id}>
-              <Td>{link.id}</Td>
-              <Td>{`${link.from} → ${link.to}`}</Td>
-              <Td>{link.what}</Td>
-            </tr>
-          )) : (
-            <tr>
-              <Td colSpan={3} className="text-ui text-muted">—</Td>
-            </tr>
-          )}
-        </tbody>
-      </Table>
-    </div>
-  );
-}
-
-function BlockPage({ block, turn, questions, tab, onTab, onOpenTab }) {
-  const links = linksForBlock(block.code);
-  const step = blockStepInTurn(turn, block.code);
-  const phrase = step ? stepPhrase(step, { questions, turn }) : null;
-  const [openIo, setOpenIo] = useState(false);
-
-  useEffect(() => {
-    setOpenIo(false);
-  }, [block.code, turn?.id]);
-
-  function openSettings(link) {
-    if (link.kind === 'tab') onOpenTab?.(link.tab);
-    if (link.kind === 'section' && link.hash) location.hash = link.hash;
-  }
-
-  return (
-    <div className="min-w-0">
-      <h2 className="m-0 font-display text-base font-semibold">{block.title}</h2>
-      <p className="mt-1 mb-0 font-mono text-cap text-muted">{block.code}</p>
-      <p className="mt-2 text-ui text-ink">{block.description}</p>
-      {!block.inCode ? (
-        <p className="mt-2 text-ui text-muted">ещё не готов</p>
-      ) : null}
-
-      <Tabs label="Block" tabs={BLOCK_TABS} selected={tab} onSelect={onTab} />
-
-      {tab === 'turn' ? (
-        step ? (
-          <div>
-            <button
-              type="button"
-              className="flex w-full cursor-pointer items-baseline gap-3 border-0 bg-transparent p-0 text-left"
-              onClick={() => setOpenIo((value) => !value)}
-              aria-expanded={openIo}
-            >
-              <span className={`min-w-0 flex-1 text-ui ${phrase.failed ? 'text-danger' : 'text-ink'}`}>{phrase.text}</span>
-            </button>
-            {openIo ? <StepDetails step={step} /> : null}
-          </div>
-        ) : (
-          <p className="m-0 text-ui text-muted">в этом ходе не участвовал</p>
-        )
-      ) : null}
-
-      {tab === 'links' ? (
-        <>
-          <LinksTable title="Links in" rows={links.incoming} />
-          <LinksTable title="Links out" rows={links.outgoing} />
-        </>
-      ) : null}
-
-      {tab === 'settings' ? (
-        block.settingsLinks.length ? (
-          <p className="m-0 flex flex-wrap gap-2">
-            {block.settingsLinks.map((link) => (
-              <button
-                key={`${link.kind}-${link.tab || link.hash}`}
-                type="button"
-                className="cursor-pointer border-0 bg-transparent p-0 text-ui text-ember underline"
-                onClick={() => openSettings(link)}
-              >
-                {link.label}
-              </button>
-            ))}
-          </p>
-        ) : (
-          <p className="m-0 text-ui text-ink">—</p>
-        )
-      ) : null}
-    </div>
   );
 }
 
@@ -322,60 +154,14 @@ function ClientList({ clients, users, selectedId, onSelect }) {
   );
 }
 
-function TurnCard({
-  turn,
-  questions,
-  saw,
-  questionText,
-  answerText,
-  canAnswer,
-  openSteps,
-  onToggleStep,
-  onOpenJson,
-  onAnswer,
-}) {
+function ClientSaw({ saw }) {
+  if (!saw) return null;
   return (
-    <>
-      {questionText ? <p className="m-0 text-cap text-muted">{questionText}</p> : null}
-      <div className="mt-1 flex items-start justify-between gap-3">
-        <p className="m-0 font-display text-xl font-semibold text-ink">
-          {answerText || '—'}
-        </p>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button
-            kind="secondary"
-            className="px-2"
-            title="JSON"
-            aria-label="JSON"
-            onClick={onOpenJson}
-          >
-            <JsonIcon />
-          </Button>
-          {canAnswer ? (
-            <Button onClick={onAnswer}>Ответить</Button>
-          ) : null}
-        </div>
-      </div>
-      {saw?.reply ? <p className="mt-3 mb-0 whitespace-pre-wrap text-ui text-ink">{saw.reply}</p> : null}
-      {saw?.question ? <p className="mt-2 mb-0 text-ui text-ink">{saw.question}</p> : null}
-      {saw?.done && !saw.question ? <p className="mt-2 mb-0 text-ui text-ink">Диалог закончен</p> : null}
-      {turn.steps?.length ? (
-        <ol className="mt-3 m-0 flex list-none flex-col p-0">
-          {turn.steps.map((step, index) => {
-            const key = `${turn.id}-${step.id}-${index}`;
-            return (
-              <StepRow
-                key={key}
-                step={step}
-                phrase={stepPhrase(step, { questions, turn })}
-                open={openSteps.has(key)}
-                onToggle={() => onToggleStep(key)}
-              />
-            );
-          })}
-        </ol>
-      ) : null}
-    </>
+    <div className="mt-3">
+      {saw.reply ? <p className="m-0 whitespace-pre-wrap text-ui text-ink">{saw.reply}</p> : null}
+      {saw.question ? <p className="mt-2 mb-0 text-ui text-ink">{saw.question}</p> : null}
+      {saw.done && !saw.question ? <p className="mt-2 mb-0 text-ui text-ink">Диалог закончен</p> : null}
+    </div>
   );
 }
 
@@ -383,13 +169,10 @@ export function PultPanel({ projectId, onOpenTab }) {
   const pult = usePult(projectId);
   const [query, setQuery] = useState('');
   const [openBlock, setOpenBlock] = useState(null);
-  const [blockTab, setBlockTab] = useState('turn');
-  const [openSteps, setOpenSteps] = useState(() => new Set());
   const [clientScreenOpen, setClientScreenOpen] = useState(false);
   const [clientScreenUserId, setClientScreenUserId] = useState('');
   const [jsonOpen, setJsonOpen] = useState(false);
   const selectedReady = pult.selected?.id === pult.turnId ? pult.selected : null;
-  const highlight = useMemo(() => highlightForTurn(selectedReady), [selectedReady]);
   const block = openBlock ? pultBlockByCode(openBlock) : null;
   const visibleQuestions = useMemo(
     () => filterPultQuestions(pult.questions, query),
@@ -415,8 +198,8 @@ export function PultPanel({ projectId, onOpenTab }) {
   );
 
   useEffect(() => {
-    setOpenSteps(new Set());
     setJsonOpen(false);
+    setOpenBlock(null);
   }, [pult.turnId, pult.questionId]);
 
   useEffect(() => {
@@ -452,6 +235,10 @@ export function PultPanel({ projectId, onOpenTab }) {
     setClientScreenOpen(true);
   }
 
+  function toggleBlock(code) {
+    setOpenBlock((current) => (current === code ? null : code));
+  }
+
   if (pult.loading) {
     return <p className="mt-4 text-sm text-muted" role="status">Loading…</p>;
   }
@@ -473,48 +260,10 @@ export function PultPanel({ projectId, onOpenTab }) {
 
   return (
     <div className="mt-3.5 min-w-0 overflow-x-hidden">
-      <div className="mb-3 flex min-w-0 flex-wrap items-center gap-1">
-        <button
-          type="button"
-          title="Ход"
-          aria-label="Ход"
-          aria-pressed={!openBlock}
-          className={`mr-1 cursor-pointer rounded-ctl border px-2 py-1 text-cap ${
-            openBlock
-              ? 'border-line bg-white text-ink hover:bg-hover'
-              : 'border-ember bg-sand text-ink outline outline-2 outline-ember'
-          }`}
-          onClick={() => setOpenBlock(null)}
-        >
-          Ход
-        </button>
-        {PULT_BLOCKS.map((item) => {
-          const involved = highlight.involved.has(item.code);
-          const failed = item.inCode && highlight.failed.has(item.code);
-          const opened = openBlock === item.code;
-          const title = item.inCode ? item.title : `${item.title} · нет в системе`;
-          let tone = 'border-line bg-white text-ink hover:bg-hover';
-          if (involved) tone = 'border-ember bg-sand text-ink';
-          if (failed) tone = 'border-danger bg-white text-danger';
-          if (!item.inCode) tone = 'border-danger-bright bg-danger-bright text-white';
-          if (opened) tone = `${tone} outline outline-2 outline-ember`;
-          return (
-            <button
-              key={item.code}
-              type="button"
-              title={title}
-              aria-label={title}
-              aria-pressed={opened}
-              className={`cursor-pointer rounded-ctl border px-2 py-1 font-mono text-cap ${tone}`}
-              onClick={() => setOpenBlock((current) => (current === item.code ? null : item.code))}
-            >
-              {failed ? `${item.code}!` : item.code}
-            </button>
-          );
-        })}
+      <div className="mb-3 flex min-w-0 flex-wrap items-center justify-end gap-1">
         <Button
           kind="secondary"
-          className="ml-auto px-2"
+          className="px-2"
           title="Client screen"
           aria-label="Client screen"
           aria-pressed={clientScreenOpen}
@@ -576,60 +325,74 @@ export function PultPanel({ projectId, onOpenTab }) {
         </div>
 
         <div className="min-w-0 rounded-card border border-line bg-white p-3.5">
-          {block ? (
-            <BlockPage
-              block={block}
-              turn={selectedReady}
-              questions={pult.questions}
-              tab={blockTab}
-              onTab={setBlockTab}
-              onOpenTab={onOpenTab}
-            />
-          ) : (
+          {pult.detailError ? (
+            <p className="text-danger" role="alert">{pult.detailError}</p>
+          ) : null}
+          {selectedReady ? (
             <>
-              {pult.detailError ? (
-                <p className="text-danger" role="alert">{pult.detailError}</p>
-              ) : null}
-              {selectedReady ? (
-                <TurnCard
-                  turn={selectedReady}
-                  questions={pult.questions}
-                  saw={saw}
-                  questionText={questionText}
-                  answerText={answerText}
-                  canAnswer={canAnswer}
-                  openSteps={openSteps}
-                  onToggleStep={(key) => {
-                    setOpenSteps((current) => {
-                      const next = new Set(current);
-                      if (next.has(key)) next.delete(key);
-                      else next.add(key);
-                      return next;
-                    });
-                  }}
-                  onOpenJson={() => setJsonOpen(true)}
-                  onAnswer={() => openClientScreen(pult.clientId)}
-                />
-              ) : selectedQuestion ? (
-                <div className="flex min-h-48 flex-col items-center justify-center text-center">
-                  <p className="m-0 font-display text-xl font-semibold text-ink">{emptyQuestionText}</p>
-                  {emptyOptions.length ? (
-                    <ul className="mt-3 mb-0 flex list-none flex-col gap-1 p-0">
-                      {emptyOptions.map((option) => (
-                        <li key={option.id} className="text-cap text-muted">{option.label}</li>
-                      ))}
-                    </ul>
-                  ) : null}
+              {questionText ? <p className="m-0 text-cap text-muted">{questionText}</p> : null}
+              <div className="mt-1 flex items-start justify-between gap-3">
+                <p className="m-0 font-display text-xl font-semibold text-ink">
+                  {answerText || '—'}
+                </p>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button
+                    kind="secondary"
+                    className="px-2"
+                    title="JSON"
+                    aria-label="JSON"
+                    onClick={() => setJsonOpen(true)}
+                  >
+                    <JsonIcon />
+                  </Button>
                   {canAnswer ? (
-                    <div className="mt-4">
-                      <Button onClick={() => openClientScreen(pult.clientId)}>Ответить</Button>
-                    </div>
+                    <Button onClick={() => openClientScreen(pult.clientId)}>Ответить</Button>
                   ) : null}
                 </div>
-              ) : (
-                <p className="m-0 text-ui text-muted">Выберите вопрос</p>
-              )}
+              </div>
             </>
+          ) : selectedQuestion ? (
+            <div>
+              <div className="flex items-start justify-between gap-3">
+                <p className="m-0 font-display text-xl font-semibold text-ink">{emptyQuestionText}</p>
+                {canAnswer ? (
+                  <Button onClick={() => openClientScreen(pult.clientId)}>Ответить</Button>
+                ) : null}
+              </div>
+              {emptyOptions.length ? (
+                <ul className="mt-3 mb-0 flex list-none flex-col gap-1 p-0">
+                  {emptyOptions.map((option) => (
+                    <li key={option.id} className="text-cap text-muted">{option.label}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : (
+            <p className="m-0 text-ui text-muted">Выберите вопрос</p>
+          )}
+
+          {selectedQuestion ? (
+            <div className="mt-4">
+              <BoardDiagram
+                turn={selectedReady}
+                questions={pult.questions}
+                selectedCode={openBlock}
+                onSelect={toggleBlock}
+              />
+            </div>
+          ) : null}
+
+          {block ? (
+            <div className="mt-4">
+              <BlockDiagram
+                block={block}
+                turn={selectedReady}
+                questions={pult.questions}
+                onOpenTab={onOpenTab}
+              />
+            </div>
+          ) : (
+            <ClientSaw saw={saw} />
           )}
         </div>
 

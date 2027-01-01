@@ -4,3 +4,5 @@ export const description = 'Это подборщик на складе: пос�
 export const inCode = false;
 export const settings = 'вкладка Catalog';
 export const settingsLinks = [{ kind: 'tab', tab: 'catalog', label: 'вкладка Catalog' }];
+export const diagramCaption = 'подобрать товар';
+export const boardCaption = 'подбор';

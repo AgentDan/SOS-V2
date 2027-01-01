@@ -6,6 +6,8 @@ export const description = 'Это блокнот продавца: ответ �
 export const inCode = true;
 export const settings = 'вкладка Dialogue';
 export const settingsLinks = [{ kind: 'tab', tab: 'dialogue', label: 'вкладка Dialogue' }];
+export const diagramCaption = 'записать ответ';
+export const boardCaption = 'запись';
 
 export function phrase(step) {
   const remembered = asObject(asObject(step.output)?.remembered);
