@@ -30,7 +30,7 @@ export function ProjectHeader({
   compact = false,
 }) {
   return (
-    <FrameBand className={compact ? 'py-2' : ''}>
+    <FrameBand compact={compact}>
       <div ref={switcherRef} className="relative min-w-0">
         {compact ? null : (
           <p className="m-0 text-cap font-semibold tracking-[0.08em] text-rail-muted uppercase">Project</p>

@@ -150,7 +150,7 @@ describe('admin turns', () => {
         {
           id: 'CL-1',
           block: 'Entry',
-          file: 'backend/dialog/service.js',
+          file: 'backend/blocks/cl-1-entry/index.js',
           ms: 1,
           input: { type: packetType },
           output: { type: packetType },
@@ -217,7 +217,7 @@ describe('admin turns', () => {
         {
           id: 'CL-1',
           block: 'Entry',
-          file: 'backend/dialog/service.js',
+          file: 'backend/blocks/cl-1-entry/index.js',
           ms: 1,
           input: { type: 'answer', payload: { questionId: 'Q-01', value: 'self' } },
           output: { type: 'answer', payload: { questionId: 'Q-01', value: 'self' } },
@@ -225,7 +225,7 @@ describe('admin turns', () => {
         {
           id: 'DM-1',
           block: 'Receive · Understand',
-          file: 'backend/understanding/receive.js',
+          file: 'backend/blocks/dm-1-receive/index.js',
           ms: 1,
           input: { type: 'answer', payload: { questionId: 'Q-01', value: 'self' } },
           output: { type: 'answer', payload: { questionId: 'Q-01', value: 'self' }, answerId: 'self' },
@@ -245,7 +245,7 @@ describe('admin turns', () => {
         {
           id: 'CL-1',
           block: 'Entry',
-          file: 'backend/dialog/service.js',
+          file: 'backend/blocks/cl-1-entry/index.js',
           ms: 1,
           input: { type: 'text', payload: { text: 'абракадабра' } },
           output: { type: 'text', payload: { text: 'абракадабра' } },
@@ -253,7 +253,7 @@ describe('admin turns', () => {
         {
           id: 'AI-1',
           block: 'AI layer 1 (code)',
-          file: 'backend/understanding/synonyms.js',
+          file: 'backend/blocks/ai-1-dictionary/index.js',
           ms: 1,
           input: { type: 'text', payload: { text: 'абракадабра' } },
           output: { type: 'text', payload: { text: 'абракадабра' }, matches: [] },
@@ -290,6 +290,39 @@ describe('admin turns', () => {
     });
     assert.equal(Object.hasOwn(listed.data.turns[2], 'summary'), false);
     assert.equal(Object.hasOwn(listed.data.turns[2], 'steps'), false);
+
+    await store.add({
+      projectId,
+      userId: 'client-1',
+      turn: 4,
+      lang: 'ru',
+      packetType: 'text',
+      questionId: 'Q-02',
+      at: '2026-12-20T13:00:00.000Z',
+      ms: 8,
+      failed: false,
+      steps: [
+        {
+          id: 'CL-1',
+          block: 'Entry',
+          file: 'backend/blocks/cl-1-entry/index.js',
+          ms: 1,
+          input: { type: 'text', payload: { text: 'непонятно' } },
+          output: { type: 'text', payload: { text: 'непонятно' } },
+        },
+      ],
+    });
+    const withQuestion = await request(server.base, turnsPath(projectId), { cookie: devCookie });
+    assert.equal(withQuestion.response.status, 200);
+    assert.equal(withQuestion.data.turns[0].summary.questionId, 'Q-02');
+    assert.equal(withQuestion.data.turns[0].summary.understood, false);
+    const stored = await request(
+      server.base,
+      `${turnsPath(projectId)}/${withQuestion.data.turns[0].id}`,
+      { cookie: devCookie },
+    );
+    assert.equal(stored.response.status, 200);
+    assert.equal(stored.data.questionId, 'Q-02');
   });
 
   it('returns the full turn, 404 for a missing turn, 403 for admin and client, and 401 for a visitor', async () => {

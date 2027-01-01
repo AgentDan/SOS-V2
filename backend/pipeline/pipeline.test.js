@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPacket } from './packets.js';
-import { router } from './router.js';
+import { router } from './orchestrator.js';
 import { runTurn } from './run-turn.js';
 import { createTrace } from './trace.js';
 import { createTurnsStore } from './turns-store.js';
@@ -72,7 +72,7 @@ describe('runTurn', () => {
           {
             id: 'AI-1',
             block: 'AI layer 1 (code)',
-            file: 'backend/understanding/synonyms.js',
+            file: 'backend/blocks/ai-1-dictionary/index.js',
             run() {
               throw boom;
             },
@@ -105,7 +105,7 @@ describe('trace limits', () => {
     trace.addStep({
       id: 'CL-1',
       block: 'Entry',
-      file: 'backend/dialog/service.js',
+      file: 'backend/blocks/cl-1-entry/index.js',
       ms: 1,
       input: {
         text: long,
@@ -137,7 +137,7 @@ describe('trace limits', () => {
       trace.addStep({
         id: String(index + 1),
         block: 'Entry',
-        file: 'backend/dialog/service.js',
+        file: 'backend/blocks/cl-1-entry/index.js',
         ms: 1,
         input: { index },
         output: { index },
@@ -187,7 +187,7 @@ function sampleTurn() {
     at: '2026-12-20T10:00:00.000Z',
     ms: 12,
     failed: false,
-    steps: [{ id: 'CL-1', block: 'Entry', file: 'backend/dialog/service.js', ms: 1, input: {}, output: {} }],
+    steps: [{ id: 'CL-1', block: 'Entry', file: 'backend/blocks/cl-1-entry/index.js', ms: 1, input: {}, output: {} }],
   };
 }
 

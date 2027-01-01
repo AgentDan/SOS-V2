@@ -118,6 +118,7 @@ function rememberedAnswer(turn) {
 }
 
 export function turnQuestionId(turn) {
+  if (typeof turn?.questionId === 'string' && turn.questionId) return turn.questionId;
   const summary = turn?.summary;
   if (typeof summary?.questionId === 'string' && summary.questionId) return summary.questionId;
   const packet = entryPacket(turn);
@@ -271,4 +272,86 @@ export function isTypingTarget(target) {
   const tag = String(target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
   return target.isContentEditable === true;
+}
+
+export function answerTurns(turns) {
+  return (Array.isArray(turns) ? turns : []).filter((turn) => !isOpenTurn(turn));
+}
+
+export function questionLineText(question) {
+  return pultPick(question?.text);
+}
+
+export function filterPultQuestions(questions, query) {
+  const list = Array.isArray(questions) ? questions : [];
+  const needle = String(query || '').trim().toLowerCase();
+  if (!needle) return list;
+  return list.filter((question) => questionLineText(question).toLowerCase().includes(needle));
+}
+
+export function neighborQuestionId(questions, selectedId, direction) {
+  const list = Array.isArray(questions) ? questions : [];
+  const index = list.findIndex((item) => item.id === selectedId);
+  if (index < 0) return list[0]?.id || null;
+  const next = index + direction;
+  if (next < 0 || next >= list.length) return selectedId;
+  return list[next].id;
+}
+
+export function answeredQuestionIds(dialog) {
+  const ids = new Set();
+  for (const step of Array.isArray(dialog?.steps) ? dialog.steps : []) {
+    if (typeof step?.questionId === 'string' && step.questionId) ids.add(step.questionId);
+  }
+  return ids;
+}
+
+export function answersProgress(dialog, questions) {
+  const total = Array.isArray(questions) ? questions.length : 0;
+  return { answered: answeredQuestionIds(dialog).size, total };
+}
+
+export function projectClients(users, projectId) {
+  return (Array.isArray(users) ? users : []).filter((user) => {
+    const role = user?.role || user?.type;
+    return role === 'client' && user.projectId === projectId;
+  });
+}
+
+export function defaultPultClientId(turns, users, projectId) {
+  const newest = answerTurns(turns)[0];
+  if (newest?.userId) return newest.userId;
+  return projectClients(users, projectId)[0]?.id || '';
+}
+
+export function turnsForQuestion(turns, userId, questionId) {
+  if (!userId || !questionId) return [];
+  return answerTurns(turns).filter((turn) => (
+    turn.userId === userId && turnQuestionId(turn) === questionId
+  ));
+}
+
+export function newestClientTurn(turns, userId) {
+  if (!userId) return null;
+  return answerTurns(turns).find((turn) => turn.userId === userId) || null;
+}
+
+export function questionAnswerOptions(question) {
+  return (Array.isArray(question?.answers) ? question.answers : []).map((answer) => ({
+    id: answer.id,
+    label: pultPick(answer.label) || answer.id,
+  }));
+}
+
+export function pultClientChoices(users, projectId, turns) {
+  const clients = projectClients(users, projectId);
+  const seen = new Set(clients.map((item) => item.id));
+  const extra = [];
+  for (const turn of answerTurns(turns)) {
+    if (!turn?.userId || seen.has(turn.userId)) continue;
+    seen.add(turn.userId);
+    const known = (users || []).find((item) => item.id === turn.userId);
+    extra.push(known || { id: turn.userId, login: '', projectId, role: 'client', test: false });
+  }
+  return [...clients, ...extra];
 }

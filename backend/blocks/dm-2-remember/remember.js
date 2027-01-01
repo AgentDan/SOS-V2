@@ -1,4 +1,4 @@
-import { pick } from '../i18n/texts.js';
+import { pick } from '../../i18n/texts.js';
 
 async function productIdFor(projectId, answer, findProduct) {
   if (answer.does !== 'model') return null;

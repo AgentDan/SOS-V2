@@ -4,15 +4,22 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ProjectTabs } from '../components/ProjectTabs.jsx';
 import {
+  answerTurns,
+  answersProgress,
   clientActionText,
+  defaultPultClientId,
   dialogStatusLabel,
+  filterPultQuestions,
   highlightForTurn,
   mergeNewTurns,
+  neighborQuestionId,
   nextSelectedTurnId,
   pultPick,
   systemReplyText,
   turnAnswerText,
+  turnQuestionId,
   turnQuestionText,
+  turnsForQuestion,
   visibleTurns,
 } from '../model/pult.js';
 import { stepPhrase } from '../model/pultPhrases.js';
@@ -138,6 +145,30 @@ describe('pult model', () => {
     assert.equal(turnAnswerText(turns[2], questions), 'Для себя');
     assert.equal(turnAnswerText(turns[0], questions), '«играю»');
     assert.equal(dialogStatusLabel('in-progress'), 'Идёт');
+  });
+
+  it('lists questionnaire questions, finds a client turn by question, and reads a stored question id', () => {
+    const catalog = [
+      { id: 'Q-01', phase: 'situation', text: { ru: 'Для кого?', en: 'Who is it for?', sr: '' } },
+      { id: 'Q-02', phase: 'needs', text: { ru: '', en: 'How many monitors?', sr: '' } },
+    ];
+    assert.deepEqual(filterPultQuestions(catalog, 'монитор').map((item) => item.id), []);
+    assert.deepEqual(filterPultQuestions(catalog, 'How many').map((item) => item.id), ['Q-02']);
+    assert.equal(neighborQuestionId(catalog, 'Q-01', 1), 'Q-02');
+    assert.equal(neighborQuestionId(catalog, 'Q-01', -1), 'Q-01');
+    assert.deepEqual(answersProgress({ steps: [{ questionId: 'Q-01' }] }, catalog), { answered: 1, total: 2 });
+
+    const turns = [
+      { id: 'open', packetType: 'open', userId: 'c1' },
+      { id: 'new', packetType: 'text', userId: 'c1', questionId: 'Q-02', summary: { questionId: 'Q-02', text: 'два', understood: false } },
+      { id: 'old', packetType: 'answer', userId: 'c1', summary: { questionId: 'Q-01', answerId: 'self' } },
+      { id: 'other', packetType: 'answer', userId: 'c2', summary: { questionId: 'Q-01', answerId: 'self' } },
+    ];
+    assert.deepEqual(answerTurns(turns).map((item) => item.id), ['new', 'old', 'other']);
+    assert.equal(defaultPultClientId(turns, [], 'p1'), 'c1');
+    assert.equal(turnQuestionId(turns[1]), 'Q-02');
+    assert.deepEqual(turnsForQuestion(turns, 'c1', 'Q-02').map((item) => item.id), ['new']);
+    assert.deepEqual(turnsForQuestion(turns, 'c1', 'Q-01').map((item) => item.id), ['old']);
   });
 
   it('builds block phrases from In and Out, and falls back to the block name', () => {

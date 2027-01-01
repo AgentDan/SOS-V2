@@ -1,4 +1,4 @@
-import { allTexts } from '../i18n/texts.js';
+import { allTexts } from '../../i18n/texts.js';
 
 function normalizeText(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';

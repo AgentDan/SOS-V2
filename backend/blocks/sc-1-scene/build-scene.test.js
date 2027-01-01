@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildScene } from './build-scene.js';
+import { buildScene } from '../shared/scene.js';
 
 describe('buildScene', () => {
   it('returns an empty list for no answers', () => {

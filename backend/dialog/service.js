@@ -1,112 +1,19 @@
 import { readLang } from '../i18n/texts.js';
-import { assembleScene, sceneStep } from '../scene/build-scene.js';
+import { assembleScene } from '../blocks/shared/scene.js';
+import { DialogFault } from '../blocks/shared/fault.js';
+import { findQuestion } from '../blocks/shared/questions.js';
+import { DONE_STATE, turnFor } from '../blocks/shared/turn.js';
 import { createPacket } from '../pipeline/packets.js';
-import { router } from '../pipeline/router.js';
+import { stepsFor } from '../pipeline/orchestrator.js';
 import { runTurn } from '../pipeline/run-turn.js';
 import { createTrace } from '../pipeline/trace.js';
-import { matchSynonyms } from '../understanding/synonyms.js';
-import { receive } from '../understanding/receive.js';
-import { remember } from '../profile/remember.js';
-import { findQuestion, nextQuestion } from '../director/next-question.js';
 import { localizeQuestion } from './langs.js';
-import { compose, DONE_STATE, turnFor } from '../response/compose.js';
 
-const UNSUPPORTED_FORMS = new Set(['slider', 'number']);
-const CHOICE_FORMS = new Set(['buttons', 'catalog']);
-
-export class DialogFault extends Error {
-  constructor(status, payload) {
-    super(typeof payload?.error === 'string' ? payload.error : 'dialog');
-    this.status = status;
-    this.payload = payload;
-  }
-}
-
-function fail(status, payload) {
-  throw new DialogFault(status, payload);
-}
+export { DialogFault };
 
 function turnNumber(profile) {
   const answers = Array.isArray(profile?.answers) ? profile.answers.length : 0;
   return answers + 1;
-}
-
-function continueTurn(packet, ctx) {
-  return ctx.unresolved !== true && packet.type !== 'open';
-}
-
-function entryStep(packet, ctx) {
-  if (packet.type !== 'answer') return packet;
-
-  const state = turnFor(ctx.current, ctx.lang);
-  const body = ctx.body || {};
-  if (body.questionId !== ctx.profile.currentQuestionId) {
-    fail(409, state);
-  }
-  if (UNSUPPORTED_FORMS.has(ctx.current.answerForm) || !CHOICE_FORMS.has(ctx.current.answerForm)) {
-    fail(400, { error: 'Эта форма ответа пока не поддерживается' });
-  }
-  const chosen = (ctx.current.answers || []).find((item) => item.id === body.value);
-  if (!chosen) {
-    fail(400, { error: 'Неизвестный ответ' });
-  }
-  return packet;
-}
-
-const STEPS = [
-  {
-    id: 'CL-1',
-    block: 'Entry',
-    file: 'backend/dialog/service.js',
-    run: entryStep,
-  },
-  {
-    id: 'AI-1',
-    block: 'AI layer 1 (code)',
-    file: 'backend/understanding/synonyms.js',
-    when: (packet) => packet.type === 'text',
-    run: matchSynonyms,
-  },
-  {
-    id: 'DM-1',
-    block: 'Receive · Understand',
-    file: 'backend/understanding/receive.js',
-    when: continueTurn,
-    run: receive,
-  },
-  {
-    id: 'DM-2',
-    block: 'Remember',
-    file: 'backend/profile/remember.js',
-    when: continueTurn,
-    run: remember,
-  },
-  {
-    id: 'SC-1',
-    block: 'Scene',
-    file: 'backend/scene/build-scene.js',
-    when: (packet, ctx) => ctx.unresolved !== true,
-    run: sceneStep,
-  },
-  {
-    id: 'DM-5',
-    block: 'Next step',
-    file: 'backend/director/next-question.js',
-    when: (packet, ctx) => ctx.unresolved !== true,
-    run: nextQuestion,
-  },
-  {
-    id: 'DM-6',
-    block: 'Response',
-    file: 'backend/response/compose.js',
-    when: (packet, ctx) => ctx.unresolved !== true,
-    run: compose,
-  },
-];
-
-function stepsFor(packet) {
-  const allowed = new Set(router(packet));
-  return STEPS.filter((step) => allowed.has(step.id));
 }
 
 export function createDialogService({ profiles, questions, findProduct, turns, journal }) {
@@ -169,12 +76,16 @@ export function createDialogService({ profiles, questions, findProduct, turns, j
   }
 
   async function runPipeline({ packet, ctx }) {
+    const answerQuestionId = packet.type === 'open'
+      ? null
+      : (ctx.current?.id || ctx.profile?.currentQuestionId || null);
     const trace = createTrace({
       projectId: ctx.projectId,
       userId: ctx.userId,
       turn: packet.turn,
       lang: ctx.lang,
       packetType: packet.type,
+      questionId: answerQuestionId,
     });
     try {
       await runTurn({

@@ -53,11 +53,12 @@ function jsonCopy(value) {
   return cutStrings(cleaned);
 }
 
-export function createTrace({ projectId, userId, turn, lang, packetType }) {
+export function createTrace({ projectId, userId, turn, lang, packetType, questionId = null }) {
   const started = Date.now();
   const at = new Date(started);
   const steps = [];
   let failed = false;
+  const recordedQuestionId = typeof questionId === 'string' && questionId ? questionId : null;
 
   function addStep(step) {
     if (steps.length >= MAX_STEPS) return;
@@ -85,6 +86,7 @@ export function createTrace({ projectId, userId, turn, lang, packetType }) {
         turn,
         lang,
         packetType,
+        questionId: recordedQuestionId,
         at: at.toISOString(),
         ms: Date.now() - started,
         failed,

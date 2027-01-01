@@ -1,4 +1,4 @@
-import { pick } from '../i18n/texts.js';
+import { pick } from '../../i18n/texts.js';
 
 function questionKey(answer) {
   return typeof answer?.questionId === 'string' && answer.questionId ? answer.questionId : '';
@@ -42,18 +42,4 @@ export async function assembleScene({ answers, projectId, lang, findProduct }) {
     });
   }
   return { items };
-}
-
-export async function sceneStep(packet, ctx) {
-  const scene = await assembleScene({
-    answers: ctx.profile?.answers,
-    projectId: ctx.projectId,
-    lang: ctx.lang,
-    findProduct: ctx.findProduct,
-  });
-  ctx.scene = scene;
-  return {
-    ...packet,
-    scene,
-  };
 }

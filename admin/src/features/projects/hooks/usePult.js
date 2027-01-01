@@ -2,46 +2,64 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getTurn, listTurns } from '../api/turns.api.js';
 import { getPultDialogue, getPultUserDialog, listPultUsers } from '../api/pult.api.js';
 import { mergeTurnPages } from '../model/turns.js';
-import { mergeNewTurns, nextSelectedTurnId, visibleTurns } from '../model/pult.js';
+import {
+  defaultPultClientId,
+  mergeNewTurns,
+  newestClientTurn,
+  turnsForQuestion,
+} from '../model/pult.js';
 
 const POLL_MS = 3000;
 
-export function usePult(projectId, { showOpenTurns = false } = {}) {
+async function loadTurnPages(projectId) {
+  const first = await listTurns(projectId, { limit: 50 });
+  let turns = first?.turns || [];
+  let hasMore = first?.hasMore === true;
+  while (hasMore && turns.length) {
+    const page = await listTurns(projectId, {
+      limit: 50,
+      before: turns[turns.length - 1].at,
+    });
+    const merged = mergeTurnPages(turns, page);
+    turns = merged.turns;
+    hasMore = merged.hasMore;
+  }
+  return { turns, hasMore: false };
+}
+
+export function usePult(projectId) {
   const [turns, setTurns] = useState([]);
-  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
-  const [selectedId, setSelectedId] = useState(null);
-  const [selected, setSelected] = useState(null);
-  const [detailError, setDetailError] = useState('');
   const [users, setUsers] = useState([]);
   const [questions, setQuestions] = useState([]);
+  const [clientId, setClientId] = useState('');
+  const [questionId, setQuestionId] = useState('');
+  const [turnId, setTurnId] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [detailError, setDetailError] = useState('');
   const [clientDialog, setClientDialog] = useState(null);
   const [clientError, setClientError] = useState('');
 
   const turnsRef = useRef(turns);
-  const selectedIdRef = useRef(selectedId);
-  const hasMoreRef = useRef(hasMore);
-  const loadedMoreRef = useRef(false);
+  const usersRef = useRef(users);
+  const questionsRef = useRef(questions);
+  const clientIdRef = useRef(clientId);
+  const questionIdRef = useRef(questionId);
+  const turnIdRef = useRef(turnId);
   const listBusyRef = useRef(false);
-  const watchingNewestRef = useRef(true);
-  const showOpenTurnsRef = useRef(showOpenTurns);
+  const watchingLastRef = useRef(true);
+  const pickedClientRef = useRef(false);
+  const pickedQuestionRef = useRef(false);
+  const dialogRef = useRef(null);
 
   turnsRef.current = turns;
-  selectedIdRef.current = selectedId;
-  hasMoreRef.current = hasMore;
-  showOpenTurnsRef.current = showOpenTurns;
-
-  const applyList = useCallback((nextTurns, nextHasMore, { watchingNewest } = {}) => {
-    setTurns(nextTurns);
-    setHasMore(nextHasMore);
-    setSelectedId((current) => nextSelectedTurnId({
-      turns: visibleTurns(nextTurns, showOpenTurnsRef.current),
-      selectedId: current,
-      watchingNewest: watchingNewest ?? watchingNewestRef.current,
-    }));
-  }, []);
+  usersRef.current = users;
+  questionsRef.current = questions;
+  clientIdRef.current = clientId;
+  questionIdRef.current = questionId;
+  turnIdRef.current = turnId;
+  dialogRef.current = clientDialog;
 
   const loadUsersAndQuestions = useCallback(async () => {
     if (!projectId) return;
@@ -57,60 +75,99 @@ export function usePult(projectId, { showOpenTurns = false } = {}) {
     }
   }, [projectId]);
 
+  const loadClientDialog = useCallback(async (userId) => {
+    if (!userId) {
+      setClientDialog(null);
+      setClientError('');
+      return;
+    }
+    const known = usersRef.current.find((item) => item.id === userId);
+    if (usersRef.current.length && !known) {
+      setClientDialog(null);
+      setClientError('');
+      return;
+    }
+    try {
+      const record = await getPultUserDialog(userId);
+      setClientDialog(record);
+      setClientError('');
+    } catch (err) {
+      setClientDialog(null);
+      setClientError(err.message || 'Could not load the client');
+    }
+  }, []);
+
+  const applyDefaultQuestion = useCallback((nextTurns, nextClientId, dialog) => {
+    if (pickedQuestionRef.current && questionIdRef.current) return;
+    const currentId = dialog?.current?.id || '';
+    const newest = newestClientTurn(nextTurns, nextClientId);
+    const fromTurn = newest?.summary?.questionId || newest?.questionId || '';
+    const nextId = currentId || fromTurn || questionsRef.current[0]?.id || '';
+    if (nextId) setQuestionId(nextId);
+  }, []);
+
   const loadInitial = useCallback(async () => {
     if (!projectId) return;
     setLoading(true);
     setError('');
-    loadedMoreRef.current = false;
-    watchingNewestRef.current = true;
+    watchingLastRef.current = true;
+    pickedClientRef.current = false;
+    pickedQuestionRef.current = false;
     try {
-      const data = await listTurns(projectId, { limit: 50 });
-      const nextTurns = data?.turns || [];
-      applyList(nextTurns, data?.hasMore === true, { watchingNewest: true });
+      const data = await loadTurnPages(projectId);
+      setTurns(data.turns);
       await loadUsersAndQuestions();
     } catch (err) {
       setTurns([]);
-      setHasMore(false);
-      setSelectedId(null);
+      setClientId('');
+      setQuestionId('');
+      setTurnId(null);
       setSelected(null);
       setError(err.message || 'Could not load turns');
     } finally {
       setLoading(false);
     }
-  }, [applyList, loadUsersAndQuestions, projectId]);
+  }, [loadUsersAndQuestions, projectId]);
 
-  const pollTurns = useCallback(async () => {
+  const pollTurns = useCallback(async ({ reloadMeta = false } = {}) => {
     if (!projectId || listBusyRef.current) return;
-    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible' && !reloadMeta) return;
     listBusyRef.current = true;
     try {
       const data = await listTurns(projectId, { limit: 50 });
+      const previousIds = new Set(turnsRef.current.map((item) => item.id));
       const merged = mergeNewTurns(turnsRef.current, data);
-      const newestId = visibleTurns(turnsRef.current, showOpenTurnsRef.current)[0]?.id || null;
-      const selectedIsNewest = !selectedIdRef.current || selectedIdRef.current === newestId;
-      const watchingNewest = watchingNewestRef.current || selectedIsNewest;
-      watchingNewestRef.current = watchingNewest;
-      const nextHasMore = loadedMoreRef.current ? hasMoreRef.current : data?.hasMore === true;
-      applyList(merged, nextHasMore, { watchingNewest });
-      await loadUsersAndQuestions();
+      const incoming = (data?.turns || []).filter((item) => item?.id && !previousIds.has(item.id));
+      setTurns(merged);
+
+      if (reloadMeta || incoming.length) {
+        await loadUsersAndQuestions();
+        await loadClientDialog(clientIdRef.current);
+      }
+
+      const selectedClient = clientIdRef.current;
+      const newest = newestClientTurn(merged, selectedClient);
+      const newestIncoming = incoming.find((item) => (
+        item.userId === selectedClient && item.packetType !== 'open'
+      ));
+      if (watchingLastRef.current && newestIncoming && newest) {
+        const nextQuestionId = newest.summary?.questionId || newest.questionId || '';
+        if (nextQuestionId) {
+          pickedQuestionRef.current = false;
+          setQuestionId(nextQuestionId);
+        }
+        setTurnId(newest.id);
+      }
     } catch (err) {
       setError(err.message || 'Could not load turns');
     } finally {
       listBusyRef.current = false;
     }
-  }, [applyList, loadUsersAndQuestions, projectId]);
+  }, [loadClientDialog, loadUsersAndQuestions, projectId]);
 
   useEffect(() => {
     loadInitial();
   }, [loadInitial]);
-
-  useEffect(() => {
-    setSelectedId((current) => nextSelectedTurnId({
-      turns: visibleTurns(turnsRef.current, showOpenTurns),
-      selectedId: current,
-      watchingNewest: watchingNewestRef.current,
-    }));
-  }, [showOpenTurns]);
 
   useEffect(() => {
     if (!projectId) return undefined;
@@ -128,40 +185,18 @@ export function usePult(projectId, { showOpenTurns = false } = {}) {
   }, [pollTurns, projectId]);
 
   useEffect(() => {
-    if (!projectId || !selectedId) {
-      setSelected(null);
-      setDetailError('');
-      return undefined;
-    }
-
-    let cancelled = false;
-    setDetailError('');
-    setSelected((current) => (current?.id === selectedId ? current : null));
-    getTurn(projectId, selectedId)
-      .then((record) => {
-        if (!cancelled) setSelected(record);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setSelected(null);
-          setDetailError(err.message || 'Could not load the turn');
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [projectId, selectedId]);
-
-  const selectedUserId = selected?.userId || turns.find((item) => item.id === selectedId)?.userId || null;
+    if (pickedClientRef.current && clientId) return;
+    const nextId = defaultPultClientId(turns, users, projectId);
+    if (nextId && nextId !== clientId) setClientId(nextId);
+  }, [clientId, projectId, turns, users]);
 
   useEffect(() => {
-    if (!selectedUserId) {
+    if (!clientId) {
       setClientDialog(null);
       setClientError('');
       return undefined;
     }
-    const known = users.find((item) => item.id === selectedUserId);
+    const known = users.find((item) => item.id === clientId);
     if (users.length && !known) {
       setClientDialog(null);
       setClientError('');
@@ -171,7 +206,7 @@ export function usePult(projectId, { showOpenTurns = false } = {}) {
 
     let cancelled = false;
     setClientError('');
-    getPultUserDialog(selectedUserId)
+    getPultUserDialog(clientId)
       .then((record) => {
         if (!cancelled) setClientDialog(record);
       })
@@ -185,63 +220,95 @@ export function usePult(projectId, { showOpenTurns = false } = {}) {
     return () => {
       cancelled = true;
     };
-  }, [selectedUserId, users]);
+  }, [clientId, users]);
+
+  useEffect(() => {
+    applyDefaultQuestion(turns, clientId, clientDialog);
+  }, [applyDefaultQuestion, clientDialog, clientId, turns]);
+
+  useEffect(() => {
+    if (!questionId) {
+      setTurnId(null);
+      return;
+    }
+    const matches = turnsForQuestion(turns, clientId, questionId);
+    setTurnId(matches[0]?.id || null);
+  }, [clientId, questionId, turns]);
+
+  useEffect(() => {
+    if (!projectId || !turnId) {
+      setSelected(null);
+      setDetailError('');
+      return undefined;
+    }
+
+    let cancelled = false;
+    setDetailError('');
+    setSelected((current) => (current?.id === turnId ? current : null));
+    getTurn(projectId, turnId)
+      .then((record) => {
+        if (!cancelled) setSelected(record);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setSelected(null);
+          setDetailError(err.message || 'Could not load the turn');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, turnId]);
 
   return {
     turns,
-    hasMore,
     loading,
-    loadingMore,
     error,
-    selectedId,
-    selected,
-    detailError,
     users,
     questions,
+    clientId,
+    questionId,
+    turnId,
+    selected,
+    detailError,
     clientDialog,
     clientError,
-    select: (id) => {
-      watchingNewestRef.current = visibleTurns(turnsRef.current, showOpenTurnsRef.current)[0]?.id === id;
-      setSelectedId(id);
+    selectClient: (id) => {
+      pickedClientRef.current = true;
+      pickedQuestionRef.current = false;
+      watchingLastRef.current = true;
+      setClientId(id);
+      setQuestionId('');
+      setTurnId(null);
+    },
+    selectQuestion: (id) => {
+      pickedQuestionRef.current = true;
+      setQuestionId(id);
+      const newest = newestClientTurn(turnsRef.current, clientIdRef.current);
+      const newestQuestionId = newest?.summary?.questionId || newest?.questionId || '';
+      const currentId = dialogRef.current?.current?.id || '';
+      watchingLastRef.current = id === newestQuestionId || id === currentId;
+      setTurnId(null);
     },
     followNewest: async () => {
-      watchingNewestRef.current = true;
+      watchingLastRef.current = true;
+      pickedQuestionRef.current = false;
       while (listBusyRef.current) {
         await new Promise((resolve) => setTimeout(resolve, 40));
       }
-      await pollTurns();
+      await pollTurns({ reloadMeta: true });
     },
     reload: async () => {
       if (listBusyRef.current) return;
-      await pollTurns();
-      if (projectId && selectedIdRef.current) {
+      await pollTurns({ reloadMeta: true });
+      if (projectId && turnIdRef.current) {
         try {
-          const record = await getTurn(projectId, selectedIdRef.current);
+          const record = await getTurn(projectId, turnIdRef.current);
           setSelected(record);
         } catch (err) {
           setDetailError(err.message || 'Could not load the turn');
         }
-      }
-    },
-    loadMore: async () => {
-      if (!projectId || !hasMore || loadingMore || !turns.length || listBusyRef.current) return;
-      listBusyRef.current = true;
-      setLoadingMore(true);
-      setError('');
-      try {
-        const data = await listTurns(projectId, {
-          limit: 50,
-          before: turns[turns.length - 1].at,
-        });
-        const merged = mergeTurnPages(turns, data);
-        loadedMoreRef.current = true;
-        setTurns(merged.turns);
-        setHasMore(merged.hasMore);
-      } catch (err) {
-        setError(err.message || 'Could not load turns');
-      } finally {
-        setLoadingMore(false);
-        listBusyRef.current = false;
       }
     },
   };

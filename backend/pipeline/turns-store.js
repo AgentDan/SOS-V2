@@ -22,7 +22,10 @@ export function turnSummary(doc) {
   const payload = asObject(input?.payload) || {};
   const packetType = doc?.packetType || input?.type || '';
 
-  let questionId = typeof payload.questionId === 'string' && payload.questionId ? payload.questionId : null;
+  let questionId = typeof doc?.questionId === 'string' && doc.questionId ? doc.questionId : null;
+  if (!questionId && typeof payload.questionId === 'string' && payload.questionId) {
+    questionId = payload.questionId;
+  }
   let answerId = typeof payload.value === 'string' && payload.value ? payload.value : null;
   const text = typeof payload.text === 'string' ? payload.text : null;
 
@@ -83,6 +86,7 @@ function toRecord(doc) {
     turn: doc.turn,
     lang: doc.lang,
     packetType: doc.packetType,
+    questionId: typeof doc.questionId === 'string' && doc.questionId ? doc.questionId : null,
     at: doc.at,
     ms: doc.ms,
     failed: doc.failed === true,
@@ -118,6 +122,7 @@ export function createTurnsStore(collection) {
         turn: record.turn,
         lang: record.lang,
         packetType: record.packetType,
+        questionId: typeof record.questionId === 'string' && record.questionId ? record.questionId : null,
         at: record.at || new Date().toISOString(),
         ms: record.ms,
         failed: record.failed === true,

@@ -1,34 +1,26 @@
 # Architecture
 
-Working name: sos. Each line is a stub except the Three.js room (`client/src/scene`) and `backend/server.js`.
+Working name: sos. Each turn block lives in its own folder under `backend/blocks/`. The orchestrator in `backend/pipeline/` is the only place that knows the block list and which steps run for `text`, `answer` and `open`.
 
-- Block 1 entry — `backend/api/entry.js` (stub)
-- Block 2 synonyms — `backend/understanding/synonyms.js` (stub)
-- Block 3 ai-choose — `backend/understanding/ai-choose.js` (stub)
-- Block 4 threshold — `backend/understanding/threshold.js` (stub)
-- Block 5 receive — `backend/understanding/receive.js` (stub)
-- Block 6 remember — `backend/profile/remember.js` (stub)
-- Block 7 needs — `backend/needs/rebuild.js`, `match.js`, `compare-scene.js` (stub)
-- Block 8 decide — `backend/decide/decide.js` (stub)
-- Block 9 staging plan — `backend/staging/plan.js` (stub)
-- Block 10 staging validate — `backend/staging/validate.js` and `backend/staging/checks/` (stub)
-- Block 10.1 conflict — `backend/staging/conflict.js` (stub)
-- Block 11 scene — `backend/scene/build-scene.js` (stub)
-- Block 12 director — `backend/director/next-question.js` (stub)
-- Block 13 response — `backend/response/compose.js` (stub)
-- `backend/api` — entry and routes (stub)
-- `backend/pipeline` — run-turn, router, packets, trace (stub)
-- `backend/understanding` — synonyms, ai-choose, threshold, receive (stub)
-- `backend/profile` — remember (stub)
-- `backend/needs` — rebuild, match, compare-scene (stub)
-- `backend/decide` — decide (stub)
-- `backend/staging` — plan, validate, conflict, checks (stub)
-- `backend/scene` — build-scene (stub)
-- `backend/director` — next question (stub)
-- `backend/response` — compose (stub)
-- `backend/ai` — client and prompt files (stub)
-- `backend/sessions` — session store (stub)
-- `backend/config` — config (stub)
+- CL-1 entry — `backend/blocks/cl-1-entry/`
+- AI-1 dictionary — `backend/blocks/ai-1-dictionary/`
+- AI-2 choose — `backend/blocks/ai-2-choose/` (stub)
+- AI-3 threshold — `backend/blocks/ai-3-threshold/` (stub)
+- DM-1 receive — `backend/blocks/dm-1-receive/`
+- DM-2 remember — `backend/blocks/dm-2-remember/`
+- NP-1 needs — `backend/blocks/np-1-needs/` (stub)
+- DM-3 decide — `backend/blocks/dm-3-decide/` (stub)
+- ST-1 what — `backend/blocks/st-1-what/` (stub)
+- ST-2 where — `backend/blocks/st-2-where/` (stub)
+- DM-4 conflict — `backend/blocks/dm-4-conflict/` (stub)
+- SC-1 scene — `backend/blocks/sc-1-scene/`
+- DM-5 next — `backend/blocks/dm-5-next/`
+- DM-6 response — `backend/blocks/dm-6-response/`
+- `backend/blocks/shared/` — helpers used by more than one block or by a block and the dialog service
+- `backend/pipeline` — orchestrator, run-turn, packets, trace
+- `backend/ai` — client and prompt files
+- `backend/sessions` — session store
+- `backend/config` — config
 - `client` — Vite room is real; api, session, chat, summary, order are stubs
 - `admin` — separate Vite admin app, served at `/admin/`
 - `data` — empty JSON placeholders (stub)

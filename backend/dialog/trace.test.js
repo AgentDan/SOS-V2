@@ -84,6 +84,10 @@ function stepIds(record) {
   return (record.steps || []).map((step) => step.id);
 }
 
+function stepFiles(record) {
+  return (record.steps || []).map((step) => step.file);
+}
+
 describe('dialog turn traces', () => {
   it('records steps CL-1, DM-1, DM-2, SC-1, DM-5, DM-6 for a button answer', async () => {
     const { service, turns } = setup();
@@ -94,6 +98,15 @@ describe('dialog turn traces', () => {
     });
     const answerTurn = turns.rows.find((row) => row.packetType === 'answer');
     assert.deepEqual(stepIds(answerTurn), ['CL-1', 'DM-1', 'DM-2', 'SC-1', 'DM-5', 'DM-6']);
+    assert.deepEqual(stepFiles(answerTurn), [
+      'backend/blocks/cl-1-entry/index.js',
+      'backend/blocks/dm-1-receive/index.js',
+      'backend/blocks/dm-2-remember/index.js',
+      'backend/blocks/sc-1-scene/index.js',
+      'backend/blocks/dm-5-next/index.js',
+      'backend/blocks/dm-6-response/index.js',
+    ]);
+    assert.equal(answerTurn.questionId, 'Q-01');
   });
 
   it('records steps CL-1, AI-1, DM-1, DM-2, SC-1, DM-5, DM-6 for an exact phrase', async () => {
@@ -105,6 +118,15 @@ describe('dialog turn traces', () => {
     });
     const textTurn = turns.rows.find((row) => row.packetType === 'text');
     assert.deepEqual(stepIds(textTurn), ['CL-1', 'AI-1', 'DM-1', 'DM-2', 'SC-1', 'DM-5', 'DM-6']);
+    assert.deepEqual(stepFiles(textTurn), [
+      'backend/blocks/cl-1-entry/index.js',
+      'backend/blocks/ai-1-dictionary/index.js',
+      'backend/blocks/dm-1-receive/index.js',
+      'backend/blocks/dm-2-remember/index.js',
+      'backend/blocks/sc-1-scene/index.js',
+      'backend/blocks/dm-5-next/index.js',
+      'backend/blocks/dm-6-response/index.js',
+    ]);
   });
 
   it('records steps CL-1 and AI-1 when a phrase matches nothing and leaves the profile unchanged', async () => {
@@ -121,6 +143,11 @@ describe('dialog turn traces', () => {
     assert.equal(after.currentQuestionId, before.currentQuestionId);
     const textTurn = turns.rows.find((row) => row.packetType === 'text');
     assert.deepEqual(stepIds(textTurn), ['CL-1', 'AI-1']);
+    assert.deepEqual(stepFiles(textTurn), [
+      'backend/blocks/cl-1-entry/index.js',
+      'backend/blocks/ai-1-dictionary/index.js',
+    ]);
+    assert.equal(textTurn.questionId, 'Q-01');
   });
 
   it('records steps CL-1, SC-1, DM-5, DM-6 when the chat opens', async () => {
@@ -128,7 +155,14 @@ describe('dialog turn traces', () => {
     await service.start(ids);
     assert.equal(turns.rows.length, 1);
     assert.equal(turns.rows[0].packetType, 'open');
+    assert.equal(turns.rows[0].questionId, null);
     assert.deepEqual(stepIds(turns.rows[0]), ['CL-1', 'SC-1', 'DM-5', 'DM-6']);
+    assert.deepEqual(stepFiles(turns.rows[0]), [
+      'backend/blocks/cl-1-entry/index.js',
+      'backend/blocks/sc-1-scene/index.js',
+      'backend/blocks/dm-5-next/index.js',
+      'backend/blocks/dm-6-response/index.js',
+    ]);
   });
 
   it('still completes the client turn when saving the trace fails', async () => {
