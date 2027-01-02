@@ -11,7 +11,8 @@ import { ProjectHeader } from './ProjectHeader.jsx';
 import { ProjectTabs } from './ProjectTabs.jsx';
 import { DialoguePanel } from './dialogue/DialoguePanel.jsx';
 import { JournalPanel } from './JournalPanel.jsx';
-import { PultPanel } from './PultPanel.jsx';
+import { HubPanel } from './HubPanel.jsx';
+import { DataPanel } from './DataPanel.jsx';
 import { getUser } from '../../../shared/lib/session.js';
 import { useChrome } from '../../../shared/chrome.js';
 
@@ -49,15 +50,19 @@ export function ProjectBody({
   onTypesCount,
 }) {
   const [catalogEpoch, setCatalogEpoch] = useState(0);
-  const showPult = getUser()?.role === 'dev';
-  const tab = mainTab === 'pult' && !showPult ? 'catalog' : mainTab;
-  const { setHidePageTitle } = useChrome();
-  const compact = tab === 'pult';
+  const showHub = getUser()?.role === 'dev';
+  const tab = (mainTab === 'hub' || mainTab === 'data') && !showHub ? 'catalog' : mainTab;
+  const { setHidePageTitle, setFitViewport } = useChrome();
+  const fillViewport = tab === 'hub';
 
   useEffect(() => {
-    setHidePageTitle(compact);
-    return () => setHidePageTitle(false);
-  }, [compact, setHidePageTitle]);
+    setHidePageTitle(true);
+    setFitViewport(fillViewport);
+    return () => {
+      setHidePageTitle(false);
+      setFitViewport(false);
+    };
+  }, [fillViewport, setFitViewport, setHidePageTitle]);
   if (loading) {
     return (
       <p className="text-sm text-muted" role="status">
@@ -97,13 +102,13 @@ export function ProjectBody({
   }
 
   return (
-    <>
+    <div className={fillViewport ? 'flex min-h-0 flex-1 flex-col' : undefined}>
       {actionError ? (
         <div className="mb-3 rounded-ctl bg-danger-soft px-3.5 py-3 text-danger" role="alert">
           {actionError}
         </div>
       ) : null}
-      <div className="relative z-20">
+      <div className="relative z-20 shrink-0">
         <ProjectHeader
           project={project}
           projects={projects}
@@ -126,12 +131,13 @@ export function ProjectBody({
           onExport={onExport}
           onRename={onRename}
           onDelete={onDelete}
-          compact={compact}
         />
       </div>
-      <FrameBody>
-        <ProjectTabs mainTab={tab} onSelect={onMainTab} showPult={showPult} />
-        <Sheet attached tabsInside={tab === 'catalog'}>
+      <FrameBody compact className={fillViewport ? 'min-h-0' : ''}>
+        <div className="shrink-0">
+          <ProjectTabs mainTab={tab} onSelect={onMainTab} showHub={showHub} />
+        </div>
+        <Sheet attached tabsInside={tab === 'catalog'} compact={fillViewport || tab === 'data'}>
           {tab === 'catalog' ? (
             <>
               <CatalogTabs counts={project.counts} section={section} onSelect={onSection} />
@@ -159,13 +165,22 @@ export function ProjectBody({
             <DialoguePanel key={project.id} projectId={project.id} />
           ) : tab === 'journal' ? (
             <JournalPanel key={project.id} projectId={project.id} />
-          ) : tab === 'pult' ? (
-            <PultPanel key={project.id} projectId={project.id} onOpenTab={onMainTab} />
+          ) : tab === 'hub' ? (
+            <HubPanel key={project.id} projectId={project.id} onOpenTab={onMainTab} />
+          ) : tab === 'data' ? (
+            <DataPanel
+              key={project.id}
+              projectId={project.id}
+              onOpenTab={(nextTab, nextSection) => {
+                onMainTab(nextTab);
+                if (nextSection) onSection(nextSection);
+              }}
+            />
           ) : (
             <p className="mt-4 text-muted">Not built yet</p>
           )}
         </Sheet>
       </FrameBody>
-    </>
+    </div>
   );
 }

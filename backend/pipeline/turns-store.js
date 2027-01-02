@@ -70,6 +70,7 @@ function toListItem(doc) {
     packetType: doc.packetType,
     ms: doc.ms,
     failed: doc.failed === true,
+    undone: doc.undone === true,
     stepCount: Number.isInteger(doc.stepCount) ? doc.stepCount : (Array.isArray(doc.steps) ? doc.steps.length : 0),
   };
   const summary = turnSummary(doc);
@@ -90,6 +91,7 @@ function toRecord(doc) {
     at: doc.at,
     ms: doc.ms,
     failed: doc.failed === true,
+    undone: doc.undone === true,
     steps: Array.isArray(doc.steps) ? doc.steps : [],
   };
 }
@@ -126,6 +128,7 @@ export function createTurnsStore(collection) {
         at: record.at || new Date().toISOString(),
         ms: record.ms,
         failed: record.failed === true,
+        undone: record.undone === true,
         stepCount: steps.length,
         steps,
       };
@@ -152,6 +155,28 @@ export function createTurnsStore(collection) {
     async get(projectId, turnId) {
       await ready();
       return toRecord(await collection.findOne({ projectId, id: turnId }));
+    },
+
+    async listForUser(projectId, userId) {
+      await ready();
+      const docs = await collection
+        .find({ projectId, userId })
+        .sort({ at: -1 })
+        .toArray();
+      return docs.map((doc) => ({
+        ...toListItem(doc),
+        questionId: typeof doc.questionId === 'string' && doc.questionId ? doc.questionId : null,
+      }));
+    },
+
+    async markUndoneFrom(projectId, userId, fromAt) {
+      await ready();
+      if (!projectId || !userId || !fromAt) return 0;
+      const result = await collection.updateMany(
+        { projectId, userId, at: { $gte: fromAt } },
+        { $set: { undone: true } },
+      );
+      return result.modifiedCount;
     },
 
     async removeProject(projectId) {

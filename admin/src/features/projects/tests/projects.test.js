@@ -107,5 +107,8 @@ describe('project header actions', () => {
     }));
     assert.match(html, /aria-label="Project actions"/);
     assert.match(html, /aria-haspopup="menu"/);
+    assert.match(html, /Office Desks/);
+    assert.equal(html.includes('>Project<'), false);
+    assert.equal(html.includes('Created'), false);
   });
 });

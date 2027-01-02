@@ -2,6 +2,7 @@ import { asObject } from '../shared/phrases.js';
 
 export const code = 'DM-2';
 export const title = 'Remember';
+export const shortTitle = 'Remember';
 export const description = 'Это блокнот продавца: ответ клиента записывается как потребность, например «стол не уже 140 см».';
 export const inCode = true;
 export const settings = 'вкладка Dialogue';

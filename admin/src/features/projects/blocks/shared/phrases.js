@@ -1,5 +1,5 @@
 import { isCutField } from '../../model/turns.js';
-import { pultPick, questionById, turnQuestionId } from '../../model/pult.js';
+import { hubPick, questionById, turnQuestionId } from '../../model/hub.js';
 
 export function asObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || isCutField(value)) return null;
@@ -14,10 +14,10 @@ export function answerLabelById(questions, questionId, answerId) {
   if (!answerId) return '';
   const question = questionById(questions, questionId);
   const fromQuestion = (question?.answers || []).find((item) => item.id === answerId);
-  if (fromQuestion) return pultPick(fromQuestion.label) || '';
+  if (fromQuestion) return hubPick(fromQuestion.label) || '';
   for (const item of questions || []) {
     const found = (item.answers || []).find((answer) => answer.id === answerId);
-    if (found) return pultPick(found.label) || '';
+    if (found) return hubPick(found.label) || '';
   }
   return '';
 }
@@ -25,7 +25,7 @@ export function answerLabelById(questions, questionId, answerId) {
 export function questionTextById(questions, questionId) {
   const question = questionById(questions, questionId);
   if (!question) return '';
-  return pultPick(question.text) || '';
+  return hubPick(question.text) || '';
 }
 
 export function blockName(step) {

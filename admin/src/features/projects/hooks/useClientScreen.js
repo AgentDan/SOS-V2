@@ -12,7 +12,7 @@ import {
   turnFromPayload,
 } from '../model/clientScreen.js';
 
-export function useClientScreen({ projectId, open, onTurn, initialUserId = '' }) {
+export function useClientScreen({ projectId, open, onTurn, initialUserId = '', revision = 0 }) {
   const [clients, setClients] = useState([]);
   const [clientsReady, setClientsReady] = useState(false);
   const [userId, setUserId] = useState('');
@@ -109,12 +109,12 @@ export function useClientScreen({ projectId, open, onTurn, initialUserId = '' })
       return undefined;
     }
     if (!clientsReady || !userId) return undefined;
-    const key = `${userId}:${lang}`;
+    const key = `${userId}:${lang}:${revision}`;
     if (startedRef.current === key) return undefined;
     startedRef.current = key;
     run(() => startTestClient(projectId, userId, lang));
     return undefined;
-  }, [clientsReady, lang, open, projectId, run, userId]);
+  }, [clientsReady, lang, open, projectId, revision, run, userId]);
 
   return {
     clients,

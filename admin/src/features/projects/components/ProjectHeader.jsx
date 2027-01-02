@@ -27,14 +27,10 @@ export function ProjectHeader({
   onDelete,
   loadingProject = false,
   exporting = false,
-  compact = false,
 }) {
   return (
-    <FrameBand compact={compact}>
+    <FrameBand compact>
       <div ref={switcherRef} className="relative min-w-0">
-        {compact ? null : (
-          <p className="m-0 text-cap font-semibold tracking-[0.08em] text-rail-muted uppercase">Project</p>
-        )}
         {renaming ? (
           <>
             <form className="flex items-center gap-2 text-ink" onSubmit={onRenameSubmit}>
@@ -68,7 +64,7 @@ export function ProjectHeader({
         ) : (
           <button
             type="button"
-            className={`inline-flex cursor-pointer items-center gap-2 rounded-ctl border-0 bg-transparent p-0 font-display font-semibold text-white hover:text-rail-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember ${compact ? 'text-ui' : 'text-xl'}`}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-ctl border-0 bg-transparent p-0 font-display text-ui font-semibold text-white hover:text-rail-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
             aria-expanded={switcherOpen}
             aria-haspopup="listbox"
             onClick={onToggleSwitcher}
@@ -78,9 +74,6 @@ export function ProjectHeader({
               <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
             </svg>
           </button>
-        )}
-        {compact ? null : (
-          <p className="mt-0.5 text-cap text-rail-muted">{project.changedLabel}</p>
         )}
         {switcherOpen ? (
           <ProjectSwitcher

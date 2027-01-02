@@ -6,7 +6,9 @@ import { pickRememberedProject, writeProjectHash } from '../hooks/useRememberedP
 import { projectNameError } from '../model/project.js';
 import { DeleteProjectDialog } from '../components/DeleteProjectDialog.jsx';
 import { NewProjectDialog } from '../components/NewProjectDialog.jsx';
+import { defaultProjectTab } from '../components/ProjectTabs.jsx';
 import { ProjectBody } from '../components/ProjectBody.jsx';
+import { getUser } from '../../../shared/lib/session.js';
 
 export function ProjectWorkspacePage() {
   const api = useProjects();
@@ -17,7 +19,7 @@ export function ProjectWorkspacePage() {
   const [error, setError] = useState('');
   const [projects, setProjects] = useState([]);
   const [currentId, setCurrentId] = useState(null);
-  const [mainTab, setMainTab] = useState('catalog');
+  const [mainTab, setMainTab] = useState(() => defaultProjectTab(getUser()?.role));
   const [section, setSection] = useState('products');
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [switcherQuery, setSwitcherQuery] = useState('');
@@ -112,7 +114,7 @@ export function ProjectWorkspacePage() {
       setProjects(data.projects);
       setCurrentId(created.id);
       setDialog(null);
-      setMainTab('catalog');
+      setMainTab(defaultProjectTab(getUser()?.role));
       setSection('products');
       writeProjectHash(created.id);
     } catch (err) {
@@ -151,7 +153,7 @@ export function ProjectWorkspacePage() {
       const data = await api.load();
       setProjects(data.projects);
       setCurrentId(created.id);
-      setMainTab('catalog');
+      setMainTab(defaultProjectTab(getUser()?.role));
       setSection('products');
       writeProjectHash(created.id);
     } catch (err) {
@@ -188,7 +190,7 @@ export function ProjectWorkspacePage() {
   }, [currentId]);
 
   return (
-    <div className="min-h-full text-ink">
+    <div className="flex min-h-0 flex-1 flex-col text-ink">
       <input
         ref={fileRef}
         type="file"

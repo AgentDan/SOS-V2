@@ -1,5 +1,6 @@
 export const code = 'DM-4';
 export const title = 'Conflict';
+export const shortTitle = 'Conflict';
 export const description = 'Это дипломат: объясняет, почему не получилось, и предлагает выход.';
 export const inCode = false;
 export const settings = 'вкладка Dialogue';

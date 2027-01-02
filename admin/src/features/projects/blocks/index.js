@@ -12,10 +12,10 @@ import * as dm4 from './dm-4-conflict/index.js';
 import * as sc1 from './sc-1-scene/index.js';
 import * as dm5 from './dm-5-next/index.js';
 import * as dm6 from './dm-6-response/index.js';
-import { linksForBlock, PULT_LINKS } from './shared/links.js';
+import { linksForBlock, HUB_LINKS } from './shared/links.js';
 import { blockName } from './shared/phrases.js';
 
-export { linksForBlock, PULT_LINKS };
+export { linksForBlock, HUB_LINKS };
 
 function asBlock(mod) {
   return {
@@ -29,20 +29,21 @@ function asBlock(mod) {
     diagramCaption: mod.diagramCaption,
     diagramTurnCaption: mod.diagramTurnCaption,
     boardCaption: mod.boardCaption,
+    shortTitle: mod.shortTitle,
   };
 }
 
-export const PULT_BLOCKS = [
+export const HUB_BLOCKS = [
   cl1, ai1, ai2, ai3, dm1, dm2, np1, dm3, st1, st2, dm4, sc1, dm5, dm6,
 ].map(asBlock);
 
-const BLOCK_BY_CODE = new Map(PULT_BLOCKS.map((block) => [block.code, block]));
+const BLOCK_BY_CODE = new Map(HUB_BLOCKS.map((block) => [block.code, block]));
 
-export function pultBlockByCode(code) {
+export function hubBlockByCode(code) {
   return BLOCK_BY_CODE.get(code) || null;
 }
 
-export function isPultBlockCode(code) {
+export function isHubBlockCode(code) {
   return BLOCK_BY_CODE.has(code);
 }
 
@@ -51,7 +52,7 @@ export function stepPhrase(step, { questions, turn } = {}) {
   if (step.error) {
     return { text: String(step.error), failed: true };
   }
-  const block = pultBlockByCode(step.id);
+  const block = hubBlockByCode(step.id);
   const built = typeof block?.phrase === 'function' ? block.phrase(step, questions, turn) : '';
   if (built) return { text: built, failed: false };
   return { text: blockName(step), failed: false };

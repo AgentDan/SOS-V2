@@ -2,6 +2,7 @@ import { answerLabelById, asObject, quoted, turnQuestionId } from '../shared/phr
 
 export const code = 'DM-1';
 export const title = 'Receive · Understand';
+export const shortTitle = 'Receive';
 export const description = 'Это приёмщик: проверяет, что ответ относится к тому вопросу, который сейчас задан.';
 export const inCode = true;
 export const settings = '—';

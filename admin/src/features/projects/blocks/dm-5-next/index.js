@@ -2,6 +2,7 @@ import { asObject, questionTextById, quoted } from '../shared/phrases.js';
 
 export const code = 'DM-5';
 export const title = 'Next step';
+export const shortTitle = 'Next step';
 export const description = 'Это очередь вопросов: выбирает ровно один следующий.';
 export const inCode = true;
 export const settings = 'вкладка Dialogue';

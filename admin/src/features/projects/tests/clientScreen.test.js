@@ -6,7 +6,7 @@ import {
   staleQuestionFromError,
   textAnswer,
 } from '../model/clientScreen.js';
-import { clientLogin } from '../model/pult.js';
+import { clientLogin } from '../model/hub.js';
 
 describe('client screen model', () => {
   it('treats buttons and catalog as choice forms', () => {
@@ -34,7 +34,7 @@ describe('client screen model', () => {
     assert.equal(staleQuestionFromError({ status: 409, data: { error: 'Пользователь не привязан к проекту' } }), null);
   });
 
-  it('marks a test client in the pult login helper', () => {
+  it('marks a test client in the hub login helper', () => {
     const info = clientLogin('u1', [{ id: 'u1', login: 'tester', test: true }]);
     assert.equal(info.login, 'tester');
     assert.equal(info.test, true);

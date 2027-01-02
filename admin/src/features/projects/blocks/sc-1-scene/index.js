@@ -2,6 +2,7 @@ import { asObject } from '../shared/phrases.js';
 
 export const code = 'SC-1';
 export const title = 'Scene';
+export const shortTitle = 'Scene';
 export const description = 'Это витрина: показывает клиенту комнату в том виде, какой она стала.';
 export const inCode = true;
 export const diagramCaption = 'собрать сцену';

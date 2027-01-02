@@ -2,6 +2,7 @@ import { answerLabelById, asObject, quoted, turnQuestionId } from '../shared/phr
 
 export const code = 'AI-1';
 export const title = 'AI layer 1 (code)';
+export const shortTitle = 'Dictionary';
 export const description = 'Это словарик. Если фраза клиента есть в списке готовых слов, дорогой ИИ не нужен.';
 export const inCode = true;
 export const settings = 'вкладка Dialogue (синонимы ответов)';

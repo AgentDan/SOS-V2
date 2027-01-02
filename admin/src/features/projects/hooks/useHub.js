@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getTurn, listTurns } from '../api/turns.api.js';
-import { getPultDialogue, getPultUserDialog, listPultUsers } from '../api/pult.api.js';
+import { getHubDialogue, getHubUserDialog, listHubUsers, stepBackHubUserDialog } from '../api/hub.api.js';
 import { mergeTurnPages } from '../model/turns.js';
 import {
-  defaultPultClientId,
+  currentDialogTurns,
+  defaultHubClientId,
   mergeNewTurns,
   newestClientTurn,
   turnsForQuestion,
-} from '../model/pult.js';
+} from '../model/hub.js';
 
 const POLL_MS = 3000;
 
@@ -27,7 +28,7 @@ async function loadTurnPages(projectId) {
   return { turns, hasMore: false };
 }
 
-export function usePult(projectId) {
+export function useHub(projectId) {
   const [turns, setTurns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -52,6 +53,7 @@ export function usePult(projectId) {
   const pickedClientRef = useRef(false);
   const pickedQuestionRef = useRef(false);
   const dialogRef = useRef(null);
+  const dialogClientIdRef = useRef('');
 
   turnsRef.current = turns;
   usersRef.current = users;
@@ -65,8 +67,8 @@ export function usePult(projectId) {
     if (!projectId) return;
     try {
       const [usersData, dialogueData] = await Promise.all([
-        listPultUsers(),
-        getPultDialogue(projectId),
+        listHubUsers(),
+        getHubDialogue(projectId),
       ]);
       setUsers(Array.isArray(usersData?.users) ? usersData.users : []);
       setQuestions(Array.isArray(dialogueData?.questions) ? dialogueData.questions : []);
@@ -79,28 +81,30 @@ export function usePult(projectId) {
     if (!userId) {
       setClientDialog(null);
       setClientError('');
-      return;
+      return null;
     }
     const known = usersRef.current.find((item) => item.id === userId);
     if (usersRef.current.length && !known) {
       setClientDialog(null);
       setClientError('');
-      return;
+      return null;
     }
     try {
-      const record = await getPultUserDialog(userId);
+      const record = await getHubUserDialog(userId);
       setClientDialog(record);
       setClientError('');
+      return record;
     } catch (err) {
       setClientDialog(null);
       setClientError(err.message || 'Could not load the client');
+      return null;
     }
   }, []);
 
   const applyDefaultQuestion = useCallback((nextTurns, nextClientId, dialog) => {
     if (pickedQuestionRef.current && questionIdRef.current) return;
     const currentId = dialog?.current?.id || '';
-    const newest = newestClientTurn(nextTurns, nextClientId);
+    const newest = newestClientTurn(currentDialogTurns(nextTurns, dialog), nextClientId);
     const fromTurn = newest?.summary?.questionId || newest?.questionId || '';
     const nextId = currentId || fromTurn || questionsRef.current[0]?.id || '';
     if (nextId) setQuestionId(nextId);
@@ -140,15 +144,19 @@ export function usePult(projectId) {
       const incoming = (data?.turns || []).filter((item) => item?.id && !previousIds.has(item.id));
       setTurns(merged);
 
+      let dialog = dialogRef.current;
       if (reloadMeta || incoming.length) {
         await loadUsersAndQuestions();
-        await loadClientDialog(clientIdRef.current);
+        dialog = await loadClientDialog(clientIdRef.current);
       }
 
       const selectedClient = clientIdRef.current;
-      const newest = newestClientTurn(merged, selectedClient);
+      const currentTurns = currentDialogTurns(merged, dialog);
+      const newest = newestClientTurn(currentTurns, selectedClient);
       const newestIncoming = incoming.find((item) => (
-        item.userId === selectedClient && item.packetType !== 'open'
+        item.userId === selectedClient
+        && item.packetType !== 'open'
+        && currentTurns.some((turn) => turn.id === item.id)
       ));
       if (watchingLastRef.current && newestIncoming && newest) {
         const nextQuestionId = newest.summary?.questionId || newest.questionId || '';
@@ -186,15 +194,21 @@ export function usePult(projectId) {
 
   useEffect(() => {
     if (pickedClientRef.current && clientId) return;
-    const nextId = defaultPultClientId(turns, users, projectId);
+    const nextId = defaultHubClientId(turns, users, projectId);
     if (nextId && nextId !== clientId) setClientId(nextId);
   }, [clientId, projectId, turns, users]);
 
   useEffect(() => {
     if (!clientId) {
+      dialogClientIdRef.current = '';
       setClientDialog(null);
       setClientError('');
       return undefined;
+    }
+    if (dialogClientIdRef.current !== clientId) {
+      dialogClientIdRef.current = clientId;
+      setClientDialog(null);
+      setClientError('');
     }
     const known = users.find((item) => item.id === clientId);
     if (users.length && !known) {
@@ -206,7 +220,7 @@ export function usePult(projectId) {
 
     let cancelled = false;
     setClientError('');
-    getPultUserDialog(clientId)
+    getHubUserDialog(clientId)
       .then((record) => {
         if (!cancelled) setClientDialog(record);
       })
@@ -231,9 +245,13 @@ export function usePult(projectId) {
       setTurnId(null);
       return;
     }
-    const matches = turnsForQuestion(turns, clientId, questionId);
+    const matches = turnsForQuestion(
+      currentDialogTurns(turns, clientDialog),
+      clientId,
+      questionId,
+    );
     setTurnId(matches[0]?.id || null);
-  }, [clientId, questionId, turns]);
+  }, [clientDialog, clientId, questionId, turns]);
 
   useEffect(() => {
     if (!projectId || !turnId) {
@@ -281,11 +299,16 @@ export function usePult(projectId) {
       setClientId(id);
       setQuestionId('');
       setTurnId(null);
+      setClientDialog(null);
+      setClientError('');
     },
     selectQuestion: (id) => {
       pickedQuestionRef.current = true;
       setQuestionId(id);
-      const newest = newestClientTurn(turnsRef.current, clientIdRef.current);
+      const newest = newestClientTurn(
+        currentDialogTurns(turnsRef.current, dialogRef.current),
+        clientIdRef.current,
+      );
       const newestQuestionId = newest?.summary?.questionId || newest?.questionId || '';
       const currentId = dialogRef.current?.current?.id || '';
       watchingLastRef.current = id === newestQuestionId || id === currentId;
@@ -300,7 +323,9 @@ export function usePult(projectId) {
       await pollTurns({ reloadMeta: true });
     },
     reload: async () => {
-      if (listBusyRef.current) return;
+      while (listBusyRef.current) {
+        await new Promise((resolve) => setTimeout(resolve, 40));
+      }
       await pollTurns({ reloadMeta: true });
       if (projectId && turnIdRef.current) {
         try {
@@ -310,6 +335,25 @@ export function usePult(projectId) {
           setDetailError(err.message || 'Could not load the turn');
         }
       }
+    },
+    stepBack: async () => {
+      const userId = clientIdRef.current;
+      if (!userId || !projectId) return null;
+      const result = await stepBackHubUserDialog(userId);
+      watchingLastRef.current = true;
+      pickedQuestionRef.current = true;
+      while (listBusyRef.current) {
+        await new Promise((resolve) => setTimeout(resolve, 40));
+      }
+      const data = await loadTurnPages(projectId);
+      setTurns(data.turns);
+      await loadUsersAndQuestions();
+      const dialog = await loadClientDialog(userId);
+      const nextQuestionId = result?.questionId || dialog?.current?.id || '';
+      if (nextQuestionId) setQuestionId(nextQuestionId);
+      setTurnId(null);
+      setSelected(null);
+      return result;
     },
   };
 }

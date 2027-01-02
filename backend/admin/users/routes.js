@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { hashPassword } from '../../auth/passwords.js';
-import { publicUser, readUserStatus, USER_ROLES, USER_STATUSES } from '../../auth/users-store.js';
+import { publicUser, readUserStatus, readUserTest, USER_ROLES, USER_STATUSES } from '../../auth/users-store.js';
 import { pickLang } from '../../dialog/langs.js';
 
 const LOGIN_PATTERN = /^[A-Za-z0-9_-]+$/;
@@ -141,7 +141,7 @@ function questionTextFor(list, questionId) {
 }
 
 function currentQuestion(list, profile, status) {
-  if (status === 'done' || status === 'not-started') return null;
+  if (status === 'done') return null;
   const id = profile?.currentQuestionId;
   if (!id) return null;
   const question = findQuestion(list, id);
@@ -161,7 +161,33 @@ function dialogSteps(profile, list) {
   }));
 }
 
-export function createUsersRoutes({ users, projects, sessions, authConfig, requirePermission, profiles, questions }) {
+function turnQuestionId(turn) {
+  if (typeof turn?.questionId === 'string' && turn.questionId) return turn.questionId;
+  if (typeof turn?.summary?.questionId === 'string' && turn.summary.questionId) return turn.summary.questionId;
+  return '';
+}
+
+function turnRecordedAnswer(turn, answer) {
+  if (!turn || turn.undone === true) return false;
+  if (turn.packetType === 'open') return false;
+  if (turnQuestionId(turn) !== answer.questionId) return false;
+  if (turn.summary?.understood === false) return false;
+  const answerId = turn.summary?.answerId;
+  if (answer.answerId && answerId && answerId !== answer.answerId) return false;
+  return true;
+}
+
+export function createUsersRoutes({
+  users,
+  projects,
+  sessions,
+  authConfig,
+  requirePermission,
+  requireRole,
+  profiles,
+  questions,
+  turns,
+}) {
   const router = Router();
   router.use(requirePermission('users'));
 
@@ -217,6 +243,62 @@ export function createUsersRoutes({ users, projects, sessions, authConfig, requi
         answeredCount: steps.length,
         steps,
         current: currentQuestion(list, profile, status),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/users/:id/dialog/step-back', requireRole('dev'), async (req, res, next) => {
+    try {
+      const target = await loadClientTarget(req, res);
+      if (!target) return;
+
+      if (!readUserTest(target)) {
+        sendError(res, 403, 'Шаг назад доступен только для тестового клиента');
+        return;
+      }
+
+      if (!target.projectId) {
+        sendError(res, 409, 'This client has no project');
+        return;
+      }
+
+      const profile = profiles ? await profiles.get(target.id, target.projectId) : null;
+      const answers = Array.isArray(profile?.answers) ? profile.answers : [];
+      if (!answers.length) {
+        sendError(res, 409, 'Нет ответа, который можно отменить');
+        return;
+      }
+
+      const lastAnswer = answers[answers.length - 1];
+      const list = questions ? await questions.list(target.projectId) : [];
+      if (!findQuestion(list, lastAnswer.questionId)) {
+        sendError(res, 409, 'Вопрос последнего ответа больше нет в анкете');
+        return;
+      }
+
+      const userTurns = turns ? await turns.listForUser(target.projectId, target.id) : [];
+      const recorded = userTurns.find((turn) => turnRecordedAnswer(turn, lastAnswer));
+      const fromAt = recorded?.at || lastAnswer.at;
+
+      await profiles.save({
+        ...profile,
+        answers: answers.slice(0, -1),
+        currentQuestionId: lastAnswer.questionId,
+        done: false,
+        createdAt: profile.createdAt,
+      });
+
+      if (turns && fromAt) {
+        await turns.markUndoneFrom(target.projectId, target.id, fromAt);
+      }
+
+      res.json({
+        ok: true,
+        questionId: lastAnswer.questionId,
+        answeredCount: answers.length - 1,
+        startedAt: profile.createdAt || null,
       });
     } catch (err) {
       next(err);

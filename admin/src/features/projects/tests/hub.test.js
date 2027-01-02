@@ -2,27 +2,29 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ProjectTabs } from '../components/ProjectTabs.jsx';
+import { defaultProjectTab, ProjectTabs } from '../components/ProjectTabs.jsx';
 import {
   answerTurns,
   answersProgress,
+  canStepBack,
   clientActionText,
-  defaultPultClientId,
+  defaultHubClientId,
   dialogStatusLabel,
-  filterPultQuestions,
+  filterHubQuestions,
   highlightForTurn,
   mergeNewTurns,
   neighborQuestionId,
   nextSelectedTurnId,
-  pultPick,
+  hubPick,
   systemReplyText,
   turnAnswerText,
   turnQuestionId,
   turnQuestionText,
   turnsForQuestion,
   visibleTurns,
-} from '../model/pult.js';
-import { PULT_BLOCKS, stepPhrase } from '../blocks/index.js';
+  currentDialogTurns,
+} from '../model/hub.js';
+import { HUB_BLOCKS, stepPhrase } from '../blocks/index.js';
 
 const questions = [
   {
@@ -34,7 +36,7 @@ const questions = [
   },
 ];
 
-describe('pult model', () => {
+describe('hub model', () => {
   it('highlights known blocks from a turn and marks a failed step', () => {
     const highlight = highlightForTurn({
       steps: [
@@ -127,9 +129,9 @@ describe('pult model', () => {
   });
 
   it('reads questionnaire texts in Russian, then English', () => {
-    assert.equal(pultPick({ ru: 'Для себя', en: 'For myself', sr: 'Za sebe' }), 'Для себя');
-    assert.equal(pultPick({ ru: '', en: 'For myself', sr: 'Za sebe' }), 'For myself');
-    assert.equal(pultPick({ ru: '', en: '', sr: 'Za sebe' }), '');
+    assert.equal(hubPick({ ru: 'Для себя', en: 'For myself', sr: 'Za sebe' }), 'Для себя');
+    assert.equal(hubPick({ ru: '', en: 'For myself', sr: 'Za sebe' }), 'For myself');
+    assert.equal(hubPick({ ru: '', en: '', sr: 'Za sebe' }), '');
   });
 
   it('hides open turns unless they are shown, and keeps a summary row from ids', () => {
@@ -151,8 +153,8 @@ describe('pult model', () => {
       { id: 'Q-01', phase: 'situation', text: { ru: 'Для кого?', en: 'Who is it for?', sr: '' } },
       { id: 'Q-02', phase: 'needs', text: { ru: '', en: 'How many monitors?', sr: '' } },
     ];
-    assert.deepEqual(filterPultQuestions(catalog, 'монитор').map((item) => item.id), []);
-    assert.deepEqual(filterPultQuestions(catalog, 'How many').map((item) => item.id), ['Q-02']);
+    assert.deepEqual(filterHubQuestions(catalog, 'монитор').map((item) => item.id), []);
+    assert.deepEqual(filterHubQuestions(catalog, 'How many').map((item) => item.id), ['Q-02']);
     assert.equal(neighborQuestionId(catalog, 'Q-01', 1), 'Q-02');
     assert.equal(neighborQuestionId(catalog, 'Q-01', -1), 'Q-01');
     assert.deepEqual(answersProgress({ steps: [{ questionId: 'Q-01' }] }, catalog), { answered: 1, total: 2 });
@@ -164,10 +166,49 @@ describe('pult model', () => {
       { id: 'other', packetType: 'answer', userId: 'c2', summary: { questionId: 'Q-01', answerId: 'self' } },
     ];
     assert.deepEqual(answerTurns(turns).map((item) => item.id), ['new', 'old', 'other']);
-    assert.equal(defaultPultClientId(turns, [], 'p1'), 'c1');
+    assert.equal(defaultHubClientId(turns, [], 'p1'), 'c1');
     assert.equal(turnQuestionId(turns[1]), 'Q-02');
     assert.deepEqual(turnsForQuestion(turns, 'c1', 'Q-02').map((item) => item.id), ['new']);
     assert.deepEqual(turnsForQuestion(turns, 'c1', 'Q-01').map((item) => item.id), ['old']);
+  });
+
+  it('keeps only turns from the current dialog start', () => {
+    const turns = [
+      { id: 'later', at: '2026-12-20T12:00:00.000Z' },
+      { id: 'earlier', at: '2026-12-20T10:00:00.000Z' },
+    ];
+    assert.deepEqual(currentDialogTurns(turns, null), []);
+    assert.deepEqual(currentDialogTurns(turns, { status: 'in-progress' }), []);
+    assert.deepEqual(
+      currentDialogTurns(turns, { startedAt: '2026-12-20T11:00:00.000Z' }).map((item) => item.id),
+      ['later'],
+    );
+    assert.deepEqual(
+      currentDialogTurns(turns, { startedAt: '2026-12-20T09:00:00.000Z' }).map((item) => item.id),
+      ['later', 'earlier'],
+    );
+  });
+
+  it('hides undone turns from the current dialog and from the answer list', () => {
+    const turns = [
+      { id: 'new', at: '2026-12-20T12:00:00.000Z', packetType: 'answer', undone: false },
+      { id: 'gone', at: '2026-12-20T11:30:00.000Z', packetType: 'answer', undone: true },
+      { id: 'open', at: '2026-12-20T11:00:00.000Z', packetType: 'open' },
+    ];
+    assert.deepEqual(
+      currentDialogTurns(turns, { startedAt: '2026-12-20T10:00:00.000Z' }).map((item) => item.id),
+      ['new', 'open'],
+    );
+    assert.deepEqual(visibleTurns(turns, false).map((item) => item.id), ['new']);
+    assert.deepEqual(visibleTurns(turns, true).map((item) => item.id), ['new', 'open']);
+    assert.deepEqual(answerTurns(turns).map((item) => item.id), ['new']);
+  });
+
+  it('allows Step back only for a test client with at least one answer', () => {
+    assert.equal(canStepBack({ test: true, deleted: false, dialog: { answeredCount: 1, steps: [{}] } }), true);
+    assert.equal(canStepBack({ test: true, deleted: false, dialog: { answeredCount: 0, steps: [] } }), false);
+    assert.equal(canStepBack({ test: false, deleted: false, dialog: { answeredCount: 2, steps: [{}, {}] } }), false);
+    assert.equal(canStepBack({ test: true, deleted: true, dialog: { answeredCount: 1, steps: [{}] } }), false);
   });
 
   it('builds block phrases from In and Out, and falls back to the block name', () => {
@@ -259,27 +300,42 @@ describe('pult model', () => {
   });
 
   it('keeps fourteen blocks with the catalog codes', () => {
-    assert.equal(PULT_BLOCKS.length, 14);
-    assert.deepEqual(PULT_BLOCKS.map((item) => item.code), [
+    assert.equal(HUB_BLOCKS.length, 14);
+    assert.deepEqual(HUB_BLOCKS.map((item) => item.code), [
       'CL-1', 'AI-1', 'AI-2', 'AI-3', 'DM-1', 'DM-2', 'NP-1', 'DM-3', 'ST-1', 'ST-2', 'DM-4', 'SC-1', 'DM-5', 'DM-6',
     ]);
   });
 });
 
-describe('pult tab', () => {
-  it('shows Pult only when the tab is allowed', () => {
+describe('hub tab', () => {
+  it('shows Hub only when the tab is allowed', () => {
     const hidden = renderToStaticMarkup(createElement(ProjectTabs, {
       mainTab: 'catalog',
       onSelect() {},
-      showPult: false,
+      showHub: false,
     }));
     const shown = renderToStaticMarkup(createElement(ProjectTabs, {
-      mainTab: 'pult',
+      mainTab: 'hub',
       onSelect() {},
-      showPult: true,
+      showHub: true,
     }));
-    assert.equal(hidden.includes('Pult'), false);
+    assert.equal(hidden.includes('Hub'), false);
+    assert.equal(hidden.includes('Data'), false);
     assert.equal(hidden.includes('Turns'), false);
-    assert.equal(shown.includes('Pult'), true);
+    assert.equal(shown.includes('Hub'), true);
+    assert.equal(shown.includes('Data'), true);
+    assert.ok(shown.indexOf('Hub') < shown.indexOf('Catalog'));
+    assert.ok(shown.indexOf('Catalog') < shown.indexOf('Dialogue'));
+    assert.ok(shown.indexOf('Dialogue') < shown.indexOf('Placement'));
+    assert.ok(shown.indexOf('Placement') < shown.indexOf('Journal'));
+    assert.ok(shown.indexOf('Journal') < shown.indexOf('Data'));
+    assert.equal(shown.includes('01'), true);
+    assert.equal(hidden.includes('01'), true);
+    assert.equal(hidden.includes('Catalog'), true);
+  });
+
+  it('opens Hub first for Dev and Catalog first for Admin', () => {
+    assert.equal(defaultProjectTab('dev'), 'hub');
+    assert.equal(defaultProjectTab('admin'), 'catalog');
   });
 });

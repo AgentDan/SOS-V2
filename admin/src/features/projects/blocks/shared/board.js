@@ -1,18 +1,21 @@
-import { blockStepInTurn, turnSteps } from '../../model/pult.js';
-import { wrapCaption } from './diagram.js';
-import { PULT_LINKS } from './links.js';
+import { blockStepInTurn, turnSteps } from '../../model/hub.js';
+import { HUB_LINKS, mainHubLinks } from './links.js';
 
-export const BOARD_WIDTH = 680;
-export const BOARD_HEIGHT = 430;
-export const BOARD_NODE_W = 108;
+export const CLIENT_CODE = 'клиент';
+export const BOARD_VIEW_X = -2;
+export const BOARD_VIEW_Y = 0;
+export const BOARD_WIDTH = 714;
+export const BOARD_HEIGHT = 336;
+export const BOARD_NODE_W = 116;
 export const BOARD_NODE_H = 48;
-export const BOARD_COLS = [130, 266, 402, 538];
-export const BOARD_ROWS = [30, 120, 210, 300];
-export const BOARD_LABEL_X = 20;
+export const BOARD_CLIENT_H = 32;
+export const BOARD_COLS = [88, 240, 392, 544];
+export const BOARD_ROWS = [12, 100, 188, 276];
+export const BOARD_LABEL_X = 8;
+export const BOARD_CORNER = 6;
+export const BOARD_ARROW = 8;
 
-const COL_GAPS = [114, 252, 388, 524, 663];
-const ROW_GAPS = [15, 99, 189, 279, 400];
-const CAPTION_FIT = 14;
+const CAPTION_FIT = 16;
 
 export const BOARD_LAYOUT = [
   { code: 'CL-1', col: 0, row: 0 },
@@ -26,6 +29,7 @@ export const BOARD_LAYOUT = [
   { code: 'ST-1', col: 0, row: 2 },
   { code: 'ST-2', col: 1, row: 2 },
   { code: 'SC-1', col: 2, row: 2 },
+  { code: CLIENT_CODE, col: 3, row: 2 },
   { code: 'DM-4', col: 1, row: 3 },
   { code: 'DM-5', col: 2, row: 3 },
   { code: 'DM-6', col: 3, row: 3 },
@@ -38,38 +42,25 @@ export const BOARD_ROW_LABELS = [
   { text: 'Ответить', row: 3 },
 ];
 
-export const MAIN_BOARD_LINKS = [
-  ['CL-1', 'AI-1'],
-  ['AI-1', 'AI-2'],
-  ['AI-2', 'AI-3'],
-  ['AI-1', 'DM-1'],
-  ['AI-3', 'DM-1'],
-  ['DM-1', 'DM-2'],
-  ['DM-2', 'NP-1'],
-  ['NP-1', 'DM-3'],
-  ['DM-3', 'ST-1'],
-  ['DM-3', 'DM-5'],
-  ['ST-1', 'ST-2'],
-  ['ST-2', 'SC-1'],
-  ['ST-2', 'DM-4'],
-  ['DM-4', 'DM-5'],
-];
-
 const LAYOUT_BY_CODE = new Map(BOARD_LAYOUT.map((item) => [item.code, item]));
 
 function pairKey(from, to) {
   return `${from}>${to}`;
 }
 
-const MAIN_PAIR_SET = new Set(MAIN_BOARD_LINKS.map(([from, to]) => pairKey(from, to)));
+const MAIN_PAIR_SET = new Set(mainHubLinks().map((link) => pairKey(link.from, link.to)));
 const BOARD_LINK_SET = new Set(
-  PULT_LINKS
+  HUB_LINKS
     .filter((link) => LAYOUT_BY_CODE.has(link.from) && LAYOUT_BY_CODE.has(link.to))
     .map((link) => pairKey(link.from, link.to)),
 );
 
 export function isBoardCode(code) {
   return LAYOUT_BY_CODE.has(code);
+}
+
+export function isClientCode(code) {
+  return code === CLIENT_CODE;
 }
 
 export function isMainBoardPair(from, to) {
@@ -84,17 +75,44 @@ export function isTemporaryBoardPair(from, to) {
   return !isMainBoardPair(from, to) && !isBoardLinkPair(from, to);
 }
 
+export function wrapCaption(text, maxChars) {
+  const value = typeof text === 'string' ? text.trim() : '';
+  if (!value) return [];
+  const words = value.split(/\s+/);
+  const lines = [];
+  let current = '';
+  for (const word of words) {
+    const next = current ? `${current} ${word}` : word;
+    if (current && next.length > maxChars) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = next;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
 export function boardNodeBox(code) {
   const place = LAYOUT_BY_CODE.get(code);
   if (!place) return null;
+  const pad = code === CLIENT_CODE ? 8 : 0;
+  const x = BOARD_COLS[place.col];
+  const y = BOARD_ROWS[place.row] + pad;
+  const h = BOARD_NODE_H - 2 * pad;
   return {
     code,
     col: place.col,
     row: place.row,
-    x: BOARD_COLS[place.col],
-    y: BOARD_ROWS[place.row],
+    x,
+    y,
     w: BOARD_NODE_W,
-    h: BOARD_NODE_H,
+    h,
+    cx: x + BOARD_NODE_W / 2,
+    cy: y + h / 2,
+    right: x + BOARD_NODE_W,
+    bottom: y + h,
   };
 }
 
@@ -102,41 +120,20 @@ export function allBoardBoxes() {
   return BOARD_LAYOUT.map((item) => boardNodeBox(item.code));
 }
 
-function portsOf(box) {
-  return {
-    left: { x: box.x, y: box.y + box.h / 2 },
-    right: { x: box.x + box.w, y: box.y + box.h / 2 },
-    top: { x: box.x + box.w / 2, y: box.y },
-    bottom: { x: box.x + box.w / 2, y: box.y + box.h },
-  };
+function gapY(row, shift) {
+  return BOARD_ROWS[row] + BOARD_NODE_H + 20 + shift;
 }
 
-function cx(box) {
-  return box.x + box.w / 2;
-}
-
-function cy(box) {
-  return box.y + box.h / 2;
-}
-
-function corridorAbove(box) {
-  return ROW_GAPS[box.row];
-}
-
-function corridorBelow(box) {
-  return ROW_GAPS[box.row + 1];
-}
-
-function corridorLeft(box) {
-  return COL_GAPS[box.col];
-}
-
-function corridorRight(box) {
-  return COL_GAPS[box.col + 1];
+function laneX(col, shift) {
+  return BOARD_COLS[col] + BOARD_NODE_W + 18 + shift;
 }
 
 function point(x, y) {
   return { x, y };
+}
+
+function fromPairs(pairs) {
+  return (Array.isArray(pairs) ? pairs : []).map((item) => point(item[0], item[1]));
 }
 
 function samePoint(a, b) {
@@ -209,138 +206,64 @@ export function polylineHitsNodes(points, nodes, exceptCodes = []) {
   return false;
 }
 
-function mainRoute(from, to) {
+export function routeBoardPair(from, to, shift = 0, outDx = 0, inDx = 0) {
   const a = boardNodeBox(from);
   const b = boardNodeBox(to);
-  if (!a || !b) return [];
-  const ap = portsOf(a);
-  const bp = portsOf(b);
-  const key = pairKey(from, to);
+  if (!a || !b || from === to) return [];
 
-  if (key === 'AI-1>DM-1' || key === 'AI-3>DM-1') {
-    const gap = corridorBelow(a);
-    return simplifyPolyline([ap.bottom, point(cx(a), gap), point(cx(b), gap), bp.top]);
-  }
-  if (key === 'DM-3>ST-1') {
-    const gap = corridorBelow(a);
-    return simplifyPolyline([ap.bottom, point(cx(a), gap), point(cx(b), gap), bp.top]);
-  }
-  if (key === 'DM-3>DM-5') {
-    const right = corridorRight(a);
-    const gap = corridorAbove(b);
-    return simplifyPolyline([
-      ap.right,
-      point(right, cy(a)),
-      point(right, gap),
-      point(cx(b), gap),
-      bp.top,
-    ]);
-  }
   if (a.row === b.row && Math.abs(a.col - b.col) === 1) {
-    return a.col < b.col
-      ? simplifyPolyline([ap.right, bp.left])
-      : simplifyPolyline([ap.left, bp.right]);
+    return simplifyPolyline(fromPairs(
+      a.col < b.col ? [[a.right, a.cy], [b.x, b.cy]] : [[a.x, a.cy], [b.right, b.cy]],
+    ));
   }
   if (a.col === b.col && Math.abs(a.row - b.row) === 1) {
-    return a.row < b.row
-      ? simplifyPolyline([ap.bottom, bp.top])
-      : simplifyPolyline([ap.top, bp.bottom]);
-  }
-  return [];
-}
-
-function candidateRoutes(fromBox, toBox) {
-  const ap = portsOf(fromBox);
-  const bp = portsOf(toBox);
-  const routes = [];
-
-  if (fromBox.row === toBox.row) {
-    routes.push(fromBox.col < toBox.col ? [ap.right, bp.left] : [ap.left, bp.right]);
-  }
-  if (fromBox.col === toBox.col) {
-    routes.push(fromBox.row < toBox.row ? [ap.bottom, bp.top] : [ap.top, bp.bottom]);
+    const x = a.cx + (outDx || inDx);
+    return simplifyPolyline(fromPairs(
+      a.row < b.row ? [[x, a.bottom], [x, b.y]] : [[x, a.y], [x, b.bottom]],
+    ));
   }
 
-  const fromYs = [corridorAbove(fromBox), corridorBelow(fromBox)];
-  const toYs = [corridorAbove(toBox), corridorBelow(toBox)];
-  const fromXs = [corridorLeft(fromBox), corridorRight(fromBox)];
-  const toXs = [corridorLeft(toBox), corridorRight(toBox)];
-
-  for (const y of [...fromYs, ...toYs, ...ROW_GAPS]) {
-    const start = y <= fromBox.y ? ap.top : ap.bottom;
-    const end = y <= toBox.y ? bp.top : bp.bottom;
-    routes.push([start, point(cx(fromBox), y), point(cx(toBox), y), end]);
+  const ax = a.cx + outDx;
+  const bx = b.cx + inDx;
+  if (a.row === b.row) {
+    const y = a.row < 3 ? gapY(a.row, shift) : gapY(a.row - 1, shift);
+    const edge = a.row < 3 ? 'bottom' : 'y';
+    return simplifyPolyline(fromPairs([[ax, a[edge]], [ax, y], [bx, y], [bx, b[edge]]]));
   }
 
-  for (const x of [...fromXs, ...toXs, ...COL_GAPS]) {
-    const start = x <= fromBox.x ? ap.left : ap.right;
-    const end = x <= toBox.x ? bp.left : bp.right;
-    routes.push([start, point(x, cy(fromBox)), point(x, cy(toBox)), end]);
+  const down = a.row < b.row;
+  const y1 = down ? gapY(a.row, shift) : gapY(a.row - 1, shift);
+  const y2 = down ? gapY(b.row - 1, shift) : gapY(b.row, shift);
+  const start = [ax, down ? a.bottom : a.y];
+  const end = [bx, down ? b.y : b.bottom];
+  if (y1 === y2) {
+    return simplifyPolyline(fromPairs([start, [ax, y1], [bx, y1], end]));
   }
 
-  for (const y1 of fromYs) {
-    const start = y1 <= fromBox.y ? ap.top : ap.bottom;
-    for (const x of COL_GAPS) {
-      for (const y2 of toYs) {
-        const end = y2 <= toBox.y ? bp.top : bp.bottom;
-        routes.push([
-          start,
-          point(cx(fromBox), y1),
-          point(x, y1),
-          point(x, y2),
-          point(cx(toBox), y2),
-          end,
-        ]);
-      }
-    }
+  let best = null;
+  for (let col = -1; col < 4; col += 1) {
+    const x = col < 0 ? BOARD_COLS[0] - 14 + shift / 2 : laneX(col, shift / 2);
+    const dist = Math.abs(x - ax) + Math.abs(x - bx) + (col < 0 || col === 3 ? 1 : 0);
+    if (!best || dist < best.d) best = { x, d: dist };
   }
-
-  for (const x1 of fromXs) {
-    const start = x1 <= fromBox.x ? ap.left : ap.right;
-    for (const y of ROW_GAPS) {
-      for (const x2 of toXs) {
-        const end = x2 <= toBox.x ? bp.left : bp.right;
-        routes.push([
-          start,
-          point(x1, cy(fromBox)),
-          point(x1, y),
-          point(x2, y),
-          point(x2, cy(toBox)),
-          end,
-        ]);
-      }
-    }
-  }
-
-  return routes.map((route) => simplifyPolyline(route)).filter((route) => route.length >= 2);
-}
-
-export function routeBoardPair(from, to, nodes = allBoardBoxes()) {
-  if (!isBoardCode(from) || !isBoardCode(to) || from === to) return [];
-  if (isMainBoardPair(from, to)) return mainRoute(from, to);
-
-  const fromBox = boardNodeBox(from);
-  const toBox = boardNodeBox(to);
-  const others = (Array.isArray(nodes) ? nodes : allBoardBoxes())
-    .filter((node) => node.code !== from && node.code !== to);
-  const valid = candidateRoutes(fromBox, toBox)
-    .filter((route) => !polylineHitsNodes(route, others));
-  if (!valid.length) return [];
-  valid.sort((left, right) => {
-    const bends = (left.length - right.length);
-    if (bends) return bends;
-    return polylineLength(left) - polylineLength(right);
-  });
-  return valid[0];
+  return simplifyPolyline(fromPairs([
+    start,
+    [ax, y1],
+    [best.x, y1],
+    [best.x, y2],
+    [bx, y2],
+    end,
+  ]));
 }
 
 export function turnBoardCodes(turn) {
   const codes = [];
   for (const step of turnSteps(turn)) {
-    if (!isBoardCode(step?.id)) continue;
+    if (!LAYOUT_BY_CODE.has(step?.id) || step.id === CLIENT_CODE) continue;
     if (codes[codes.length - 1] === step.id) continue;
     codes.push(step.id);
   }
+  if (codes[codes.length - 1] === 'DM-6') codes.push(CLIENT_CODE);
   return codes;
 }
 
@@ -353,8 +276,57 @@ export function turnBoardPairs(turn) {
   return pairs;
 }
 
+export function turnPathCodes(turn) {
+  return turnBoardCodes(turn);
+}
+
+function groupedPairs(code, links = HUB_LINKS) {
+  const map = new Map();
+  for (const link of Array.isArray(links) ? links : []) {
+    if (link.from !== code && link.to !== code) continue;
+    const key = pairKey(link.from, link.to);
+    const group = map.get(key) || { from: link.from, to: link.to, ready: false, items: [] };
+    group.ready = group.ready || link.ready === true;
+    group.items.push(link);
+    map.set(key, group);
+  }
+  return [...map.values()];
+}
+
+export function focusBoardLines(code, path, links = HUB_LINKS) {
+  const list = groupedPairs(code, links);
+  const steps = Array.isArray(path) ? path : [];
+  steps.forEach((step, index) => {
+    const next = steps[index + 1];
+    if (!next || (step !== code && next !== code)) return;
+    if (list.some((group) => group.from === step && group.to === next)) return;
+    list.push({ from: step, to: next, ready: true, temp: true, items: [] });
+  });
+  return list.map((group) => {
+    const incoming = group.to === code;
+    return {
+      ...group,
+      incoming,
+      hot: steps.some((step, index) => step === group.from && steps[index + 1] === group.to),
+      points: routeBoardPair(
+        group.from,
+        group.to,
+        incoming ? -6 : 6,
+        incoming ? 0 : 16,
+        incoming ? -16 : 0,
+      ),
+    };
+  });
+}
+
 function blockMap(blocks) {
   return new Map((Array.isArray(blocks) ? blocks : []).map((block) => [block.code, block]));
+}
+
+function codeInSystem(code, byCode) {
+  if (code === CLIENT_CODE) return true;
+  const block = byCode.get(code);
+  return Boolean(block) && block.inCode !== false;
 }
 
 function captionFits(text) {
@@ -375,17 +347,35 @@ function nodeCaption(block, turn, questions) {
   return fallback;
 }
 
-export function buildBoardDiagram({ blocks, turn, questions } = {}) {
+function lineKind(ready, hot) {
+  if (hot) return 'path';
+  if (ready) return 'ready';
+  return 'pending';
+}
+
+export function neighborCodes(code, lines) {
+  const set = new Set([code]);
+  for (const line of Array.isArray(lines) ? lines : []) {
+    if (line.from === code) set.add(line.to);
+    if (line.to === code) set.add(line.from);
+  }
+  return set;
+}
+
+export function buildBoardDiagram({ blocks, turn, questions, focusCode = null } = {}) {
   const byCode = blockMap(blocks);
   const involved = new Set();
   const failed = new Set();
   for (const step of turnSteps(turn)) {
-    if (!isBoardCode(step?.id)) continue;
+    if (!LAYOUT_BY_CODE.has(step?.id) || step.id === CLIENT_CODE) continue;
     involved.add(step.id);
     if (step.error) failed.add(step.id);
   }
 
-  const nodes = BOARD_LAYOUT.map((place) => {
+  const path = turnBoardCodes(turn);
+  const pathPairs = new Set(turnBoardPairs(turn).map((pair) => pairKey(pair.from, pair.to)));
+
+  const nodes = BOARD_LAYOUT.filter((place) => place.code !== CLIENT_CODE).map((place) => {
     const box = boardNodeBox(place.code);
     const block = byCode.get(place.code);
     const inCode = Boolean(block) && block.inCode !== false;
@@ -399,33 +389,62 @@ export function buildBoardDiagram({ blocks, turn, questions } = {}) {
     };
   });
 
-  const boxes = nodes.map((node) => ({
-    code: node.code,
-    x: node.x,
-    y: node.y,
-    w: node.w,
-    h: node.h,
-  }));
+  const client = {
+    ...boardNodeBox(CLIENT_CODE),
+    title: 'экран клиента',
+    caption: 'экран клиента',
+  };
 
-  const main = MAIN_BOARD_LINKS.map(([from, to]) => ({
-    id: `main-${from}-${to}`,
-    from,
-    to,
-    kind: 'main',
-    temporary: false,
-    points: routeBoardPair(from, to, boxes),
-  }));
+  const boxes = allBoardBoxes();
+  let lines = [];
 
-  const path = turnBoardPairs(turn).map((pair, index) => ({
-    id: `path-${index}-${pair.from}-${pair.to}`,
-    from: pair.from,
-    to: pair.to,
-    kind: 'path',
-    temporary: isTemporaryBoardPair(pair.from, pair.to),
-    points: routeBoardPair(pair.from, pair.to, boxes),
-  }));
+  if (focusCode && LAYOUT_BY_CODE.has(focusCode) && focusCode !== CLIENT_CODE) {
+    lines = focusBoardLines(focusCode, path).map((group) => ({
+      id: `focus-${group.from}-${group.to}`,
+      from: group.from,
+      to: group.to,
+      ready: group.ready === true,
+      kind: lineKind(group.ready === true || group.temp === true, group.hot),
+      temporary: group.temp === true,
+      arrow: true,
+      hot: group.hot === true,
+      points: group.points,
+    }));
+  } else {
+    const main = mainHubLinks().map((link) => ({
+      id: `main-${link.from}-${link.to}`,
+      from: link.from,
+      to: link.to,
+      ready: link.ready === true,
+      kind: lineKind(link.ready === true, false),
+      temporary: false,
+      arrow: false,
+      hot: false,
+      points: routeBoardPair(link.from, link.to),
+    }));
+    const pathLines = turnBoardPairs(turn).map((pair, index) => ({
+      id: `path-${index}-${pair.from}-${pair.to}`,
+      from: pair.from,
+      to: pair.to,
+      ready: true,
+      kind: 'path',
+      temporary: isTemporaryBoardPair(pair.from, pair.to),
+      arrow: true,
+      hot: true,
+      points: routeBoardPair(pair.from, pair.to),
+    }));
+    const pathKeys = new Set(pathLines.map((line) => pairKey(line.from, line.to)));
+    lines = [
+      ...main.filter((line) => !pathKeys.has(pairKey(line.from, line.to))),
+      ...pathLines,
+    ];
+  }
+
+  const neighbors = focusCode ? neighborCodes(focusCode, lines) : null;
 
   return {
+    viewX: BOARD_VIEW_X,
+    viewY: BOARD_VIEW_Y,
     width: BOARD_WIDTH,
     height: BOARD_HEIGHT,
     labels: BOARD_ROW_LABELS.map((item) => ({
@@ -433,18 +452,107 @@ export function buildBoardDiagram({ blocks, turn, questions } = {}) {
       x: BOARD_LABEL_X,
       y: BOARD_ROWS[item.row] + BOARD_NODE_H / 2,
     })),
-    clientLabel: {
-      text: 'клиенту',
-      x: BOARD_COLS[3] + BOARD_NODE_W / 2,
-      y: BOARD_ROWS[3] + BOARD_NODE_H + 18,
+    nodes: nodes.map((node) => ({
+      ...node,
+      dim: Boolean(neighbors) && !neighbors.has(node.code),
+    })),
+    client: {
+      ...client,
+      dim: Boolean(neighbors) && !neighbors.has(CLIENT_CODE),
     },
-    nodes,
-    main,
-    path,
-    codes: turnBoardCodes(turn),
+    lines,
+    boxes,
+    codes: path,
+    pathPairs,
+    focusCode: focusCode || null,
   };
 }
 
 export function boardPolylineAttr(points) {
   return (Array.isArray(points) ? points : []).map((item) => `${item.x},${item.y}`).join(' ');
+}
+
+function dist(a, b) {
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}
+
+function moveToward(from, to, amount) {
+  const length = dist(from, to);
+  if (!length) return { x: from.x, y: from.y };
+  const t = Math.min(1, amount / length);
+  return {
+    x: from.x + (to.x - from.x) * t,
+    y: from.y + (to.y - from.y) * t,
+  };
+}
+
+export function shortenPolylineEnd(points, amount) {
+  const list = simplifyPolyline(points);
+  if (list.length < 2 || amount <= 0) return list;
+  const next = list.map((item) => ({ x: item.x, y: item.y }));
+  let left = amount;
+  while (next.length >= 2 && left > 0) {
+    const end = next[next.length - 1];
+    const prev = next[next.length - 2];
+    const length = dist(prev, end);
+    if (length <= left + 0.01) {
+      left -= length;
+      next.pop();
+      continue;
+    }
+    next[next.length - 1] = moveToward(end, prev, left);
+    left = 0;
+  }
+  return next;
+}
+
+export function roundedPolylinePath(points, radius = BOARD_CORNER) {
+  const list = simplifyPolyline(points);
+  if (list.length < 2) return '';
+  if (list.length === 2) {
+    return `M ${list[0].x} ${list[0].y} L ${list[1].x} ${list[1].y}`;
+  }
+  let d = `M ${list[0].x} ${list[0].y}`;
+  for (let i = 1; i < list.length - 1; i += 1) {
+    const prev = list[i - 1];
+    const curr = list[i];
+    const next = list[i + 1];
+    const inLen = dist(prev, curr);
+    const outLen = dist(curr, next);
+    const r = Math.min(radius, inLen / 2, outLen / 2);
+    const start = moveToward(curr, prev, r);
+    const end = moveToward(curr, next, r);
+    d += ` L ${start.x} ${start.y} Q ${curr.x} ${curr.y} ${end.x} ${end.y}`;
+  }
+  const last = list[list.length - 1];
+  d += ` L ${last.x} ${last.y}`;
+  return d;
+}
+
+export function arrowHead(points, size = BOARD_ARROW) {
+  const list = simplifyPolyline(points);
+  if (list.length < 2) return null;
+  const tip = list[list.length - 1];
+  const prev = list[list.length - 2];
+  const length = dist(prev, tip) || 1;
+  const ux = (tip.x - prev.x) / length;
+  const uy = (tip.y - prev.y) / length;
+  const base = { x: tip.x - ux * size, y: tip.y - uy * size };
+  const px = -uy * (size / 2);
+  const py = ux * (size / 2);
+  return {
+    tip,
+    base,
+    points: [
+      tip,
+      { x: base.x + px, y: base.y + py },
+      { x: base.x - px, y: base.y - py },
+    ],
+  };
+}
+
+export function lineDrawOrder(kind) {
+  if (kind === 'pending') return 0;
+  if (kind === 'ready') return 1;
+  return 2;
 }

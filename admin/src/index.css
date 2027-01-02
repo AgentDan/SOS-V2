@@ -24,3 +24,18 @@ body {
   height: 18px;
   flex: none;
 }
+
+.hub-fade {
+  transition: opacity 150ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-fade {
+    transition: none;
+  }
+}
+
+.hub-compact-btn.ui-btn {
+  height: 32px;
+  padding: 0 8px;
+}

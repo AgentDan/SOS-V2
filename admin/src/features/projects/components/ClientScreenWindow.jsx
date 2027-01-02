@@ -47,8 +47,8 @@ function CloseIcon() {
   );
 }
 
-export function ClientScreenWindow({ projectId, open, onClose, onTurn, initialUserId = '' }) {
-  const screen = useClientScreen({ projectId, open, onTurn, initialUserId });
+export function ClientScreenWindow({ projectId, open, onClose, onTurn, initialUserId = '', revision = 0 }) {
+  const screen = useClientScreen({ projectId, open, onTurn, initialUserId, revision });
   const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {

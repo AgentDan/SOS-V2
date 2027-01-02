@@ -834,3 +834,272 @@ describe('admin users client dialog', () => {
     assert.equal(unknownReset.response.status, 404);
   });
 });
+
+describe('admin users dialog step back', () => {
+  let server;
+  let mongo;
+  let store;
+  let devCookie;
+  let adminCookie;
+
+  before(async () => {
+    server = await startServer();
+    mongo = new MongoClient(TEST_MONGO_URI, { serverSelectionTimeoutMS: 5000 });
+    await mongo.connect();
+    store = mongo.db(server.dbName);
+    const dev = await login(server.base, DEV_LOGIN, DEV_PASSWORD, 'admin');
+    assert.equal(dev.response.status, 200);
+    devCookie = dev.cookie;
+    const adminCreated = await createUser(server.base, devCookie, {
+      login: 'step-admin',
+      password: 'admin-secret-1',
+      type: 'admin',
+    });
+    assert.equal(adminCreated.response.status, 201);
+    const adminAuth = await login(server.base, 'step-admin', 'admin-secret-1', 'admin');
+    assert.equal(adminAuth.response.status, 200);
+    adminCookie = adminAuth.cookie;
+  });
+
+  after(async () => {
+    if (mongo) await mongo.close();
+    if (server) await server.close();
+  });
+
+  async function makeProject(name) {
+    const created = await request(server.base, '/api/admin/projects', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name },
+    });
+    assert.equal(created.response.status, 201);
+    return created.data.project;
+  }
+
+  async function addQuestion(projectId, body) {
+    const saved = await request(server.base, `/api/admin/projects/${projectId}/dialogue/questions/${body.id}`, {
+      method: 'PUT',
+      cookie: devCookie,
+      body: {
+        text: { ru: body.text, en: body.text, sr: body.text },
+        hint: { ru: '', en: '', sr: '' },
+        why: { ru: '', en: '', sr: '' },
+        phase: 'situation',
+        importance: 'medium',
+        answerForm: 'buttons',
+        freeText: false,
+        helpButton: false,
+        answers: (body.answers || []).map((answer) => ({
+          ...answer,
+          label: { ru: answer.label, en: answer.label, sr: answer.label },
+          synonyms: { ru: '', en: '', sr: '' },
+        })),
+        rejectNext: 'END',
+      },
+    });
+    assert.equal(saved.response.status, 200);
+  }
+
+  async function makeClient(loginName, projectId, test) {
+    const created = await createUser(server.base, devCookie, {
+      login: loginName,
+      password: 'client-secret-1',
+      type: 'client',
+      projectId,
+      test,
+    });
+    assert.equal(created.response.status, 201);
+    return created.data.user;
+  }
+
+  async function walkTestClient(projectId, userId, answers) {
+    const started = await request(
+      server.base,
+      `/api/admin/projects/${projectId}/test-clients/${userId}/start?lang=en`,
+      { cookie: devCookie },
+    );
+    assert.equal(started.response.status, 200);
+    for (const answer of answers) {
+      const answered = await request(
+        server.base,
+        `/api/admin/projects/${projectId}/test-clients/${userId}/answer?lang=en`,
+        {
+          method: 'POST',
+          cookie: devCookie,
+          body: { type: 'form', questionId: answer.questionId, form: 'buttons', value: answer.value },
+        },
+      );
+      assert.equal(answered.response.status, 200);
+    }
+  }
+
+  it('undoes the last test-client answer, marks later turns, and refuses a real client', async () => {
+    const project = await makeProject('Step back studio');
+    for (const id of ['Q-01', 'Q-02', 'Q-03']) {
+      const created = await request(server.base, `/api/admin/projects/${project.id}/dialogue/questions`, {
+        method: 'POST',
+        cookie: devCookie,
+        body: { id, text: { ru: id, en: id, sr: id }, phase: 'situation' },
+      });
+      assert.equal(created.response.status, 201);
+    }
+    await addQuestion(project.id, {
+      id: 'Q-01',
+      text: 'Who is it for?',
+      answers: [
+        { id: 'self', label: 'For myself', does: 'need', next: 'Q-02' },
+        { id: 'family', label: 'For family', does: 'need', next: 'Q-02' },
+      ],
+    });
+    await addQuestion(project.id, {
+      id: 'Q-02',
+      text: 'Which table?',
+      answers: [
+        { id: 'oak', label: 'Oak', does: 'need', next: 'Q-03' },
+        { id: 'white', label: 'White', does: 'need', next: 'Q-03' },
+      ],
+    });
+    await addQuestion(project.id, {
+      id: 'Q-03',
+      text: 'Which finish?',
+      answers: [
+        { id: 'matte', label: 'Matte', does: 'need', next: 'END' },
+        { id: 'gloss', label: 'Gloss', does: 'need', next: 'END' },
+      ],
+    });
+
+    const tester = await makeClient('step-tester', project.id, true);
+    const real = await makeClient('step-real', project.id, false);
+    await walkTestClient(project.id, tester.id, [
+      { questionId: 'Q-01', value: 'self' },
+      { questionId: 'Q-02', value: 'oak' },
+      { questionId: 'Q-03', value: 'matte' },
+    ]);
+
+    const before = await request(server.base, `/api/admin/users/${tester.id}/dialog`, { cookie: devCookie });
+    assert.equal(before.data.status, 'done');
+    assert.equal(before.data.answeredCount, 3);
+    const startedAt = before.data.startedAt;
+    const turnsBefore = await request(server.base, `/api/admin/projects/${project.id}/turns`, { cookie: devCookie });
+    const answerTurnsBefore = turnsBefore.data.turns.filter((item) => item.userId === tester.id && item.packetType !== 'open');
+    assert.equal(answerTurnsBefore.length, 3);
+
+    const empty = await makeClient('step-empty', project.id, true);
+    const noAnswer = await request(server.base, `/api/admin/users/${empty.id}/dialog/step-back`, {
+      method: 'POST',
+      cookie: devCookie,
+    });
+    assert.equal(noAnswer.response.status, 409);
+    assert.equal(noAnswer.data.error, 'Нет ответа, который можно отменить');
+
+    const deniedAdmin = await request(server.base, `/api/admin/users/${tester.id}/dialog/step-back`, {
+      method: 'POST',
+      cookie: adminCookie,
+    });
+    assert.equal(deniedAdmin.response.status, 403);
+
+    const realCookie = await login(server.base, 'step-real', 'client-secret-1', 'client');
+    assert.equal(realCookie.response.status, 200);
+    await request(server.base, '/api/dialog/start', { cookie: realCookie.cookie });
+    const realAnswer = await request(server.base, '/api/dialog/answer', {
+      method: 'POST',
+      cookie: realCookie.cookie,
+      body: { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'family' },
+    });
+    assert.equal(realAnswer.response.status, 200);
+    const deniedReal = await request(server.base, `/api/admin/users/${real.id}/dialog/step-back`, {
+      method: 'POST',
+      cookie: devCookie,
+    });
+    assert.equal(deniedReal.response.status, 403);
+    assert.equal(deniedReal.data.error, 'Шаг назад доступен только для тестового клиента');
+    const realAfter = await request(server.base, `/api/admin/users/${real.id}/dialog`, { cookie: devCookie });
+    assert.equal(realAfter.data.answeredCount, 1);
+
+    const journalBefore = await store.collection('journal_conversations').countDocuments({ projectId: project.id });
+    const journalEventsBefore = await store.collection('journal_conversations').find({ projectId: project.id }).toArray();
+
+    const stepped = await request(server.base, `/api/admin/users/${tester.id}/dialog/step-back`, {
+      method: 'POST',
+      cookie: devCookie,
+    });
+    assert.equal(stepped.response.status, 200);
+    assert.equal(stepped.data.questionId, 'Q-03');
+    assert.equal(stepped.data.answeredCount, 2);
+    assert.equal(stepped.data.startedAt, startedAt);
+
+    const afterDone = await request(server.base, `/api/admin/users/${tester.id}/dialog`, { cookie: devCookie });
+    assert.equal(afterDone.data.status, 'in-progress');
+    assert.equal(afterDone.data.answeredCount, 2);
+    assert.equal(afterDone.data.current?.id, 'Q-03');
+    assert.equal(afterDone.data.startedAt, startedAt);
+    assert.equal(afterDone.data.steps.length, 2);
+
+    const turnsAfter = await request(server.base, `/api/admin/projects/${project.id}/turns`, { cookie: devCookie });
+    const testerTurns = turnsAfter.data.turns.filter((item) => item.userId === tester.id);
+    const lastAnswerTurn = testerTurns.find((item) => item.summary?.questionId === 'Q-03' && item.packetType === 'answer');
+    assert.equal(lastAnswerTurn.undone, true);
+    const kept = testerTurns.filter((item) => item.undone !== true && item.packetType !== 'open');
+    assert.equal(kept.length, 2);
+    const journalAfter = await store.collection('journal_conversations').countDocuments({ projectId: project.id });
+    assert.equal(journalAfter, journalBefore);
+    const journalEventsAfter = await store.collection('journal_conversations').find({ projectId: project.id }).toArray();
+    assert.equal(JSON.stringify(journalEventsAfter), JSON.stringify(journalEventsBefore));
+
+    const again = await request(
+      server.base,
+      `/api/admin/projects/${project.id}/test-clients/${tester.id}/answer?lang=en`,
+      {
+        method: 'POST',
+        cookie: devCookie,
+        body: { type: 'form', questionId: 'Q-03', form: 'buttons', value: 'gloss' },
+      },
+    );
+    assert.equal(again.response.status, 200);
+    assert.equal(again.data.done, true);
+    const afterNew = await request(server.base, `/api/admin/users/${tester.id}/dialog`, { cookie: devCookie });
+    assert.equal(afterNew.data.steps[2].answerId, 'gloss');
+
+    await request(server.base, `/api/admin/users/${tester.id}/dialog/step-back`, {
+      method: 'POST',
+      cookie: devCookie,
+    });
+    await request(server.base, `/api/admin/users/${tester.id}/dialog/step-back`, {
+      method: 'POST',
+      cookie: devCookie,
+    });
+    const backToFirst = await request(server.base, `/api/admin/users/${tester.id}/dialog/step-back`, {
+      method: 'POST',
+      cookie: devCookie,
+    });
+    assert.equal(backToFirst.response.status, 200);
+    assert.equal(backToFirst.data.questionId, 'Q-01');
+    assert.equal(backToFirst.data.answeredCount, 0);
+    const firstAgain = await request(server.base, `/api/admin/users/${tester.id}/dialog`, { cookie: devCookie });
+    assert.equal(firstAgain.data.answeredCount, 0);
+    assert.equal(firstAgain.data.current?.id, 'Q-01');
+    assert.equal(firstAgain.data.startedAt, startedAt);
+
+    const noneLeft = await request(server.base, `/api/admin/users/${tester.id}/dialog/step-back`, {
+      method: 'POST',
+      cookie: devCookie,
+    });
+    assert.equal(noneLeft.response.status, 409);
+
+    await walkTestClient(project.id, tester.id, [{ questionId: 'Q-01', value: 'family' }]);
+    const removed = await request(server.base, `/api/admin/projects/${project.id}/dialogue/questions/Q-01`, {
+      method: 'DELETE',
+      cookie: devCookie,
+    });
+    assert.equal(removed.response.status, 200);
+    const missing = await request(server.base, `/api/admin/users/${tester.id}/dialog/step-back`, {
+      method: 'POST',
+      cookie: devCookie,
+    });
+    assert.equal(missing.response.status, 409);
+    assert.equal(missing.data.error, 'Вопрос последнего ответа больше нет в анкете');
+    const unchanged = await request(server.base, `/api/admin/users/${tester.id}/dialog`, { cookie: devCookie });
+    assert.equal(unchanged.data.answeredCount, 1);
+    assert.equal(unchanged.data.steps[0].questionId, 'Q-01');
+  });
+});

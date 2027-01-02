@@ -1,8 +1,8 @@
 import { asTexts } from '../../../shared/lang.js';
-import { isPultBlockCode } from '../blocks/index.js';
+import { isHubBlockCode } from '../blocks/index.js';
 import { isCutField, shortClientId } from './turns.js';
 
-export function pultPick(value) {
+export function hubPick(value) {
   if (typeof value === 'string') return value.trim();
   const map = asTexts(value);
   if (map.ru.trim()) return map.ru;
@@ -19,7 +19,7 @@ export function highlightForTurn(turn) {
   const failed = new Set();
   for (const step of turnSteps(turn)) {
     const code = step?.id;
-    if (!isPultBlockCode(code)) continue;
+    if (!isHubBlockCode(code)) continue;
     involved.add(code);
     if (step.error) failed.add(code);
   }
@@ -48,8 +48,12 @@ export function isOpenTurn(turn) {
   return turn?.packetType === 'open';
 }
 
+export function isUndoneTurn(turn) {
+  return turn?.undone === true;
+}
+
 export function visibleTurns(turns, showOpenTurns) {
-  const list = Array.isArray(turns) ? turns : [];
+  const list = (Array.isArray(turns) ? turns : []).filter((turn) => !isUndoneTurn(turn));
   if (showOpenTurns) return list;
   return list.filter((turn) => !isOpenTurn(turn));
 }
@@ -90,7 +94,7 @@ function questionLabel(questions, id) {
   if (!id) return '';
   const question = questionById(questions, id);
   if (!question) return id;
-  return pultPick(question.text) || id;
+  return hubPick(question.text) || id;
 }
 
 function answerLabel(questions, questionId, answerId) {
@@ -98,7 +102,7 @@ function answerLabel(questions, questionId, answerId) {
   const question = questionById(questions, questionId);
   const answer = (question?.answers || []).find((item) => item.id === answerId);
   if (!answer) return answerId;
-  return pultPick(answer.label) || answerId;
+  return hubPick(answer.label) || answerId;
 }
 
 function entryPacket(turn) {
@@ -205,7 +209,7 @@ export function clientSaw(turn, questions) {
   const output = lastClientOutput(turn);
   const questionId = output?.question?.id || '';
   const question = questionId ? questionById(questions, questionId) : null;
-  const hint = question ? pultPick(question.hint) : '';
+  const hint = question ? hubPick(question.hint) : '';
   const questionText = questionId
     ? (questionLabel(questions, questionId) || (typeof output?.question?.text === 'string' ? output.question.text : ''))
     : (typeof output?.question?.text === 'string' ? output.question.text : '');
@@ -251,7 +255,7 @@ export function dialogStatusLabel(status) {
 
 export function dialogQuestionLabel(text, id, questions) {
   const fromCatalog = questionById(questions, id);
-  if (fromCatalog) return pultPick(fromCatalog.text) || id || '';
+  if (fromCatalog) return hubPick(fromCatalog.text) || id || '';
   if (typeof text === 'string' && text.trim()) return text;
   return id || '';
 }
@@ -275,14 +279,14 @@ export function isTypingTarget(target) {
 }
 
 export function answerTurns(turns) {
-  return (Array.isArray(turns) ? turns : []).filter((turn) => !isOpenTurn(turn));
+  return (Array.isArray(turns) ? turns : []).filter((turn) => !isOpenTurn(turn) && !isUndoneTurn(turn));
 }
 
 export function questionLineText(question) {
-  return pultPick(question?.text);
+  return hubPick(question?.text);
 }
 
-export function filterPultQuestions(questions, query) {
+export function filterHubQuestions(questions, query) {
   const list = Array.isArray(questions) ? questions : [];
   const needle = String(query || '').trim().toLowerCase();
   if (!needle) return list;
@@ -318,7 +322,7 @@ export function projectClients(users, projectId) {
   });
 }
 
-export function defaultPultClientId(turns, users, projectId) {
+export function defaultHubClientId(turns, users, projectId) {
   const newest = answerTurns(turns)[0];
   if (newest?.userId) return newest.userId;
   return projectClients(users, projectId)[0]?.id || '';
@@ -336,14 +340,32 @@ export function newestClientTurn(turns, userId) {
   return answerTurns(turns).find((turn) => turn.userId === userId) || null;
 }
 
+export function currentDialogTurns(turns, dialog) {
+  if (!dialog || !dialog.startedAt) return [];
+  const started = new Date(dialog.startedAt).getTime();
+  if (Number.isNaN(started)) return [];
+  return (Array.isArray(turns) ? turns : []).filter((turn) => {
+    if (isUndoneTurn(turn)) return false;
+    const at = new Date(turn?.at).getTime();
+    return !Number.isNaN(at) && at >= started;
+  });
+}
+
+export function canStepBack({ test, deleted, dialog }) {
+  if (!test || deleted) return false;
+  const steps = Array.isArray(dialog?.steps) ? dialog.steps : [];
+  const count = Number.isInteger(dialog?.answeredCount) ? dialog.answeredCount : steps.length;
+  return count > 0;
+}
+
 export function questionAnswerOptions(question) {
   return (Array.isArray(question?.answers) ? question.answers : []).map((answer) => ({
     id: answer.id,
-    label: pultPick(answer.label) || answer.id,
+    label: hubPick(answer.label) || answer.id,
   }));
 }
 
-export function pultClientChoices(users, projectId, turns) {
+export function hubClientChoices(users, projectId, turns) {
   const clients = projectClients(users, projectId);
   const seen = new Set(clients.map((item) => item.id));
   const extra = [];

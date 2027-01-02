@@ -1,5 +1,6 @@
 export const code = 'AI-2';
 export const title = 'AI layer 2';
+export const shortTitle = 'AI';
 export const description = 'Это переводчик. Он переводит свободную фразу в один понятный системе вариант и говорит, насколько уверен.';
 export const inCode = false;
 export const settings = 'раздел AI';

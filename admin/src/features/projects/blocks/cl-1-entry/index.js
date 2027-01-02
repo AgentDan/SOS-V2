@@ -2,6 +2,7 @@ import { answerLabelById, asObject, quoted, turnQuestionId } from '../shared/phr
 
 export const code = 'CL-1';
 export const title = 'Entry';
+export const shortTitle = 'Client';
 export const description = 'Это дверь. Всё от клиента входит только через неё: блок смотрит, что принесли, и отправляет в нужную комнату.';
 export const inCode = true;
 export const settings = '—';
