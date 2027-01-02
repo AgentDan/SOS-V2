@@ -202,6 +202,7 @@ describe('admin access and client projects', () => {
       { method: 'GET', path: `/api/admin/projects/${projectId}/models` },
       { method: 'GET', path: `/api/admin/projects/${projectId}/types` },
       { method: 'GET', path: `/api/admin/projects/${projectId}/dialogue` },
+      { method: 'GET', path: `/api/admin/projects/${projectId}/dialogue/need-keys` },
       { method: 'POST', path: `/api/admin/projects/${projectId}/dialogue/questions`, body: { id: 'Q-01', text: 'Nope', phase: 'situation' } },
       { method: 'PUT', path: `/api/admin/projects/${projectId}/dialogue/questions/Q-01`, body: { text: 'Nope' } },
       { method: 'GET', path: `/api/admin/projects/${projectId}/products` },

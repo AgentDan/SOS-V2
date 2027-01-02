@@ -158,6 +158,21 @@ describe('project data field display', () => {
     const product = fields.find((field) => field.label.includes('Product'));
     assert.equal(product.value, 'Дубовый стол');
     assert.equal(product.id, 'p1');
+    const withNeeds = recordFields('questions', {
+      ...questions[0],
+      answers: [{
+        ...questions[0].answers[0],
+        needs: [{ key: 'monitor.arm', op: '=', value: 2, level: 'high' }],
+      }],
+    }, {
+      products,
+      questions,
+      needKeys: [{ key: 'monitor.arm', label: 'Кронштейны', unit: 'шт', valueType: 'number' }],
+    });
+    assert.equal(
+      withNeeds.find((field) => field.label === 'Answers self · Потребности').value,
+      'Кронштейны = 2 шт · high',
+    );
     const emptyProduct = recordFields('products', { id: 'x', sku: '', name: { ru: '', en: '', sr: '' } }, {});
     assert.equal(emptyProduct.find((field) => field.label === 'SKU').value, EMPTY_MARK);
     const typeFields = recordFields('types', { id: 'desk', name: 'Desk', productCount: 1 }, {});

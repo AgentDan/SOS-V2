@@ -1,4 +1,5 @@
 import { emptyTexts, readTexts } from '../../i18n/texts.js';
+import { listNeedKeys, readNeeds } from '../../blocks/dm-2-remember/index.js';
 import { publicQuestion } from './store.js';
 
 const ID_PATTERN = /^[A-Z0-9-]{2,12}$/;
@@ -112,6 +113,7 @@ async function readAnswers(value, ids, projectId, findProduct, lenient) {
       does,
       productId: await readProductId(source, prefix, does, projectId, findProduct),
       next: readNext(source.next, `${prefix}.next`, ids),
+      needs: readNeeds(source.needs, prefix),
     });
   }
   return answers;
@@ -166,6 +168,10 @@ export function createDialogueService({ questions, findProduct }) {
     async list(projectId) {
       const list = await questions.list(projectId);
       return list.map(publicQuestion);
+    },
+
+    listNeedKeys() {
+      return listNeedKeys();
     },
 
     async create({ projectId, id, text, phase, lenient = false }) {

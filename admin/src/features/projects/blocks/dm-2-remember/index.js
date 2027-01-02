@@ -15,3 +15,11 @@ export function phrase(step) {
   if (!remembered?.answerId) return '';
   return 'Записан ответ клиента';
 }
+
+export { NeedRows } from './NeedRows.jsx';
+export {
+  copyNeeds,
+  formatNeedLine,
+  needErrors,
+  needsForSave,
+} from './needs.js';

@@ -6,6 +6,7 @@ import { Field } from '../../../../shared/ui/Field.jsx';
 import { LangField } from '../../../../shared/ui/LangField.jsx';
 import { Select } from '../../../../shared/ui/Select.jsx';
 import { useTranslate } from '../../hooks/useTranslate.js';
+import { NeedRows } from '../../blocks/index.js';
 import { langErrorMap } from '../../model/dialogue.js';
 import { productHasModel } from '../../model/products.js';
 import { applyAnswerTranslations, answerTranslateItems } from '../../model/translate.js';
@@ -22,6 +23,7 @@ export function AnswerRow({
   doesOptions,
   nextOptions,
   products = [],
+  needKeys = [],
   errors = {},
   onChange,
   onDelete,
@@ -150,6 +152,14 @@ export function AnswerRow({
           </Field>
         </div>
       ) : null}
+      <NeedRows
+        answerId={answer.id}
+        needs={answer.needs}
+        keys={needKeys}
+        errors={errors}
+        fieldPrefix={fieldPrefix}
+        onChange={(needs) => set('needs', needs)}
+      />
     </div>
   );
 }

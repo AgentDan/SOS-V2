@@ -885,6 +885,205 @@ describe('dialogue', () => {
     assert.equal(huge.data.error, 'Request body is too large');
   });
 
+  it('lists need keys with the same rights as the questionnaire', async () => {
+    const projectId = await makeProject('Dialogue need keys');
+    const listed = await request(server.base, `${dialoguePath(projectId)}/need-keys`, { cookie: devCookie });
+    assert.equal(listed.response.status, 200);
+    assert.equal(listed.data.keys.length, 11);
+    assert.equal(listed.data.keys[0].key, 'desk.width');
+    assert.equal(listed.data.keys[0].label, 'Ширина стола');
+    assert.equal(listed.data.keys.find((item) => item.key === 'priority').options[0], 'спина');
+
+    const anonymous = await request(server.base, `${dialoguePath(projectId)}/need-keys`);
+    assert.equal(anonymous.response.status, 401);
+  });
+
+  it('saves needs on need and model answers and keeps old cards without needs', async () => {
+    const projectId = await makeProject('Dialogue needs');
+    await addQuestion(projectId, { id: 'Q-01', text: 'Which desk?', phase: 'needs' });
+
+    const saved = await request(server.base, dialoguePath(projectId, 'Q-01'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: 'Which desk?',
+        answers: [
+          {
+            id: 'a1',
+            label: 'Wide',
+            synonyms: '',
+            does: 'need',
+            next: 'END',
+            needs: [
+              { key: 'desk.width', op: '>=', value: 140, level: 'high' },
+              { key: 'monitor.arm', op: '=', value: 2, level: 'medium' },
+            ],
+          },
+          {
+            id: 'a2',
+            label: 'Skip',
+            synonyms: '',
+            does: 'need',
+            next: 'END',
+          },
+        ],
+      }),
+    });
+    assert.equal(saved.response.status, 200);
+    assert.deepEqual(saved.data.question.answers[0].needs, [
+      { key: 'desk.width', op: '>=', value: 140, level: 'high' },
+      { key: 'monitor.arm', op: '=', value: 2, level: 'medium' },
+    ]);
+    assert.deepEqual(saved.data.question.answers[1].needs, []);
+
+    const listed = await request(server.base, dialoguePath(projectId), { cookie: devCookie });
+    assert.deepEqual(listed.data.questions[0].answers[0].needs, saved.data.question.answers[0].needs);
+
+    const unknown = await request(server.base, dialoguePath(projectId, 'Q-01'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: 'Which desk?',
+        answers: [{
+          id: 'a1',
+          label: 'Wide',
+          synonyms: '',
+          does: 'need',
+          next: 'END',
+          needs: [{ key: 'desk.color', op: '=', value: 1, level: 'high' }],
+        }],
+      }),
+    });
+    assert.equal(unknown.response.status, 400);
+    assert.equal(unknown.data.field, 'answers.0.needs.0.key');
+    assert.equal(unknown.data.error, 'Need key is not in the list');
+
+    const badValue = await request(server.base, dialoguePath(projectId, 'Q-01'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: 'Which desk?',
+        answers: [{
+          id: 'a1',
+          label: 'Wide',
+          synonyms: '',
+          does: 'need',
+          next: 'END',
+          needs: [{ key: 'desk.width', op: '>=', value: 'wide', level: 'high' }],
+        }],
+      }),
+    });
+    assert.equal(badValue.response.status, 400);
+    assert.equal(badValue.data.field, 'answers.0.needs.0.value');
+    assert.equal(badValue.data.error, 'Need value must be a number greater than 0');
+
+    const repeated = await request(server.base, dialoguePath(projectId, 'Q-01'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: 'Which desk?',
+        answers: [{
+          id: 'a1',
+          label: 'Wide',
+          synonyms: '',
+          does: 'need',
+          next: 'END',
+          needs: [
+            { key: 'budget', op: '<=', value: 500, level: 'high' },
+            { key: 'budget', op: '=', value: 400, level: 'low' },
+          ],
+        }],
+      }),
+    });
+    assert.equal(repeated.response.status, 400);
+    assert.equal(repeated.data.field, 'answers.0.needs.1.key');
+    assert.equal(repeated.data.error, 'This need key is already used in this answer');
+
+    const stillSaved = await request(server.base, dialoguePath(projectId), { cookie: devCookie });
+    assert.equal(stillSaved.data.questions[0].answers[0].needs.length, 2);
+
+    const type = await request(server.base, `/api/admin/projects/${projectId}/types`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Desk' },
+    });
+    const uploaded = await request(
+      server.base,
+      `/api/admin/projects/${projectId}/models?${new URLSearchParams({ name: 'Desk A', filename: 'desk.glb' })}`,
+      { method: 'POST', cookie: devCookie, raw: true, body: cube() },
+    );
+    const product = await request(server.base, `/api/admin/projects/${projectId}/products`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: {
+        sku: 'DESK-N',
+        name: sameTexts('Straight'),
+        typeId: type.data.type.id,
+        priceEur: 100,
+        modelId: uploaded.data.model.id,
+      },
+    });
+    const withModel = await request(server.base, dialoguePath(projectId, 'Q-01'), {
+      method: 'PUT',
+      cookie: devCookie,
+      body: card({
+        text: 'Which desk?',
+        answers: [{
+          id: 'a1',
+          label: 'Straight',
+          synonyms: '',
+          does: 'model',
+          productId: product.data.product.id,
+          next: 'END',
+          needs: [{ key: 'desk.standing', op: '=', value: false, level: 'high' }],
+        }],
+      }),
+    });
+    assert.equal(withModel.response.status, 200);
+    assert.deepEqual(withModel.data.question.answers[0].needs, [
+      { key: 'desk.standing', op: '=', value: false, level: 'high' },
+    ]);
+
+    const client = await request(server.base, '/api/admin/users', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { login: 'dialog-needs-client', password: 'password1', type: 'client', projectId },
+    });
+    assert.equal(client.response.status, 201);
+    const signedIn = await request(server.base, '/api/auth/login', {
+      method: 'POST',
+      body: { login: 'dialog-needs-client', password: 'password1', app: 'client' },
+    });
+    const started = await request(server.base, '/api/dialog/start', { cookie: signedIn.cookie });
+    assert.equal(started.response.status, 200);
+    assert.deepEqual(started.data.question.options, [{ id: 'a1', label: 'Straight' }]);
+    const answered = await request(server.base, '/api/dialog/answer', {
+      method: 'POST',
+      cookie: signedIn.cookie,
+      body: { type: 'form', questionId: 'Q-01', form: 'buttons', value: 'a1' },
+    });
+    assert.equal(answered.response.status, 200);
+    assert.equal(answered.data.done, true);
+
+    const stored = new MongoClient(TEST_MONGO_URI, { serverSelectionTimeoutMS: 5000 });
+    await stored.connect();
+    const profile = await stored.db(server.dbName).collection('client_profiles').findOne({
+      userId: client.data.user.id,
+      projectId,
+    });
+    await stored.db(server.dbName).collection('dialogue_questions').updateOne(
+      { projectId, id: 'Q-01' },
+      { $unset: { 'answers.0.needs': '' } },
+    );
+    await stored.close();
+    assert.equal(profile.answers[0].answerId, 'a1');
+    assert.equal(Object.hasOwn(profile, 'needs'), false);
+    assert.equal(Object.hasOwn(profile.answers[0], 'needs'), false);
+
+    const legacy = await request(server.base, dialoguePath(projectId), { cookie: devCookie });
+    assert.deepEqual(legacy.data.questions[0].answers[0].needs, []);
+  });
+
   it('returns 401 for a large question save without login', async () => {
     const projectId = await makeProject('Dialogue unauth put');
     await addQuestion(projectId, { id: 'Q-01', text: 'Start', phase: 'situation' });

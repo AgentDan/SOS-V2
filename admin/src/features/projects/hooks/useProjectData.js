@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getDialogue } from '../api/dialogue.api.js';
+import { getDialogue, getNeedKeys } from '../api/dialogue.api.js';
 import { getEnvironment } from '../api/environment.api.js';
 import { getHubUserDialog, listHubUsers } from '../api/hub.api.js';
 import { getJournalSummary } from '../api/journal.api.js';
@@ -17,7 +17,13 @@ const COUNT_LOADERS = {
   types: (projectId) => listTypes(projectId),
   products: (projectId) => listProducts(projectId),
   models: (projectId) => listModels(projectId),
-  questions: (projectId) => getDialogue(projectId),
+  questions: async (projectId) => {
+    const [payload, keysData] = await Promise.all([
+      getDialogue(projectId),
+      getNeedKeys(projectId),
+    ]);
+    return { ...payload, needKeys: Array.isArray(keysData?.keys) ? keysData.keys : [] };
+  },
   environment: (projectId) => getEnvironment(projectId),
   clients: () => listHubUsers(),
   conversations: (projectId) => getJournalSummary(projectId),
@@ -45,7 +51,7 @@ export function useProjectData(projectId) {
   const [sections, setSections] = useState(() => (
     Object.fromEntries(DATA_SECTIONS.map((section) => [section.id, emptySectionState()]))
   ));
-  const [lookups, setLookups] = useState({ types: [], products: [], models: [], questions: [] });
+  const [lookups, setLookups] = useState({ types: [], products: [], models: [], questions: [], needKeys: [] });
   const requestRef = useRef(0);
   const sectionsRef = useRef(sections);
   const clientIdRef = useRef(clientId);
@@ -63,7 +69,13 @@ export function useProjectData(projectId) {
     if (id === 'types') setLookups((current) => ({ ...current, types: payload?.types || [] }));
     if (id === 'products') setLookups((current) => ({ ...current, products: payload?.products || [] }));
     if (id === 'models') setLookups((current) => ({ ...current, models: payload?.models || [] }));
-    if (id === 'questions') setLookups((current) => ({ ...current, questions: payload?.questions || [] }));
+    if (id === 'questions') {
+      setLookups((current) => ({
+        ...current,
+        questions: payload?.questions || [],
+        needKeys: payload?.needKeys || [],
+      }));
+    }
   }, []);
 
   const loadCount = useCallback(async (id, token) => {
@@ -175,7 +187,7 @@ export function useProjectData(projectId) {
     setClientId('');
     setCounts(emptyCounts());
     setCountErrors(emptyErrors());
-    setLookups({ types: [], products: [], models: [], questions: [] });
+    setLookups({ types: [], products: [], models: [], questions: [], needKeys: [] });
     setSections(Object.fromEntries(DATA_SECTIONS.map((section) => [section.id, emptySectionState()])));
   }, []);
 

@@ -1,4 +1,5 @@
 import { asTexts, LANGS, LANG_BADGES, pick } from '../../../shared/lang.js';
+import { formatNeedLine } from '../blocks/index.js';
 
 export const EMPTY_MARK = '—';
 export const NO_TRANSLATION = 'нет перевода';
@@ -69,6 +70,7 @@ const FIELD_LABELS = {
   does: 'Does',
   productId: 'Product',
   next: 'Next',
+  needs: 'Потребности',
   login: 'Login',
   role: 'Role',
   status: 'Status',
@@ -505,6 +507,23 @@ export function recordFields(sectionId, record, lookups = {}) {
   }
 
   const source = { ...record };
+  const needLines = [];
+  if (sectionId === 'questions' && Array.isArray(source.answers)) {
+    source.answers = source.answers.map((answer) => {
+      if (!answer || typeof answer !== 'object') return answer;
+      const copy = { ...answer };
+      const needs = Array.isArray(copy.needs) ? copy.needs : [];
+      delete copy.needs;
+      needs.forEach((need, index) => {
+        needLines.push({
+          answerId: copy.id || '',
+          index,
+          line: formatNeedLine(need, lookups.needKeys),
+        });
+      });
+      return copy;
+    });
+  }
   if (sectionId === 'environment') delete source.id;
   if (sectionId === 'conversations') {
     delete source.stoppedAt;
@@ -523,6 +542,17 @@ export function recordFields(sectionId, record, lookups = {}) {
   }
 
   walkRecord(fields, source, lookups, '');
+  needLines.forEach((item) => {
+    const label = item.answerId
+      ? `Answers ${item.answerId} · Потребности`
+      : `Answers ${item.index + 1} · Потребности`;
+    fields.push({
+      key: `${label} ${item.index + 1}`,
+      label,
+      kind: 'text',
+      value: item.line || EMPTY_MARK,
+    });
+  });
   return fields;
 }
 

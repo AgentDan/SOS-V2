@@ -8,6 +8,10 @@ export function getDialogue(projectId) {
   return api(dialoguePath(projectId));
 }
 
+export function getNeedKeys(projectId) {
+  return api(`${dialoguePath(projectId)}/need-keys`);
+}
+
 export function createQuestion(projectId, body) {
   return api(`${dialoguePath(projectId)}/questions`, { method: 'POST', body });
 }

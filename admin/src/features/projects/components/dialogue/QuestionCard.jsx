@@ -51,6 +51,7 @@ export function QuestionCard({
   goesTo,
   checks,
   products = [],
+  needKeys = [],
   errors = {},
   dirty,
   saving,
@@ -203,6 +204,7 @@ export function QuestionCard({
                 doesOptions={ANSWER_DOES}
                 nextOptions={nextOptions}
                 products={products}
+                needKeys={needKeys}
                 errors={errors}
                 onChange={(nextAnswer) => {
                   const answers = card.answers.map((item, itemIndex) => (

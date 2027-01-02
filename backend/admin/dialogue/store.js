@@ -1,4 +1,5 @@
 import { asTexts } from '../../i18n/texts.js';
+import { publicNeeds } from '../../blocks/dm-2-remember/index.js';
 
 function toQuestion(doc) {
   if (!doc) return null;
@@ -23,6 +24,7 @@ function toQuestion(doc) {
       does: answer.does,
       productId: answer.productId || '',
       next: answer.next,
+      needs: publicNeeds(answer.needs),
     })) : [],
     rejectNext: doc.rejectNext,
   };

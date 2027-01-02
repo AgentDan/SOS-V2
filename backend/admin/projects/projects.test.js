@@ -695,6 +695,68 @@ describe('project export and import', () => {
     assert.equal(dialogue.data.questions[0].answers[0].productId, '');
   });
 
+  it('keeps answer needs through export and import', async () => {
+    const created = await request(server.base, '/api/admin/projects', {
+      method: 'POST',
+      cookie: devCookie,
+      body: { name: 'Needs export' },
+    });
+    assert.equal(created.response.status, 201);
+    const projectId = created.data.project.id;
+    const question = await request(server.base, `/api/admin/projects/${projectId}/dialogue/questions`, {
+      method: 'POST',
+      cookie: devCookie,
+      body: { id: 'Q1', text: sameTexts('How wide?'), phase: 'needs' },
+    });
+    assert.equal(question.response.status, 201);
+    const saved = await request(server.base, `/api/admin/projects/${projectId}/dialogue/questions/Q1`, {
+      method: 'PUT',
+      cookie: devCookie,
+      body: {
+        text: sameTexts('How wide?'),
+        hint: sameTexts(''),
+        why: sameTexts(''),
+        phase: 'needs',
+        importance: 'medium',
+        answerForm: 'buttons',
+        freeText: false,
+        helpButton: false,
+        answers: [{
+          id: 'a1',
+          label: sameTexts('Wide'),
+          synonyms: sameTexts(''),
+          does: 'need',
+          next: 'END',
+          needs: [
+            { key: 'desk.width', op: '>=', value: 140, level: 'high' },
+            { key: 'monitor.arm', op: '=', value: 2, level: 'medium' },
+          ],
+        }],
+        rejectNext: 'END',
+      },
+    });
+    assert.equal(saved.response.status, 200);
+
+    const exported = await request(server.base, `/api/admin/projects/${projectId}/export`, { cookie: devCookie });
+    assert.equal(exported.response.status, 200);
+    assert.deepEqual(exported.data.questions[0].answers[0].needs, [
+      { key: 'desk.width', op: '>=', value: 140, level: 'high' },
+      { key: 'monitor.arm', op: '=', value: 2, level: 'medium' },
+    ]);
+
+    const loaded = await request(server.base, '/api/admin/projects/import', {
+      method: 'POST',
+      cookie: devCookie,
+      raw: true,
+      body: JSON.stringify(exported.data),
+    });
+    assert.equal(loaded.response.status, 201);
+    const copy = await request(server.base, `/api/admin/projects/${loaded.data.project.id}/dialogue`, {
+      cookie: devCookie,
+    });
+    assert.deepEqual(copy.data.questions[0].answers[0].needs, exported.data.questions[0].answers[0].needs);
+  });
+
   it('round-trips version 3 texts and imports version 2 strings as Russian', async () => {
     const created = await request(server.base, '/api/admin/projects', {
       method: 'POST',

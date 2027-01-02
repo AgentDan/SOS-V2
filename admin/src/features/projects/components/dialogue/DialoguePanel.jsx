@@ -23,6 +23,7 @@ import {
   saveBody,
   usedPhaseCount,
 } from '../../model/dialogue.js';
+import { needErrors } from '../../blocks/index.js';
 import { DialogueDialogs } from './DialogueDialogs.jsx';
 import { QuestionCard } from './QuestionCard.jsx';
 import { QuestionList } from './QuestionList.jsx';
@@ -134,7 +135,7 @@ export function DialoguePanel({ projectId }) {
 
   async function submitSave() {
     if (!draft) return;
-    const nextErrors = cardErrors(draft, list.questions);
+    const nextErrors = { ...cardErrors(draft, list.questions), ...needErrors(draft, list.needKeys) };
     if (Object.keys(nextErrors).length) {
       setErrors(nextErrors);
       return;
@@ -142,7 +143,7 @@ export function DialoguePanel({ projectId }) {
     setSaving(true);
     setErrors({});
     try {
-      const savedQuestion = await list.save(draft.id, saveBody(draft));
+      const savedQuestion = await list.save(draft.id, saveBody(draft, list.needKeys));
       setDraft(cardFromQuestion(savedQuestion));
       setSaved(true);
     } catch (err) {
@@ -232,6 +233,7 @@ export function DialoguePanel({ projectId }) {
                   goesTo={goesTo(draft)}
                   checks={checks}
                   products={catalog.products}
+                  needKeys={list.needKeys}
                   errors={errors}
                   dirty={dirty}
                   saving={saving}

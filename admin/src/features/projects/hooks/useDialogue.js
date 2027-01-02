@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { createQuestion, deleteQuestion, getDialogue, saveQuestion } from '../api/dialogue.api.js';
+import { createQuestion, deleteQuestion, getDialogue, getNeedKeys, saveQuestion } from '../api/dialogue.api.js';
 
 export function useDialogue(projectId) {
   const [questions, setQuestions] = useState([]);
+  const [needKeys, setNeedKeys] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState(null);
@@ -12,16 +13,23 @@ export function useDialogue(projectId) {
     if (initial) setLoading(true);
     setError('');
     try {
-      const data = await getDialogue(projectId);
+      const [data, keysData] = await Promise.all([
+        getDialogue(projectId),
+        getNeedKeys(projectId),
+      ]);
       const list = data?.questions || [];
       setQuestions(list);
+      setNeedKeys(Array.isArray(keysData?.keys) ? keysData.keys : []);
       setSelectedId((current) => {
         if (current && list.some((question) => question.id === current)) return current;
         return null;
       });
       return list;
     } catch (err) {
-      if (initial) setQuestions([]);
+      if (initial) {
+        setQuestions([]);
+        setNeedKeys([]);
+      }
       setError(err.message || 'Could not load dialogue');
       return [];
     } finally {
@@ -35,6 +43,7 @@ export function useDialogue(projectId) {
 
   return {
     questions,
+    needKeys,
     loading,
     error,
     selectedId,

@@ -16,6 +16,13 @@ import { linksForBlock, HUB_LINKS } from './shared/links.js';
 import { blockName } from './shared/phrases.js';
 
 export { linksForBlock, HUB_LINKS };
+export {
+  copyNeeds,
+  formatNeedLine,
+  NeedRows,
+  needErrors,
+  needsForSave,
+} from './dm-2-remember/index.js';
 
 function asBlock(mod) {
   return {

@@ -1,4 +1,5 @@
 import { allTexts, asTexts, emptyTexts, LANGS, pick } from '../../../shared/lang.js';
+import { copyNeeds, needsForSave } from '../blocks/index.js';
 import {
   firstQuestion,
   hasCheckWarning,
@@ -97,6 +98,7 @@ export function cardFromQuestion(question) {
       does: answer.does || 'need',
       productId: answer.productId || '',
       next: answer.next || '',
+      needs: copyNeeds(answer.needs),
     })),
     rejectNext: question.rejectNext || 'END',
   };
@@ -106,7 +108,7 @@ export function cardsEqual(left, right) {
   return JSON.stringify(cardFromQuestion(left)) === JSON.stringify(cardFromQuestion(right));
 }
 
-export function saveBody(card) {
+export function saveBody(card, needKeys = []) {
   return {
     text: asTexts(card.text),
     hint: asTexts(card.hint),
@@ -123,6 +125,7 @@ export function saveBody(card) {
       does: answer.does,
       productId: answer.productId || '',
       next: answer.next,
+      needs: needsForSave(answer.needs, needKeys),
     })),
     rejectNext: card.rejectNext,
   };
@@ -145,6 +148,7 @@ export function newAnswer(answers) {
     does: 'need',
     productId: '',
     next: 'END',
+    needs: [],
   };
 }
 

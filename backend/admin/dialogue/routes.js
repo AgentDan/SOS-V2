@@ -69,6 +69,14 @@ export function createDialogueRoutes({ projects, dialogue, requirePermission }) 
     }
   });
 
+  projectDialogue.get('/need-keys', async (req, res, next) => {
+    try {
+      res.json({ keys: dialogue.listNeedKeys() });
+    } catch (err) {
+      if (!sendKnown(res, err)) next(err);
+    }
+  });
+
   projectDialogue.post('/questions', async (req, res, next) => {
     try {
       const created = await dialogue.create({
